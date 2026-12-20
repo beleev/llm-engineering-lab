@@ -14,7 +14,8 @@
           <span>阅读</span><strong>{{ chapter.label }}</strong> →
         </RouterLink>
       </nav>
-      <iframe ref="frame" data-loop :src="loopUrl" title="明天去杭州，要带伞吗？交互演示"
+      <iframe ref="frame" data-loop :key="source" :src="source"
+              :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
               :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
               @loop-ready="start" @loop-exit="exit" @loop-scene="onScene" @loop-open="openChapter" />
       <RouterLink v-if="!showing" :to="{ name: 'demo' }" class="cover">
@@ -40,6 +41,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { chapterByRoute, learningPath } from '@/data/models.js'
 import { tourDuration } from '@/data/tour.js'
 import { useProgress } from '@/composables/useProgress.js'
+import { episodes, episodeUrl } from '@/data/episodes.js'
 import loopUrl from '@/assets/Loop.html?url'
 
 const route = useRoute()
@@ -51,7 +53,22 @@ const stage = ref(null)
 const frame = ref(null)
 const ready = ref(false)
 const chapter = ref(null)
+const episode = computed(() => showing.value && episodes.find(e => e.id === route.query.episode))
+const source = computed(() => episode.value ? episodeUrl(episode.value) : loopUrl)
 let currentScene = 0
+watch(source, () => {
+  ready.value = false
+  chapter.value = null
+  currentScene = 0
+}, { flush: 'sync' })
+
+// 序章沿用数字幕号，专题用稳定的场景标识。首页与序章继续共享画布。
+function requestedScene() {
+  return episode.value ? route.query.scene : Number(route.query.scene)
+}
+function initialScene() {
+  return episode.value ? episode.value.scenes[0].id : 1
+}
 const previous = computed(() => {
   const back = showing.value && window.history.state?.back
   return back ? router.resolve(back).name : null
@@ -75,8 +92,8 @@ function onScene(event) {
   if (!showing.value || currentScene === scene) return
   currentScene = scene
   // 只替换当前历史记录，分享链接或从章节后退时都能直接回到这一幕。
-  if (scene !== Number(route.query.scene || 1)) {
-    router.replace({ name: 'demo', query: { scene } })
+  if (scene !== (requestedScene() || initialScene())) {
+    router.replace({ name: 'demo', query: { ...route.query, scene } })
   }
 }
 function openChapter(event) {
@@ -85,9 +102,9 @@ function openChapter(event) {
 }
 function syncView() {
   if (!ready.value || !frame.value) return
-  const scene = Number(route.query.scene)
+  const scene = requestedScene()
   if (!showing.value) currentScene = 0
-  else if (currentScene === (scene || 1)) return
+  else if (currentScene === (scene || initialScene())) return
   frame.value.dispatchEvent(new CustomEvent('loop-view', {
     detail: { preview: !showing.value, scene, play: !scene },
   }))

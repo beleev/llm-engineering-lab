@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title><!--title--></title>
+<!--style-->
+</head>
+<body>
+<svg style="display:none" aria-hidden="true"><defs>
+  <symbol id="menuIcon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h13a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3ZM4 17a3 3 0 0 1 3-3h13M9 8h6"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="reload" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
+</defs></svg>
+<main>
+  <header>
+    <button id="menu" title="目录 M"><svg><use href="#menuIcon"/></svg><span id="episode"></span></button>
+    <div class="right">
+      <button id="notes" title="讲者备注 N"><svg><use href="#book"/></svg>讲稿</button>
+      <button id="fullscreen" aria-label="全屏" title="全屏 F"><svg><use href="#expand"/></svg></button>
+    </div>
+  </header>
+  <div id="intro">
+    <h1></h1>
+    <p id="hint"></p>
+  </div>
+  <section id="world" aria-label="互动动画">
+    <canvas width="1600" height="660" tabindex="0" aria-label="点击图中部件或按 X 切换实验条件"></canvas>
+  </section>
+  <div id="experiment">
+    <button id="zoom" aria-pressed="false">放大画面</button>
+    <p id="explain" aria-live="polite"></p>
+    <p id="detail"></p>
+    <div id="choices" role="group" aria-label="实验条件"></div>
+  </div>
+  <footer>
+    <div id="segments"></div>
+    <input type="range" id="timeline" aria-label="播放进度" step=".05" min="0" value="0">
+    <div class="bar">
+      <span id="number"></span>
+      <nav aria-label="播放">
+        <button id="back" title="上一幕 ←" aria-label="上一幕"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
+        <button id="playing" title="空格键"><svg><use href="#pause"/></svg><span>暂停</span></button>
+        <button id="next" title="下一幕 →" aria-label="下一幕"><svg><use href="#arrow"/></svg></button>
+      </nav>
+      <div class="right"><span id="clock"></span><button id="again" title="重播本幕 R" aria-label="重播本幕"><svg><use href="#reload"/></svg></button></div>
+    </div>
+  </footer>
+</main>
+<dialog id="panel">
+  <form method="dialog"><h2></h2><button aria-label="关闭">×</button></form>
+  <div id="body"></div>
+  <div id="tools">
+    <button id="speaker">独立讲者台</button>
+    <span>空格 播放　← → 换幕　X 切换　R 重播<br>M 目录　N 讲稿　F 全屏　S 讲者台　Esc 退出</span>
+  </div>
+</dialog>
+<!--script-->
+</body></html>

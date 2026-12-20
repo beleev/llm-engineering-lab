@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:tours": "node scripts/build-tours.mjs",
+    "check:tours": "node scripts/check-tours.mjs",
     "preview": "vite preview",
     "check:sources": "node scripts/check-sources.mjs",
     "check:math": "node scripts/check-math.mjs",
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",
+    "esbuild": "^0.25.12",
     "vite": "^6.0.7"
   }
 }

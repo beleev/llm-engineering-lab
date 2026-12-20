@@ -1,0 +1,107 @@
+* { box-sizing: border-box }
+:root { --ink:#11264b; --tint:color-mix(in srgb,var(--tone) 9%,transparent); --glass:#ffffffda; color:var(--ink); font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif }
+body,h1,h2,p { margin:0 }
+body { background:radial-gradient(ellipse at 28% 56%,#fbfcf8,transparent 60%),radial-gradient(ellipse at 87% 23%,#effaff,transparent 46%),linear-gradient(150deg,#d1e9fb,#eaf3fa 50%,#d1e3fb) }
+body::before { content:""; position:fixed; inset:0; pointer-events:none; background:radial-gradient(var(--tint),transparent 68%) 100% 100%/74% 75% no-repeat }
+main { position:relative; display:grid; grid-template-rows:auto auto minmax(145px,1fr) auto auto; height:100vh; height:100dvh; min-height:480px; text-align:center; padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+button,input { font:inherit; color:inherit; accent-color:var(--tone); cursor:pointer; touch-action:manipulation }
+button { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:0; border-radius:30px; background:transparent; padding:0 14px; min-height:42px; font-weight:600; transition:background .18s,box-shadow .18s }
+button:disabled { opacity:.32; cursor:default }
+button:not(:disabled):hover { background:var(--tint) }
+:focus-visible { outline:3px solid #ed832f; outline-offset:1px }
+svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0 }
+header,.bar,.right,nav,form,#tools { display:flex; align-items:center }
+header,.bar,form,#tools { justify-content:space-between }
+header { padding:clamp(5px,1.8vh,24px) 3.2% 0; font-size:clamp(14px,1.26vw,20px) }
+#menu { color:var(--tone); background:var(--glass); padding:0 18px; box-shadow:0 3px 14px #1d436409 }
+h1 { font-size:clamp(25px,min(3.58vw,6vh),70px); line-height:1.28; letter-spacing:-.03em; padding:0 14px }
+#hint,#explain { margin:6px auto 0; max-width:94%; text-wrap:balance; line-height:1.48 }
+#hint { font-size:clamp(16px,min(1.9vw,3.3vh),34px); color:#415675 }
+#world { min-height:0; display:grid; place-items:center; position:relative; overflow:hidden }
+canvas { display:block; position:absolute; touch-action:pan-y; outline-offset:-4px; user-select:none }
+#experiment { display:grid; justify-items:center; padding-bottom:clamp(14px,2.5vh,40px); gap:clamp(8px,1.8vh,24px) }
+#explain { margin-top:0; font-size:clamp(17px,min(1.85vw,3.2vh),36px); font-weight:600; color:var(--tone) }
+#choices { display:flex; justify-content:center; align-items:center; max-width:96%; padding:5px; border-radius:36px; background:var(--glass); box-shadow:0 8px 28px #29477012,0 1px 2px #28476c12; font-size:clamp(15px,1.4vw,23px); gap:3px }
+#choices button { padding:0 clamp(14px,1.66vw,35px); min-height:clamp(43px,5.5vh,66px) }
+#choices [aria-pressed=true],#playing,#speaker { color:#fff; background:var(--tone)!important; box-shadow:0 3px 12px color-mix(in srgb,var(--tone) 18%,transparent) }
+#choices label { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:43px; padding:0 18px; font-weight:600 }
+#choices input { width:min(34vw,370px); height:28px; margin:0 }
+output { font-variant-numeric:tabular-nums; min-width:5em; color:var(--tone) }
+footer { position:relative; background:#ffffffbd; padding-bottom:env(safe-area-inset-bottom) }
+#segments { display:flex; gap:4px; background:#fff }
+#segments span { height:5px; background:linear-gradient(90deg,var(--tone) var(--p,0%), #bacfe5 var(--p,0%)) }
+#timeline { margin:0; opacity:0; position:absolute; width:100%; top:-10px; height:25px; left:0 }
+#segments:has(+ input:focus-visible) { outline:3px solid #ed832f }
+.bar { padding:clamp(8px,1.5vh,24px) 3.4%; font-variant-numeric:tabular-nums; color:#365070; font-size:clamp(15px,1.25vw,21px); display:grid; grid-template-columns:1fr auto 1fr }
+.bar .right { justify-content:flex-end; gap:6px }
+#number { text-align:left; font-weight:650 }
+nav { gap:6px }
+#playing { min-width:7.5em }
+#playing:hover,#speaker:hover { filter:brightness(1.1) }
+dialog { width:min(540px,94vw); max-height:90dvh; border:0; border-radius:24px; box-shadow:0 18px 90px #11264b40; color:inherit; padding:20px 22px }
+dialog::backdrop { background:#10264966; backdrop-filter:blur(5px) }
+form { margin-bottom:10px }
+form button { font-size:26px }
+h2 { font-size:22px }
+#body button { border-radius:12px; width:100%; text-align:left; justify-content:flex-start; gap:12px; padding:10px; font-size:16px }
+#body button[aria-current=true] { color:var(--tone); background:var(--tint) }
+#body b { color:var(--tone) }
+#body p { font-size:17px; line-height:1.85; margin:10px 0 }
+#tools { border-top:1px solid #dee9f4; padding-top:14px; margin-top:14px; flex-wrap:wrap; gap:8px }
+#tools span { font-size:12px; line-height:1.8; color:#415675 }
+@media(max-width:720px) {
+ header { padding:10px 3% 0; font-size:14px }
+ button,#menu { padding:0 11px }
+ #intro { padding:12px 2% 0 }
+ h1 { font-size:clamp(21px,5.8vw,30px); text-wrap:balance }
+ #hint { font-size:16px; min-height:3em }
+ #experiment { padding:0 2% 20px; gap:14px }
+ #explain { font-size:17px; min-height:3em; display:grid; align-items:center }
+ #choices { max-width:100%; font-size:14px; flex-wrap:wrap; border-radius:24px; gap:1px; padding:4px }
+ #choices button { padding:0 11px; min-height:42px }
+ #choices label { gap:8px; padding:0 9px }
+ #clock { display:none }
+ .bar { font-size:14px; padding:10px 3% }
+ #playing { min-width:6em }
+ nav { gap:1px }
+}
+@media(max-height:600px) and (orientation:landscape) {
+ main { min-height:325px; grid-template-rows:auto minmax(112px,1fr) auto auto }
+ header { position:absolute; padding:4px 8px; width:100%; font-size:12px; z-index:1 }
+ header button,#menu { padding:0 8px; min-height:32px }
+ #intro { padding-top:6px }
+ h1 { font-size:clamp(15px,2.45vw,26px); margin:0 23%; padding:0 }
+ #hint,#explain { font-size:14px; min-height:0; margin-top:3px }
+ #hint { margin-top:10px }
+ #choices,.bar { font-size:13px; padding:3px }
+ #choices button,#choices label,button { min-height:32px }
+ #experiment { gap:5px; padding-bottom:6px }
+ .bar { padding:4px 18px }
+ #segments span { height:3px }
+}
+@media(prefers-reduced-motion:reduce) { * { transition:none!important } }
+#zoom,#detail { display:none }
+@media (max-width:720px) and (orientation:portrait) {
+ main { grid-template-rows:auto auto minmax(137px,1fr) auto auto; min-height: min-content }
+ #world { display:flex; align-items:center; justify-content:center }
+ #world.zoomed { overflow-x:auto; justify-content:flex-start; scrollbar-width:thin }
+ #world.zoomed canvas { position:static; flex:0 0 auto; touch-action:pan-x pinch-zoom }
+ #intro { padding-top:clamp(10px,3vh,36px) }
+ #hint { margin-top:12px; max-width:94%; text-wrap:pretty }
+ #zoom { display:flex; font-size:14px; color:var(--tone); background:var(--glass); padding:0 15px }
+ #experiment { gap:clamp(6px,1.65vh,20px) }
+ #explain { text-wrap:pretty; padding:0 5px }
+ #detail { display:block; font-size:15px; line-height:1.6; color:#405675; margin:0 5%; text-wrap:pretty }
+ #choices { margin-top:4px }
+}
+@media(max-width:720px) and (max-height:695px) {
+ #detail {display:none}
+ #intro {padding-top:6px}
+ #hint {margin-top:4px}
+}
+@media (max-width:355px) {
+ #choices button {padding:0 8px}
+ #menu {font-size:12px}
+ header {padding:8px 4px 0}
+ header button {padding:0 7px}
+}

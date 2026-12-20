@@ -41,6 +41,7 @@ npm run check:math
 npm run check:quiz
 npm run check:evolution
 npm run check:consolidation
+npm run check:tours
 npm run build
 npm run check:bundle
 ```
@@ -57,6 +58,7 @@ python -m playwright install chromium
 # 独立终端，在 web 目录运行：npm run dev -- --host 127.0.0.1 --port 5174
 python web/scripts/check-navigation-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
 python web/scripts/check-tour-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
+python web/scripts/check-episodes-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
 python web/scripts/check-consolidation-ui.py
 python web/scripts/check-curriculum-links-ui.py
 python web/scripts/check-agent-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
@@ -66,6 +68,8 @@ python web/scripts/check-research-completion-ui.py
 python web/scripts/check-research-completion-ui.py --dataset engineering
 python web/scripts/check-lab-outlines-ui.py
 ```
+
+`check-episodes-ui.py` 先断网打开 `web/dist/tours/` 下的单集 HTML，在桌面和手机尺寸逐幕切换条件，再联网检查首页与章节跳转。请先在 `web` 目录运行 `npm run build` 或 `npm run build:tours`。已有本机 Chrome 时可给这个脚本加 `--channel chrome`。
 
 这些脚本覆盖条件切换、指标读数、源码展开、挑战题、键盘、深链接、前进后退、侧栏、窄屏和明暗主题。实验描边检查的范围见 [布局与焦点检查](lab-outline-qa.md)。真实 Chromium 视觉定位示例单独运行 `python -m llm_agent.m35_visual_grounding.browser`，并按模块 README 安装可选依赖。
 

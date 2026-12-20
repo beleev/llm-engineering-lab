@@ -144,6 +144,10 @@ npm run dev
 
 在首页或侧栏「序章」打开交互演示「明天去杭州，要带伞吗？」。地址会随场景更新，复制 `#/demo?scene=10` 所在页的链接就能分享 KV Cache 这一幕。网站使用的 [Loop.html](web/src/assets/Loop.html) 也可以离线放映。
 
+序章下方有 KV Cache、Attention 和 DDP · All-Reduce 三个交互专题。点击画面中的组件或切换下方的选项，动画会暂停，显示新条件下的计算结果。章节标题旁的入口直接定位到对应的一幕，例如 `#/demo?episode=ddp&scene=reduce`。从首页点「下载离线版」可保存单集 HTML，双击即可放映。
+
+按空格播放或暂停，按左右方向键换幕，按 `X` 切换实验条件。`M` 打开目录，`N` 查看讲稿，`S` 打开独立讲者台。专题中的数字由教学样例计算得到，不能用来估算具体设备的实测性能。
+
 构建与内容检查（另开终端，在 `web` 目录运行）：
 
 ```bash
@@ -152,10 +156,12 @@ npm run check:math           # 公式渲染
 npm run check:quiz           # 自测题结构
 npm run check:evolution      # 章节演进内容
 npm run check:consolidation  # 章节归属、旧链接与进度迁移
+npm run check:tours          # 专题分镜、章节入口与数值计算
+npm run build:tours          # 单独导出各集到 dist/tours/
 npm run build
 ```
 
-验证范围与浏览器检查命令见 [验证指南](docs/validation.md)。
+验证范围与浏览器检查命令见 [验证指南](docs/validation.md)。新增动画和绑定章节的方法见 [交互专题制作说明](web/tours/README.md)。
 
 ## 技术覆盖
 

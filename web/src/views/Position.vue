@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">位置编码 · 从 Sinusoidal 到 RoPE 再到 M-RoPE</h1>
+    <ChapterTitle>位置编码 · 从 Sinusoidal 到 RoPE 再到 M-RoPE</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
         注意力本身只看内容、不看顺序: Q 和 K 做内积算出相关性分数, 式子里没有「谁在前谁在后」。
@@ -296,6 +296,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { topicPages } from '@/data/models.js'
 import LabMount from '@/components/LabMount.vue'

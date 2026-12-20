@@ -1,3 +1,4 @@
+import tours from './plugins/tours.js'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
@@ -7,7 +8,7 @@ import { zhPunctTransform } from './plugins/zh-punct-template.js'
 
 export default defineConfig({
   base: '/llm-engineering-lab/',
-  plugins: [vue({ template: { compilerOptions: { nodeTransforms: [zhPunctTransform] } } }), courseCatalog(), {
+  plugins: [vue({ template: { compilerOptions: { nodeTransforms: [zhPunctTransform] } } }), courseCatalog(), tours(), {
     name: 'watch-course-python',
     configureServer(server) {
       // glob 的 Python 文件在 web 根目录外；显式监听目录才能发现新增文件。
