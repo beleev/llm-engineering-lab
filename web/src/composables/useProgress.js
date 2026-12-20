@@ -17,7 +17,7 @@ export function useProgress() {
   return {
     state,
     visit(route) {
-      if (!route) return
+      if (!route || route === 'demo') return
       state.visited[route] = Date.now()
       // 首页 / 术语表 / 对照表 是"中转站", 不算学习断点, 否则回首页就把断点冲掉了
       if (!['home', 'glossary', 'compare'].includes(route)) state.last = route

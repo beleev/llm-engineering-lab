@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">注意力的四代演进</h1>
+    <ChapterTitle>注意力的四代演进</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
         语言模型的自回归生成逐 token 推进。每生成一个新 token, 注意力层都需要访问此前所有历史 token:
@@ -369,6 +369,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { topicPages } from '@/data/models.js'
 import Tex from '@/components/Tex.vue'

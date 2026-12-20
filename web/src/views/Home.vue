@@ -1,14 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">LLM 全栈 · 主线总览</h1>
-    <div class="page-subtitle lead-group">
-      <p>
-        本教程将「构建一个可训练、可部署、可执行任务的完整大模型系统」拆解为<strong>六个递进工程阶段</strong>, 每个阶段分别对应仓库根目录下的一个独立子项目。
-      </p>
-      <p>全书正文与源码实现逐一对应, 每处机制讲解均可在仓库的 Python 文件中定位到具体实现。</p>
-    </div>
-
-    <!-- ── 新手 30 秒导览: 第一次来的人先看这里, 所以紧跟在副标题下面 ───────── -->
+    <!-- 首页的序章由 App 的 tour 视图渲染，展开时画布保持挂载。 -->
     <section class="section onboarding">
       <h2>快速导览 <span class="lead-inline">首次访问阅读指南</span></h2>
       <div class="grid grid-3 onboard-grid">
@@ -413,8 +405,8 @@ const toFor = (s) => {
 .route-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-left: 3px solid var(--accent); }
 .cta-go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .cta-alt { font-size: 13px; }
-/* 导览紧跟副标题, 下面接 ChapterIntro: 上面的间距副标题已经留了, 下面要自己留 */
-.onboarding { margin-top: 0; margin-bottom: 28px; }
+.onboarding { margin: 32px 0 28px; }
+.onboarding h2 { margin-bottom: 20px; }
 .cta-k { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.8px; }
 .cta-t { font-size: 14px; margin-top: 4px; max-width: 70ch; line-height: 1.7; }
 .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-left: 3px solid var(--left); }

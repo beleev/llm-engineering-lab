@@ -56,6 +56,7 @@ python -m pip install playwright
 python -m playwright install chromium
 # 独立终端，在 web 目录运行：npm run dev -- --host 127.0.0.1 --port 5174
 python web/scripts/check-navigation-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
+python web/scripts/check-tour-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/
 python web/scripts/check-consolidation-ui.py
 python web/scripts/check-curriculum-links-ui.py
 python web/scripts/check-agent-ui.py --base http://127.0.0.1:5174/llm-engineering-lab/

@@ -142,6 +142,8 @@ npm install
 npm run dev
 ```
 
+在首页或侧栏「序章」打开交互演示「明天去杭州，要带伞吗？」。地址会随场景更新，复制 `#/demo?scene=10` 所在页的链接就能分享 KV Cache 这一幕。网站使用的 [Loop.html](web/src/assets/Loop.html) 也可以离线放映。
+
 构建与内容检查（另开终端，在 `web` 目录运行）：
 
 ```bash

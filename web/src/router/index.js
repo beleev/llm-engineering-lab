@@ -5,14 +5,23 @@ import { extraChapters, loadTopics } from '@/data/topics/index.js'
 import { loadQuiz } from '@/data/quiz/index.js'
 import { stageBy, stages, chapterByRoute } from '@/data/models.js'
 
+// 首页和放映页共享同一个视图，展开时保留已加载的画布和字体。
+const tour = () => import('@/components/InteractiveTour.vue')
+
 // meta.stage 用于侧栏分组与面包屑; meta.title 是章节名, 显示在面包屑和标签页标题里。
 // 章节名以侧栏为准: 文件末尾会用 models.js 里的 label 覆盖这里的 title, 两边不会各说各的。
 const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('@/views/Home.vue'),
+    components: { default: () => import('@/views/Home.vue'), tour },
     meta: { title: '主线总览', stage: 'intro', chapter: '序章' },
+  },
+  {
+    path: '/demo',
+    name: 'demo',
+    components: { tour },
+    meta: { title: '交互演示', stage: 'intro' },
   },
 
   // ── 阶段 1 · llm_basic ────────────────────────────────────────────

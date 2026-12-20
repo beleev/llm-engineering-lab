@@ -6,7 +6,7 @@
 -->
 <template>
   <div v-if="page">
-    <h1 class="page-title">{{ page.title }}</h1>
+    <ChapterTitle>{{ page.title }}</ChapterTitle>
     <Prose class="page-subtitle" :text="page.subtitle" />
 
     <ChapterIntro
@@ -151,6 +151,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import { computed } from 'vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { useRoute } from 'vue-router'

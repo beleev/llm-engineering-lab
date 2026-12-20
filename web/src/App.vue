@@ -1,5 +1,5 @@
 <template>
-  <div class="app" :class="{ 'nav-open': navOpen }" :style="{ '--side-w': `${sideW}px` }">
+  <div class="app" :class="{ 'nav-open': navOpen, 'in-demo': route.name === 'demo' }" :style="{ '--side-w': `${sideW}px` }">
     <!-- 键盘用户的第一个 Tab 停在这里, 回车直接进正文, 不用先走完整个侧栏。
          用按钮不用 <a href="#main">: 站点是 hash 路由, 地址栏变成 #main 会被当成换页 -->
     <button type="button" class="skip-link" @click="skipToMain">跳到正文</button>
@@ -65,6 +65,11 @@
         <router-link :to="{ name: 'home' }" class="nav-link">
           <span class="idx">✦</span>
           <span>主线总览</span>
+        </router-link>
+        <router-link :to="{ name: 'demo' }" class="nav-link tour-link">
+          <span class="idx" aria-hidden="true">▶</span>
+          <span>交互演示</span>
+          <span class="mono">{{ tourDuration }}</span>
         </router-link>
 
         <!-- 六阶段 -->
@@ -159,8 +164,9 @@
          @keydown.left.prevent="sideW -= 16" @keydown.right.prevent="sideW += 16" />
 
     <main id="main" ref="mainEl" class="main" tabindex="-1">
+      <router-view name="tour" />
       <router-view v-slot="{ Component, route }">
-        <div v-if="route.meta.chapter" class="breadcrumb">
+        <div v-if="route.meta.chapter && route.name !== 'home'" class="breadcrumb">
           <router-link v-if="route.meta.groupTitle" :to="{ name: route.meta.stage }">阶段 {{ route.meta.number.split('.')[0] }}</router-link>
           <template v-else>{{ route.meta.chapter }}</template>
           <template v-if="route.meta.groupTitle"> / {{ route.meta.groupTitle }} / {{ route.meta.number }}</template>
@@ -171,7 +177,7 @@
           <span class="crumb-desc">{{ isSprint(route.name) ? '只有一天也要读的 12 章之一' : TIER_META[tierOf(route.name)].desc }}</span>
         </div>
         <transition name="page" mode="out-in">
-          <component :is="Component" :key="route.fullPath" />
+          <component v-if="Component" :is="Component" :key="route.fullPath" />
         </transition>
       </router-view>
     </main>
@@ -182,6 +188,7 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { learningPath, stages } from '@/data/models.js'
+import { tourDuration } from '@/data/tour.js'
 import { LEVELS, TIER_META, inLevel, isSprint, tierOf } from '@/data/tiers.js'
 import { repoUrl } from '@/utils/repo.js'
 import { useProgress } from '@/composables/useProgress.js'
@@ -257,6 +264,7 @@ const resetProgress = () => {
 // ── 键盘: Esc 关抽屉, ← / → 翻章 ─────────────────────────────────────
 const { prev, next } = useChapterNav()
 const onKey = (e) => {
+  if (route.name === 'demo') return
   if (e.key === 'Escape' && navOpen.value) {
     closeDrawer()                 // 侧栏随即变 inert，焦点回到打开按钮
     return
@@ -371,6 +379,12 @@ const toggleTheme = () => { theme.value = theme.value === 'dark' ? 'light' : 'da
 }
 .skip-link:focus, .skip-link:active { transform: none; }
 .main:focus { outline: none; }
+/* 画布展开期间保留页面底色和目录位置，避免深色模式瞬间变成一整屏亮色。 */
+.in-demo { height: 100dvh; min-height: 0; overflow: hidden; }
+.in-demo > :not(.main) { pointer-events: none; visibility: hidden; transition: visibility 0s .54s; }
+.in-demo .main { overflow: hidden; }
+.nav-link.tour-link .idx { color: var(--text); background: var(--accent-soft); }
+.tour-link .mono { margin-left: auto; font-size: 11px; color: var(--text-dim); }
 .level-bar { display: flex; gap: 4px; padding: 0 24px 6px; }
 .level-btn { flex: 1; min-height: 28px; padding: 3px 0; font-size: 11px; border-radius: var(--radius-sm); }
 .level-legend { padding: 0 24px 10px; font-size: 10.5px; line-height: 1.7; color: var(--text-muted); }
