@@ -81,7 +81,7 @@ export default [
   { term: '托管式 Agent', aka: 'Managed Agents', stage: 'agent', oneliner: "agent loop、工具沙箱与完成验收由服务端托管的 agent 形态: 带版本的 agent 配置, 每个会话一个容器, 权限策略与 outcome 验收都是服务端配置。", number: '权限策略: always_allow / always_ask / auto', route: 'agent-system-design' },
   { term: '锚状态分组', aka: 'anchor state grouping', stage: 'agent', oneliner: '把不同轨迹里出现过的同一个状态归为一组, 组内比较从这里出发的折扣回报。', number: '$A = A_E + \\omega A_S$, $\\omega = 1$', route: 'agent-agentic-rl' },
   { term: '逐轮奖励', aka: 'per-turn reward', stage: 'agent', oneliner: '把结尾那一分当场拆给每一轮, 失败轨迹里做对的步骤也能拿到区分。', number: 'm58: 0.2 / 0.2 / 0.2 / 0.4', route: 'agent-agentic-rl' },
-  { term: '输入依赖度', aka: 'input dependence', stage: 'agent', oneliner: '贪心动作序列随输入变化的比例; 它为 0 时策略已经不读输入, 而熵未必低。', number: 'm58 崩塌组: 0%, 熵 0.386', route: 'agent-agentic-rl' },
+  { term: '输入依赖度', aka: 'input dependence', stage: 'agent', oneliner: '换 key 后贪心动作序列有变化的实体占比。动作有变化也可能答错。', number: 'm58 两次实测为 0% 和 100%，两次成功率都是 50%', route: 'agent-agentic-rl' },
   { term: 'OS 级沙箱', aka: 'OS-level sandbox', stage: 'agent', oneliner: '进程获准运行之后, 由操作系统逐次判定它的文件与网络访问。', number: 'Linux bubblewrap, macOS Seatbelt', route: 'agent-sandbox' },
   { term: '出站代理', aka: 'egress proxy', stage: 'agent', oneliner: '进程本身没有网络出口, 流量交给沙箱外的代理按域名白名单放行。', number: '允许域名列表默认为空', route: 'agent-sandbox' },
   { term: '路径规范化', aka: 'path canonicalization', stage: 'agent', oneliner: '先展开 .. 与符号链接再判断是否越界; 直接比字符串前缀会被绕过。', number: 'm59: 2 条逃逸路径前缀都在工作区内', route: 'agent-sandbox' },

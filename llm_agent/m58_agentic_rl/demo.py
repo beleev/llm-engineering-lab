@@ -17,7 +17,7 @@ m32 用 3 步玩具做了 SFT 加轨迹级策略梯度, 一条轨迹一个优势
 三个诊断量:
   - 信用信号 credit_signal: 在同一个状态上, 该做的那个动作拿到的平均优势减去其余动作的平均优势。越大越好。
   - 梯度相对方差 grad_variance: 每条轨迹各算一次梯度, 相对于批平均的方差除以批平均的模方。
-  - 输入依赖度 input_dependence: 贪心动作序列会不会随用户给的 key 变化。崩塌时它掉到 0, 而策略熵不一定掉。
+  - 输入依赖度 input_dependence: 换 key 后贪心动作序列是否变化。固定模板会得到 0, 动作有变化也可能答错。
 
 简化: 动作只有 5 个 token, 状态是 2 个 token, 不是自然语言; 模拟用户是一条规则 (每轮回半个 key),
   不是另一个 LLM, 所以这里演示的是「模拟用户的回复进入轨迹、agent 必须读它」这个结构, 不是 MUA-RL 的规模。
@@ -177,6 +177,12 @@ def evaluate(model, entities=TEST_ENTITIES) -> dict:
     return {"success": ok / (len(KEYS) * len(entities)), "input_dependence": diff / len(entities)}
 
 
+def check_skewed_run(row: dict) -> None:
+    """验证偏斜训练掩盖的失败。高学习率下，具体学到哪种错误策略会随环境变化。"""
+    assert row["success"] <= 0.5, f"偏斜训练组在均衡留出集上应至多答对一半，实测 {row['success']:.0%}"
+    assert row["train_reward"] > row["success"], "偏斜训练组的训练奖励应高于均衡留出成功率"
+
+
 def sft(model, steps: int = 10, lr: float = 0.003) -> float:
     """只教两次 ask 这个格式: lookup 与 answer 的协议留给 RL 去发现, 三种做法从同一份权重出发。"""
     states = [state_tokens("start", "entity", e) for e in TRAIN_ENTITIES + TEST_ENTITIES]
@@ -284,13 +290,17 @@ def main() -> None:
         for h in bad["history"][::8] + [bad["history"][-1]]:
             kv(f"第 {h['step']} 步", f"训练奖励 {h['reward']:.2f}, 策略熵 {h['entropy']:.3f}, "
                                    f"批内动作序列 {h['unique']} 种")
-        kv("崩塌的那一组", f"末步训练奖励 {bad['train_reward']:.2f}, 均衡留出成功率 {bad['success']:.0%}, "
+        kv("偏斜训练组", f"末步训练奖励 {bad['train_reward']:.2f}, 均衡留出成功率 {bad['success']:.0%}, "
                         f"输入依赖度 {bad['input_dependence']:.0%}, 末步策略熵 {bad['entropy']:.3f}")
         kv("学成协议的那一组", f"末步训练奖励 {rows['step']['train_reward']:.2f}, "
                           f"均衡留出成功率 {rows['step']['success']:.0%}, "
                           f"输入依赖度 {rows['step']['input_dependence']:.0%}, "
                           f"末步策略熵 {rows['step']['entropy']:.3f}")
-        assert bad["input_dependence"] == 0.0, "输入依赖度为 0: 贪心动作序列不再随用户给的 key 变化"
+        check_skewed_run(bad)
+        if bad["input_dependence"] == 0.0:
+            kv("偏斜组诊断", "换 key 后仍走同一套动作，策略退化成了固定模板。")
+        else:
+            kv("偏斜组诊断", "换 key 后动作会变，但均衡题目至多答对一半。动作变化不保证答对。")
         assert rows["step"]["input_dependence"] == 1.0, "学成协议的那一组, 动作序列随 key 变化"
         # 熵分不出这两组: 本机崩塌组 0.386 对健康组 0.068, CI 上是 0.083 对 0.068。
         # 两种情形下熵都没把崩塌那组判得更差, 所以这里只要求它不低于健康组 (留 0.05 容差), 不比具体数值。
@@ -298,8 +308,6 @@ def main() -> None:
             f"崩塌这一组的策略熵 {bad['entropy']:.3f} 并不低于学成协议的 {rows['step']['entropy']:.3f}, "
             "只盯着熵查不出这种崩塌")
         assert bad["entropy"] < bad["history"][0]["entropy"] / 2, "熵确实掉下来了, 只是掉得不比健康的那一组多"
-        assert bad["success"] <= 0.5, f"偏斜训练集上的奖励掩盖了问题, 均衡留出集只有 {bad['success']:.0%}"
-        assert bad["train_reward"] > bad["success"], "训练奖励高于留出成功率, 只看训练曲线看不出崩塌"
         # 看峰值之后的最大回撤, 不看末步落在哪里: 末步正好停在峰值上也不说明曲线是单调的。
         peak = drawdown = 0.0
         for h in bad["history"]:
@@ -330,7 +338,7 @@ def main() -> None:
             f"不筛时 {rows['step']['to90']} 条")
         assert kept["success"] == 1.0, "筛选之后留出实体上仍然全对"
 
-    print("\n  OK: 奖励只在结尾给时, 按锚状态分组把功劳落到具体动作上; 崩塌要靠输入依赖度查。")
+    print("\n  OK  锚状态分组能区分各步的功劳。用均衡留出集检查任务成败，用输入依赖度检查动作是否变化。")
 
 
 if __name__ == "__main__":

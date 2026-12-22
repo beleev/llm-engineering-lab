@@ -66,6 +66,39 @@ def test_heldout_feedback_is_rejected_and_future_does_not_leak():
         assert evaluate("versioned", TASKS[:stop])["rows"] == full["rows"][:stop]
 
 
+@pytest.mark.parametrize("on_one, dependence, success", [
+    ("answer:0", 0.0, 0.5),
+    ("lookup", 1.0, 0.5),
+    ("answer:1", 1.0, 1.0),
+])
+def test_m58_input_dependence_and_success(on_one, dependence, success):
+    """同样只做对一半，固定答 0 和遇到 1 就反复查询的输入依赖度不同。"""
+    import torch
+    from llm_agent.m58_agentic_rl import demo
+
+    def policy(tokens):
+        phase, info = tokens[0].tolist()
+        if phase == demo.PHASE_TOKENS["observed"]:
+            action = "answer:0" if info == demo.INFO_BASE["value"] else on_one
+        elif phase == demo.PHASE_TOKENS["clarified"]:
+            action = "lookup"
+        else:
+            action = "ask"
+        logits = torch.zeros(1, 2, 32)
+        logits[0, -1, demo.ACTION_TOKENS[demo.ACTIONS.index(action)]] = 1.0
+        return logits
+
+    metrics = demo.evaluate(policy)
+    assert metrics == {"input_dependence": dependence, "success": success}
+    if success == 0.5:
+        demo.check_skewed_run({**metrics, "train_reward": 6 / 7})
+        with pytest.raises(AssertionError, match="训练奖励"):
+            demo.check_skewed_run({**metrics, "train_reward": 0.5})
+    else:
+        with pytest.raises(AssertionError, match="一半"):
+            demo.check_skewed_run({**metrics, "train_reward": 1.0})
+
+
 def test_exported_diagnostic_evidence_is_current():
     generate = runpy.run_path(str(ROOT / "web/scripts/export-agent-evidence.py"))["records"]
     assert json.loads((ROOT / "web/src/data/agent-diagnostics.json").read_text()) == generate()
