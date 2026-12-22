@@ -1,0 +1,116 @@
+/* 一幅图、一句话、一个动作。完整分镜保持单独的入口。 */
+.left { display:flex; gap:6px; align-items:center }
+#overview { color:var(--tone) }
+@media(max-width:610px) {
+  #episode { display:none }
+  .left { gap:0 }
+  #menu { padding:0 10px }
+}
+main:not(.simple) :is(#art,#actions),
+.simple :is(header,footer,#world,#hint,#choices,#detail,#zoom),
+.simple:not(.changed) .after, .simple.changed .before { display:none }
+main.simple {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  height:auto; min-height:100dvh; padding:3vh 0;
+  background:radial-gradient(ellipse at 50% 48%,#fff9 6%,transparent 72%);
+}
+.simple #intro, .simple #experiment { padding:0; width:100%; margin:0 }
+.simple h1 {
+  font-size:clamp(25px,min(5vw,6.2vh),60px);
+  margin:0; line-height:1.35; text-wrap:balance;
+}
+.simple #explain {
+  color:var(--ink); min-height:0; line-height:1.5; font-weight:550;
+  font-size:clamp(17px,min(2.8vw,3.35vh),32px); text-wrap:balance;
+}
+#art {
+  width:min(92vw, 104vh, 940px); container-type:inline-size;
+  margin:clamp(28px,6vh,76px) auto;
+}
+#actions { display:grid; justify-items:center; gap:clamp(5px,1.4vh,18px); margin-top:clamp(20px,4vh,50px) }
+#change {
+  background:var(--tone); color:white; font-size:clamp(17px,min(2.3vw,2.8vh),24px);
+  min-height:2.85em; padding:0 1.6em; min-width:10.5em; border-radius:99px;
+  box-shadow:0 5px 0 color-mix(in srgb,var(--tone),#081835 30%),0 13px 22px var(--tint);
+}
+#change:hover { filter:brightness(1.1) }
+#change:active { transform:translateY(3px); box-shadow:0 2px 0 var(--tone) }
+#dive { color:#405675; font-size:clamp(14px,1.75vh,18px); font-weight:500; gap:.25em }
+#dive svg { width:1em; height:1em }
+
+/* 固定四列，对照时只改变旧词的标记。 */
+.word-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:2.6cqw; padding:0 1cqw }
+.paper {
+  display:grid; color:var(--ink); background:#fff; border-radius:3cqw; overflow:hidden;
+  box-shadow:0 .75cqw 0 #bdcce0,0 2cqw 3.5cqw #1c3a6420;
+}
+.paper strong { font-size:7cqw; line-height:2.2; font-weight:680; letter-spacing:-.04em }
+.fresh strong { background:#ffda72 }
+.state {
+  padding:.64em 0; font-size:clamp(13px,3.7cqw,28px); line-height:1.2; font-weight:650;
+  background:#ffead8; color:#983c15; transition:background .45s;
+}
+.changed .paper:not(.fresh) .state { background:#cef3e9; color:#006451 }
+
+/* 同一句话中的聚光框沿着词的位置移动。 */
+.phrase {
+  display:grid; grid-template-columns:repeat(3,1fr); position:relative; width:92%; margin:auto;
+  border-radius:5cqw; padding:1.3cqw;
+  background:#ffffffb0; box-shadow:0 .8cqw 0 #cbd8ed,0 2cqw 4cqw #0c3d721f;
+}
+.phrase::before {
+  content:""; position:absolute; width:calc((100% - 2.6cqw)/3); inset:1.3cqw auto 1.3cqw 1.3cqw;
+  background:#dceaff; border:.46cqw solid var(--tone); box-sizing:border-box; border-radius:4cqw;
+  transition:transform .85s cubic-bezier(.4,0,.15,1);
+}
+.changed .phrase::before { transform:translateX(200%) }
+.phrase div {
+  display:grid; justify-items:center; gap:1.3cqw; padding:2.7cqw 0; color:#3d5673;
+  font-size:6.6cqw; line-height:1.2; font-weight:700; position:relative;
+}
+.phrase svg { width:15cqw; height:13cqw; stroke:none }
+.simple:not(.changed) .phrase div:first-child, .changed .phrase div:last-child { color:#154fbd }
+
+/* 两台电脑保留各自的位置，让两份建议的变化看得见。 */
+.pair { margin:auto; display:grid; grid-template-columns:1fr 20% 1fr; width:92%; align-items:center }
+.computer { position:relative; padding:0 2cqw 2cqw; color:var(--ink) }
+.computer:nth-child(2) { grid-column:3 }
+.computer::after {
+  content:""; position:absolute; bottom:0; left:0; width:100%; height:2.2cqw; border-radius:.6cqw .6cqw 2cqw 2cqw;
+  background:linear-gradient(90deg,#aeccde,#f7fbff 46%,#c0cee0);
+  box-shadow:0 .65cqw 0 #8faac5,0 1.2cqw 2.8cqw #18385b33;
+}
+.screen {
+  display:grid; place-items:center; padding:2.1cqw 0; background:linear-gradient(135deg,#233d64,#132b4c);
+  border-radius:3.1cqw 3.1cqw 1cqw 1cqw; border:1.05cqw solid white;
+  box-shadow:0 0 0 .35cqw #b1c7dd; color:white;
+  font-size:clamp(14px,3.6cqw,32px); font-weight:600; line-height:1.2;
+}
+.screen strong { font-size:6.25cqw; line-height:1.65; white-space:nowrap; color:#a0d1ff; font-variant-numeric:tabular-nums }
+.computer:nth-child(2) strong { color:#ffc680 }
+.changed .screen strong { color:#81f0d0 }
+.agreement { grid-column:2; grid-row:1; display:grid; place-items:center; color:#a45035 }
+.agreement svg { width:100%; height:9cqw; stroke-width:7; stroke-linecap:round }
+.changed .agreement { color:var(--tone) }
+@media(prefers-reduced-motion:no-preference) {
+  .simple.changed .state span, .simple.changed .screen strong span, .simple.changed .agreement svg { animation:arrive .55s ease-out both }
+  .simple .state span, .simple .screen strong span { display:block }
+}
+@keyframes arrive { from { opacity:0; transform:translateY(.2em) } to { opacity:1; transform:translateY(0) } }
+@media(max-width:540px) and (orientation:portrait) {
+  .simple h1 { font-size:clamp(22px,6.45vw,32px); padding:0 4px }
+  .simple #explain { min-height:3em; display:grid; align-items:center; padding:0; font-size:clamp(16px,4.6vw,21px) }
+  #art { margin:clamp(30px,7vh,70px) auto }
+}
+@media(max-height:520px) and (orientation:landscape) {
+  main.simple { padding:7px 0 }
+  .simple h1 { font-size:clamp(18px,6.5vh,27px) }
+  .simple #explain { font-size:clamp(15px,4.7vh,21px) }
+  #art { width:min(87vw,105vh); margin:3.5vh auto }
+  #actions { display:flex; margin-top:3vh; gap:12px }
+  #change { min-height:40px; min-width:0; font-size:15px }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .phrase::before { transition:none }
+}

@@ -25,11 +25,11 @@
             </g>
           </g>
         </svg>
-        <span><strong>{{ e.name }}</strong>{{ e.scenes[0].title }}</span>
+        <span><strong>{{ e.question }}</strong>{{ e.name }}</span>
       </RouterLink>
       <div class="foot">
-        <span>▶ {{ e.duration }} · {{ e.scenes.length }} 幕</span>
-        <a :href="episodeUrl(e)" :download="e.id + '.html'" :aria-label="'下载 ' + e.name + ' 离线版'">下载离线版 ↓</a>
+        <RouterLink :aria-label="e.name + ' 分步详解'" :to="episodeRoute(e, e.scenes[0])">分步详解</RouterLink>
+        <a :href="episodeUrl(e)" :download="e.id + '.html'" :aria-label="'下载 ' + e.name + ' 离线版'">离线版 ↓</a>
       </div>
     </article>
   </section>
@@ -42,7 +42,7 @@ import { episodes, episodeRoute, episodeUrl } from '@/data/episodes.js'
 article { display:flex; flex-direction:column; background:color-mix(in srgb,var(--tone) 6%,var(--bg)); border-radius:17px; overflow:hidden; }
 .episode { color:var(--text); display:flex; align-items:center; gap:14px; flex:1; padding:16px 15px 10px; font-size:14px; line-height:1.5; }
 .episode:hover { background:color-mix(in srgb,var(--tone) 6%,transparent); text-decoration:none; }
-strong { display:block; font-size:16px; margin-bottom:4px; }
+strong { display:block; font-size:16px; margin-bottom:4px; text-wrap:balance; }
 svg { width:clamp(56px,5vw,82px); flex-shrink:0; fill:currentColor; color:var(--tone); }
 .foot { padding:0 16px 9px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
 .foot a { padding:6px 0; color:inherit; }

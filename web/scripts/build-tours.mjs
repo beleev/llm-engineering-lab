@@ -8,5 +8,5 @@ mkdirSync(dir, { recursive: true })
 for (const episode of episodes) {
   const out = join(dir, episode.id + '.html')
   writeFileSync(out, renderTour(episode))
-  console.log(out, episode.duration)
+  console.log(out, episode.scenes.length+' 幕')
 }

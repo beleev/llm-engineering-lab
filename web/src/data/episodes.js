@@ -1,45 +1,46 @@
-// 顺序只用于显示。每幕用稳定的 id 分享，调整片长或插入新幕不改变链接。
-function episode(id, name, color, scenes) {
-  const seconds = scenes.reduce((sum, s) => sum + s.seconds, 0)
-  const duration = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':')
-  return { id, name, color, seconds, duration, scenes }
+// 顺序只用于显示。每幕用稳定的 id 分享，插入新幕不改变链接。
+function episode(id, name, color, question, scenes) {
+  return { id, name, color, question, scenes }
 }
 
-function scene(id, title, seconds, chapter, entry = false) {
-  return { id, title, seconds, chapter, entry }
+function scene(id, title, chapter, entry = false) {
+  return { id, title, chapter, entry }
 }
 
 export const episodes = [
-  episode('kv', 'KV Cache', '#6540be', [
-    scene('words', '为什么聊得越久，显存占得越多？', 10, 'models-generation', true),
-    scene('repeat', '每写一个词，都从头读一遍？', 10, 'infer-kv-memory'),
-    scene('reuse', '把算过的 K 和 V 留下来', 12, 'infer-kv-memory', true),
-    scene('size', '一段对话到底要占多少显存？', 12, 'infer-kv-footprint', true),
-    scene('heads', '让几个头共用一份缓存', 12, 'infer-kv-footprint'),
-    scene('queue', '还有空位，为什么新请求进不来？', 10, 'infer-kv-memory'),
-    scene('pages', '把显存拆成一页一页', 13, 'infer-kv-memory'),
-    scene('prefix', '两个人问得很像，能复用到哪儿？', 14, 'infer-prefix-radix', true),
-    scene('review', '换你来分配这块显存', 12, 'infer-kv-memory'),
+  episode('kv', 'KV Cache', '#6540be', '加个「吗」，要算几个词？', [
+    scene('notes', '只多了一个「吗」，前面还要重算吗？', 'infer-kv-memory'),
+    scene('words', 'AI 写下一个词时，会留下什么？', 'models-generation', true),
+    scene('repeat', '不留笔记，哪些词得反复算？', 'infer-kv-memory'),
+    scene('reuse', '留了笔记，能省下多少次计算？', 'infer-kv-memory', true),
+    scene('size', '对话变长，笔记要多占多少空间？', 'infer-kv-footprint', true),
+    scene('heads', '几个人共用笔记，能省几本？', 'infer-kv-footprint'),
+    scene('queue', '明明有空格，为什么还得排队？', 'infer-kv-memory'),
+    scene('pages', '一次只领几格，能挤下三个人吗？', 'infer-kv-memory'),
+    scene('prefix', '两个人的问题很像，能借用几页笔记？', 'infer-prefix-radix', true),
+    scene('review', '放下三人的笔记，还能空出 8 格吗？', 'infer-kv-memory'),
   ]),
-  episode('attention', 'Attention', '#1961cf', [
-    scene('clues', '「出门记得带」后面接什么？', 10, 'attention'),
-    scene('match', '「带」怎么找到有用的线索？', 13, 'attention', true),
-    scene('probability', '分数怎样变成一份份权重？', 12, 'attention'),
-    scene('mix', '模型把什么带回了当前位置？', 12, 'attention'),
-    scene('mask', '要是能偷看后面的答案呢？', 12, 'attention'),
-    scene('position', '两个词一起移动，分数会变吗？', 14, 'position', true),
-    scene('heads', '同一句话，能同时找两种线索吗？', 12, 'attention'),
-    scene('review', '换个前文，再追一次信息流', 11, 'attention'),
+  episode('attention', 'Attention', '#1961cf', '换个问题，重点会变吗？', [
+    scene('ask', '同一句话，换个问题该看哪里？', 'attention'),
+    scene('clues', '「出门记得带」后面接什么？', 'attention'),
+    scene('match', '为什么问天气时，会多看一眼「下雨」？', 'attention', true),
+    scene('probability', '一共 100 份注意力，怎么分？', 'attention'),
+    scene('mix', '看的是同一个词，带回的内容能变吗？', 'attention'),
+    scene('mask', '练习填空时，要不要遮住答案？', 'attention'),
+    scene('position', '两个词一起往后挪，间隔变了吗？', 'position', true),
+    scene('heads', '能一边找天气，一边找时间吗？', 'attention'),
+    scene('review', '换个开头，试着猜下一个词', 'attention'),
   ]),
-  episode('ddp', 'DDP · All-Reduce', '#007b72', [
-    scene('batch', '分给四张显卡，还是同一次更新吗？', 11, 'train-batch-ddp', true),
-    scene('micro', '只有一张卡，也能分批算吗？', 12, 'train-batch-ddp'),
-    scene('diverge', '如果每张卡各改各的呢？', 11, 'train-batch-ddp'),
-    scene('reduce', '沿着环传三轮，每张卡算完一块', 16, 'train-collectives-loop', true),
-    scene('gather', '再传三轮，把完整结果拼回来', 16, 'train-collectives-loop'),
-    scene('update', '拿到总和，离更新还差一步', 12, 'train-batch-ddp'),
-    scene('weight', '样本分得不均，直接平均还对吗？', 14, 'train-batch-ddp'),
-    scene('review', '轮到你让四张卡对齐了', 12, 'train-batch-ddp'),
+  episode('ddp', 'DDP · All-Reduce', '#007b72', '两台电脑，怎么一起教 AI？', [
+    scene('recipe', '两家店，怎样一起改一份配方？', 'train-batch-ddp'),
+    scene('batch', '同样 8 份建议，分给几张卡算？', 'train-batch-ddp', true),
+    scene('micro', '一次只能看两份，怎么算出总平均？', 'train-batch-ddp'),
+    scene('diverge', '如果每张卡都按自己的建议改呢？', 'train-batch-ddp'),
+    scene('reduce', '沿着箭头，把四个数加起来', 'train-collectives-loop', true),
+    scene('gather', '算出了总和，怎么让每张卡都知道？', 'train-collectives-loop'),
+    scene('update', '总和是 16，每份平均是多少？', 'train-batch-ddp'),
+    scene('weight', '每张卡分到的任务不一样多呢？', 'train-batch-ddp'),
+    scene('review', '四张卡算得一样，就一定算对了吗？', 'train-batch-ddp'),
   ]),
 ]
 

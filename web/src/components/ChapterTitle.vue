@@ -6,7 +6,7 @@
     </RouterLink>
     <RouterLink v-for="{ episode, scene } in clips" :key="episode.id"
                 class="episode-link" :to="episodeRoute(episode, scene)" :title="scene.title">
-      <span aria-hidden="true">▶</span> 专题 · {{ episode.name }} · {{ scene.seconds }} 秒
+      <span aria-hidden="true">▶</span> 分步看 · {{ episode.name }}
     </RouterLink>
   </div>
 </template>

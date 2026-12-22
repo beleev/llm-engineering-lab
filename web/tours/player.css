@@ -23,21 +23,27 @@ canvas { display:block; position:absolute; touch-action:pan-y; outline-offset:-4
 #explain { margin-top:0; font-size:clamp(17px,min(1.85vw,3.2vh),36px); font-weight:600; color:var(--tone) }
 #choices { display:flex; justify-content:center; align-items:center; max-width:96%; padding:5px; border-radius:36px; background:var(--glass); box-shadow:0 8px 28px #29477012,0 1px 2px #28476c12; font-size:clamp(15px,1.4vw,23px); gap:3px }
 #choices button { padding:0 clamp(14px,1.66vw,35px); min-height:clamp(43px,5.5vh,66px) }
-#choices [aria-pressed=true],#playing,#speaker { color:#fff; background:var(--tone)!important; box-shadow:0 3px 12px color-mix(in srgb,var(--tone) 18%,transparent) }
+#choices [aria-pressed=true],#next,#speaker { color:#fff; background:var(--tone)!important; box-shadow:0 3px 12px color-mix(in srgb,var(--tone) 18%,transparent) }
 #choices label { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:43px; padding:0 18px; font-weight:600 }
 #choices input { width:min(34vw,370px); height:28px; margin:0 }
 output { font-variant-numeric:tabular-nums; min-width:5em; color:var(--tone) }
 footer { position:relative; background:#ffffffbd; padding-bottom:env(safe-area-inset-bottom) }
 #segments { display:flex; gap:4px; background:#fff }
-#segments span { height:5px; background:linear-gradient(90deg,var(--tone) var(--p,0%), #bacfe5 var(--p,0%)) }
-#timeline { margin:0; opacity:0; position:absolute; width:100%; top:-10px; height:25px; left:0 }
-#segments:has(+ input:focus-visible) { outline:3px solid #ed832f }
+#segments button { flex:1; height:5px; min-height:5px; padding:0; border-radius:0; position:relative; background:#b9cee7 }
+#segments button::before { content:""; position:absolute; inset:-8px 0 }
+#segments button[data-done] { background:color-mix(in srgb,var(--tone) 42%,white) }
+#segments button[aria-current=step],#segments button:hover { background:var(--tone) }
 .bar { padding:clamp(8px,1.5vh,24px) 3.4%; font-variant-numeric:tabular-nums; color:#365070; font-size:clamp(15px,1.25vw,21px); display:grid; grid-template-columns:1fr auto 1fr }
 .bar .right { justify-content:flex-end; gap:6px }
-#number { text-align:left; font-weight:650 }
+.count { display:flex; gap:12px; align-items:baseline; text-align:left; white-space:nowrap }
+#number { font-weight:650 }
+#step { color:var(--tone); font-weight:600 }
+#again { color:var(--tone) }
+#back,#next { white-space:nowrap; min-width:7em; font-weight:650 }
+#back:not(:disabled) { background:var(--tint); color:var(--tone) }
 nav { gap:6px }
-#playing { min-width:7.5em }
-#playing:hover,#speaker:hover { filter:brightness(1.1) }
+
+#next:hover,#speaker:hover { filter:brightness(1.1) }
 dialog { width:min(540px,94vw); max-height:90dvh; border:0; border-radius:24px; box-shadow:0 18px 90px #11264b40; color:inherit; padding:20px 22px }
 dialog::backdrop { background:#10264966; backdrop-filter:blur(5px) }
 form { margin-bottom:10px }
@@ -60,9 +66,14 @@ h2 { font-size:22px }
  #choices { max-width:100%; font-size:14px; flex-wrap:wrap; border-radius:24px; gap:1px; padding:4px }
  #choices button { padding:0 11px; min-height:42px }
  #choices label { gap:8px; padding:0 9px }
- #clock { display:none }
+ .count { flex-direction:column; gap:0; font-size:12px }
+ #step { font-size:13px }
+ #again span { display:none }
+ #again { padding:0; min-width:36px }
+ #back,#next { min-width:0; gap:3px; padding:0 11px }
+ .bar nav { gap:6px }
  .bar { font-size:14px; padding:10px 3% }
- #playing { min-width:6em }
+
  nav { gap:1px }
 }
 @media(max-height:600px) and (orientation:landscape) {
@@ -77,7 +88,7 @@ h2 { font-size:22px }
  #choices button,#choices label,button { min-height:32px }
  #experiment { gap:5px; padding-bottom:6px }
  .bar { padding:4px 18px }
- #segments span { height:3px }
+ #segments button { height:3px; min-height:3px }
 }
 @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
 #zoom,#detail { display:none }
@@ -104,4 +115,28 @@ h2 { font-size:22px }
  #menu {font-size:12px}
  header {padding:8px 4px 0}
  header button {padding:0 7px}
+}
+@media(max-width:380px) {
+ #back,#next { padding:0 9px; font-size:13px }
+ .bar { grid-template-columns:auto 1fr auto; gap:4px }
+ .bar nav { justify-content:center }
+}
+#detail:empty { display:none }
+
+[hidden] { display:none!important }
+#allBlocks { color:var(--tone); background:#ffffffc9 }
+@media (max-width:470px) {
+ header:has(#allBlocks:not([hidden])) #episode { display:none }
+}
+@media (max-height:575px) and (orientation:portrait) {
+ header { padding-top:2px }
+ header button, #menu { min-height:35px }
+ #intro { padding-top:2px }
+ h1 { font-size:19px }
+ #hint { font-size:15px }
+ #experiment { gap:4px; padding-bottom:9px }
+ #explain { font-size:16px }
+ #zoom { min-height:34px }
+ .bar { padding-top:6px; padding-bottom:4px }
+ #choices button { padding:0 7px; min-height:37px }
 }

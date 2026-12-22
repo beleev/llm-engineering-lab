@@ -8,15 +8,26 @@ import { positions, kvBytes, allocate, shared, attend, dot, rotated,
 const routes = new Set(Object.values(chapterGroups).flatMap(g => g.flatMap(s => s.routes)))
 const entries = new Set()
 for (const episode of episodes) {
-  const { default: scenes } = await import(`../tours/episodes/${episode.id}.js`)
+  const { default: scenes, example } = await import(`../tours/episodes/${episode.id}.js`)
+  assert(episode.question && example.art && example.actions && example.results)
+  for (const pair of [example.results, example.actions, example.questions].filter(Boolean)) {
+    assert.equal(pair.length, 2)
+    assert(pair.every(text => text && !/NaN|undefined/.test(text)))
+    assert.notEqual(pair[0], pair[1])
+  }
+  assert(!episode.scenes.some(s=>s.id === 'simple'))
   assert.deepEqual(Object.keys(scenes), episode.scenes.map(s => s.id))
   for (const s of episode.scenes) {
     assert(routes.has(s.chapter), s.chapter)
     if (s.entry) entries.add(s.chapter)
     const scene = scenes[s.id]
-    assert(s.seconds > 0 && scene.hint && scene.note && scene.options.length >= 2)
-    for (const idx of scene.track || []) assert(scene.options[idx] !== undefined)
-    scene.options.forEach((_,i) => assert(!/NaN|undefined/.test(scene.result(i))))
+    assert(scene.hint && scene.note && scene.options.length >= 2)
+    scene.options.forEach((_,i) => {
+      const hint = typeof scene.hint === 'function' ? scene.hint(i) : scene.hint
+      for (const text of [hint,scene.result(i),scene.math ? scene.math(i) : '']) {
+        assert(typeof text === 'string' && !/NaN|undefined/.test(text), s.id)
+      }
+    })
   }
   const html = renderTour(episode)
   assert(!/<script[^>]*src=|<link |https?:\/\//i.test(html), '离线放映不能依赖外部资源')

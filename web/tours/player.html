@@ -13,21 +13,24 @@
   <symbol id="book" viewBox="0 0 24 24"><path d="M4 4h13a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3ZM4 17a3 3 0 0 1 3-3h13M9 8h6"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
   <symbol id="reload" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 .6 6M4 4v6h6"/></symbol>
-  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
-  <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
 </defs></svg>
-<main>
+<main class="simple">
   <header>
-    <button id="menu" title="目录 M"><svg><use href="#menuIcon"/></svg><span id="episode"></span></button>
+    <div class="left">
+      <button id="overview" title="回到简图">简图</button>
+      <button id="menu" aria-label="目录" title="目录 M"><svg><use href="#menuIcon"/></svg><span id="episode"></span></button>
+    </div>
     <div class="right">
-      <button id="notes" title="讲者备注 N"><svg><use href="#book"/></svg>讲稿</button>
+      <button id="allBlocks" aria-pressed="false" hidden>看四组</button>
+      <button id="notes" title="查看原理与讲稿 N"><svg><use href="#book"/></svg>讲解</button>
       <button id="fullscreen" aria-label="全屏" title="全屏 F"><svg><use href="#expand"/></svg></button>
     </div>
   </header>
   <div id="intro">
-    <h1></h1>
+    <h1 id="question"></h1>
     <p id="hint"></p>
   </div>
+  <div id="art"></div>
   <section id="world" aria-label="互动动画">
     <canvas width="1600" height="660" tabindex="0" aria-label="点击图中部件或按 X 切换实验条件"></canvas>
   </section>
@@ -37,17 +40,19 @@
     <p id="detail"></p>
     <div id="choices" role="group" aria-label="实验条件"></div>
   </div>
+  <div id="actions">
+    <button id="change" aria-controls="art explain"></button>
+    <button id="dive"><span>分步看原理</span><svg><use href="#arrow"/></svg></button>
+  </div>
   <footer>
-    <div id="segments"></div>
-    <input type="range" id="timeline" aria-label="播放进度" step=".05" min="0" value="0">
+    <nav id="segments" aria-label="按幕跳转"></nav>
     <div class="bar">
-      <span id="number"></span>
-      <nav aria-label="播放">
-        <button id="back" title="上一幕 ←" aria-label="上一幕"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
-        <button id="playing" title="空格键"><svg><use href="#pause"/></svg><span>暂停</span></button>
-        <button id="next" title="下一幕 →" aria-label="下一幕"><svg><use href="#arrow"/></svg></button>
+      <div class="count"><span id="number"></span><span id="step"></span></div>
+      <nav aria-label="分步演示">
+        <button id="back" title="后退一步 ←"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg><span>上一步</span></button>
+        <button id="next" title="前进一步 → 或空格"><span>下一步</span><svg><use href="#arrow"/></svg></button>
       </nav>
-      <div class="right"><span id="clock"></span><button id="again" title="重播本幕 R" aria-label="重播本幕"><svg><use href="#reload"/></svg></button></div>
+      <div class="right"><button id="again" title="再看这一步 R" aria-label="再看这一步"><svg><use href="#reload"/></svg><span>再看这步</span></button></div>
     </div>
   </footer>
 </main>
@@ -56,7 +61,7 @@
   <div id="body"></div>
   <div id="tools">
     <button id="speaker">独立讲者台</button>
-    <span>空格 播放　← → 换幕　X 切换　R 重播<br>M 目录　N 讲稿　F 全屏　S 讲者台　Esc 退出</span>
+    <span>空格 下一步　← → 逐步看　R 重看这步　X 切换　PageUp / PageDown 换幕<br>M 目录　N 讲稿　F 全屏　S 讲者台　Esc 退出</span>
   </div>
 </dialog>
 <!--script-->

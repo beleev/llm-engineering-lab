@@ -55,19 +55,23 @@ const ready = ref(false)
 const chapter = ref(null)
 const episode = computed(() => showing.value && episodes.find(e => e.id === route.query.episode))
 const source = computed(() => episode.value ? episodeUrl(episode.value) : loopUrl)
-let currentScene = 0
+let currentScene = 0, currentStep = 1
 watch(source, () => {
   ready.value = false
   chapter.value = null
   currentScene = 0
+  currentStep = 1
 }, { flush: 'sync' })
 
 // 序章沿用数字幕号，专题用稳定的场景标识。首页与序章继续共享画布。
 function requestedScene() {
   return episode.value ? route.query.scene : Number(route.query.scene)
 }
+function requestedStep() {
+  return episode.value ? Number(route.query.step ?? 1) : 1
+}
 function initialScene() {
-  return episode.value ? episode.value.scenes[0].id : 1
+  return episode.value ? 'simple' : 1
 }
 const previous = computed(() => {
   const back = showing.value && window.history.state?.back
@@ -87,13 +91,16 @@ onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function onScene(event) {
-  const { scene, chapter: name } = event.detail
+  const { scene, chapter: name, step = 1 } = event.detail
   chapter.value = chapterByRoute[name]
-  if (!showing.value || currentScene === scene) return
+  if (!showing.value || (currentScene === scene && currentStep === step)) return
   currentScene = scene
+  currentStep = step
   // 只替换当前历史记录，分享链接或从章节后退时都能直接回到这一幕。
-  if (scene !== (requestedScene() || initialScene())) {
-    router.replace({ name: 'demo', query: { ...route.query, scene } })
+  if (scene !== (requestedScene() || initialScene()) || step !== requestedStep()) {
+    const query = { ...route.query, scene }
+    if (episode.value) query.step = step > 1 ? step : undefined
+    router.replace({ name: 'demo', query })
   }
 }
 function openChapter(event) {
@@ -104,9 +111,9 @@ function syncView() {
   if (!ready.value || !frame.value) return
   const scene = requestedScene()
   if (!showing.value) currentScene = 0
-  else if (currentScene === (scene || initialScene())) return
+  else if (currentScene === (scene || initialScene()) && currentStep === requestedStep()) return
   frame.value.dispatchEvent(new CustomEvent('loop-view', {
-    detail: { preview: !showing.value, scene, play: !scene },
+    detail: episode.value ? { scene, step: requestedStep() } : { preview: !showing.value, scene, play: !scene },
   }))
 }
 function start() {

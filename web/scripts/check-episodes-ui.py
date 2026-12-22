@@ -1,4 +1,4 @@
-"""检查专题的离线播放、操作、手机布局与教程双向导航。"""
+"""检查专题的分步操作、静止状态、手机布局与教程双向导航。"""
 import argparse
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -31,20 +31,34 @@ def run(base, channel):
             page.set_viewport_size({'width': width, 'height': height})
             for slug in SLUGS:
                 page.goto((dist / (slug + '.html')).as_uri())
-                expect(page.locator('#playing')).to_have_text('播放')
-                count = page.locator('#segments span').count()
+                expect(page.locator('#playing, #timeline')).to_have_count(0)
+                expect(page.locator('#world')).to_be_hidden()
+                expect(page.locator('button:visible')).to_have_count(2)
+                before = page.locator('#explain').inner_text()
+                page.locator('#change').click()
+                after = page.locator('#explain').inner_text()
+                assert before != after
+                assert page.url.endswith('#simple/2')
+                page.reload()
+                expect(page.locator('#explain')).to_have_text(after)
+                page.locator('#change').click()
+                expect(page.locator('#explain')).to_have_text(before)
+                page.locator('#dive').click()
+                expect(page.locator('#world')).to_be_visible()
+                count = page.locator('#segments button').count()
                 for n in range(count):
-                    if n:
-                        page.keyboard.press('ArrowRight')
-                    expect(page.locator('#number')).to_have_text(f'{n+1:02} / {count:02}')
-                    # RoPE 同时平移两个位置时点积不变，核对选项本身。
-                    choice = page.locator('#choices [aria-pressed=true], #choices output')
-                    before = choice.inner_text()
-                    page.keyboard.press('x')
-                    assert choice.inner_text() != before, page.url
-                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                    assert page.evaluate('document.documentElement.scrollHeight <= innerHeight+1')
-                    seen += 1
+                    expect(page.locator('#number')).to_have_text(f'第 {n+1}/{count} 幕')
+                    options = page.locator('#choices button').count()
+                    if not options:
+                        options = int(page.locator('#choices input').get_attribute('max'))+1
+                    for i in range(options):
+                        expect(page.locator('#step')).to_have_text(f'第 {i+1}/{options} 步')
+                        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), page.url
+                        assert page.evaluate('document.documentElement.scrollHeight <= innerHeight+1'), page.url
+                        seen += 1
+                        if i+1 < options or n+1 < count:
+                            page.keyboard.press('ArrowRight')
+                expect(page.locator('#next')).to_have_text('回到开头')
                 if width == 390:
                     page.locator('#zoom').click()
                     page.wait_for_function('document.getElementById("world").scrollWidth > innerWidth')
@@ -57,11 +71,43 @@ def run(base, channel):
                 expect(page.locator('dialog')).to_be_hidden()
                 expect(page.locator('canvas')).to_be_focused()
                 page.keyboard.press('Space')
-                expect(page.locator('#playing')).to_have_text('暂停')
-                page.keyboard.press('Space')
-                page.locator('#timeline').fill(page.locator('#timeline').get_attribute('max'))
-                expect(page.locator('#playing')).to_have_text('从头播放')
-        assert seen == 50
+                expect(page.locator('#step')).to_contain_text('第 2/')
+                url = page.url
+                page.reload()
+                expect(page.locator('#step')).to_contain_text('第 2/')
+                expect(page).to_have_url(url)
+                page.keyboard.press('ArrowLeft')
+                expect(page.locator('#step')).to_contain_text('第 1/')
+        assert seen == 184
+        # 加速浏览器时钟。打开后、操作后和重看后都不会自动前进。
+        page.emulate_media(reduced_motion='no-preference')
+        page.clock.install()
+        for slug in SLUGS:
+            page.goto((dist / (slug + '.html')).as_uri())
+            before = page.locator('#explain').inner_text()
+            page.clock.fast_forward(120000)
+            expect(page.locator('#explain')).to_have_text(before)
+            page.locator('#dive').click()
+            step = page.locator('#step')
+            page.clock.fast_forward(120000)
+            expect(step).to_contain_text('第 1/')
+            page.locator('#next').click()
+            page.clock.run_for(2400)
+            before = page.locator('#explain').inner_text()
+            image = page.locator('canvas').evaluate('c => c.toDataURL()')
+            page.locator('#again').click()
+            page.clock.run_for(2400)
+            page.clock.fast_forward(120000)
+            expect(step).to_contain_text('第 2/')
+            expect(page.locator('#explain')).to_have_text(before)
+            assert image == page.locator('canvas').evaluate('c => c.toDataURL()')
+        page.goto((dist / 'ddp.html').as_uri() + '#reduce/2')
+        page.locator('#allBlocks').click()
+        expect(page.locator('#allBlocks')).to_have_text('只看一组')
+        expect(page.locator('#step')).to_have_text('第 2/4 步')
+        page.locator('#allBlocks').click()
+        page.clock.resume()
+        page.emulate_media(reduced_motion='reduce')
         page.context.set_offline(False)
         page.set_viewport_size({'width': 1366, 'height': 860})
         page.goto(base + '#/')
@@ -73,16 +119,25 @@ def run(base, channel):
 
         for i, slug in enumerate(SLUGS):
             page.locator('.shelf .episode').nth(i).click()
-            expect(frame().locator('#number')).to_contain_text('01 /')
+            expect(frame().locator('#change')).to_be_visible()
             page.keyboard.press('ArrowRight')
-            expect(frame().locator('#number')).to_contain_text('02 /')
-            assert 'episode=' + slug + '&scene=' in page.url
+            page.wait_for_url('**/demo?episode=' + slug + '&scene=simple&step=2')
+            frame().locator('#dive').click()
+            expect(frame().locator('#number')).to_contain_text('第 1/')
+            page.keyboard.press('ArrowRight')
+            expect(frame().locator('#step')).to_contain_text('第 2/')
+            page.wait_for_url('**/demo?episode=' + slug + '&scene=' + ['notes','ask','recipe'][i] + '&step=2')
             link = page.url
+            frame().locator('#overview').click()
+            expect(frame().locator('main.changed')).to_be_visible()
+            frame().locator('#dive').click()
+            expect(page).to_have_url(link)
+            expect(frame().locator('#step')).to_contain_text('第 2/')
             page.locator('.tour-bar a').click()
             expect(page.locator('.episode-link')).to_be_visible()
             page.go_back()
             expect(page).to_have_url(link)
-            expect(frame().locator('#number')).to_contain_text('02 /')
+            expect(frame().locator('#step')).to_contain_text('第 2/')
             page.keyboard.press('Escape')
             expect(page.locator('.cover')).to_be_visible()
         routes = page.evaluate("""() => Object.fromEntries(document.querySelector('#app')
@@ -98,13 +153,13 @@ def run(base, channel):
             link.click()
             expect(page).to_have_url(base + target)
             expect(frame().locator('h1')).to_be_visible()
-            expect(frame().locator('#playing')).to_have_text('播放')
+            expect(frame().locator('#step')).to_contain_text('第 1/')
             assert page.evaluate("JSON.parse(localStorage.getItem('llm-progress')).last") == name
             page.locator('.tour-bar button').click()
             expect(page).to_have_url(chapter)
         assert not errors, errors
         browser.close()
-        print('PASS 25 幕离线双尺寸、切换条件、进度、讲稿、3 集首页入口和 8 个章节往返')
+        print('PASS 3 张简图切换与恢复、28 幕 92 步离线双尺寸、静止和重看、进度、讲稿、3 集首页入口和 8 个章节往返')
 
 
 if __name__ == '__main__':

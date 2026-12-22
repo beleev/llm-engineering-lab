@@ -7,7 +7,7 @@ export function initCanvas() {
 }
 const {sin,cos,atan2,hypot,sqrt,pow,abs,max,min,PI,floor,round}=Math,TAU=PI*2;
 const mix=(a,b,u)=>a+(b-a)*u, clamp=(x,l=0,r=1)=>min(r,max(l,x)),mod=x=>x-floor(x);
-const smooth=u=>(u=clamp(u),u*u*(3-2*u)),ease=u=>(u=clamp(u),u*u*u*(10+u*(6*u-15))),phase=(t,a,b)=>smooth((t-a)/(b-a));
+const smooth=u=>(u=clamp(u),u*u*(3-2*u)),phase=(t,a,b)=>smooth((t-a)/(b-a));
 const ink='#11264b',muted='#425d7b',blue='#275df0',ice='#a9c9ff',paper='#ffffff',cloud='#ecf4ff',shadow='#2d507a',sea='#008c88',mint='#65d6bb',saffron='#ffbd32',heat='#ff6433',red='#e74233',gray='#bfd0da',violet='#805bd9';
 let T=0,cp,origin=[0,0,0],gain=1
 let targets=[]
@@ -140,7 +140,7 @@ function battery(x,y,z,k=1){
  front(x,y,z,()=>{c.scale(k,k);box(-44,-62,88,124,16,sea);box(-17,-71,34,12,5,sea);poly([[10,-44],[-24,6],[-4,6],[-12,43],[24,-11],[5,-11]],paper)},true)
 }
 
-// 离开与进入的两座工作台共用同一台相机。移近时点阵与底座具备相同的透视。
+// 用同一组世界坐标绘图、点击和缩放。
 export function resize() {
   const {width, height} = cv.parentElement.getBoundingClientRect()
   const zoomed=cv.parentElement.classList.contains('zoomed')
@@ -165,33 +165,24 @@ export function pick(e) {
   return targets.find(obj => abs(x-obj.u)<obj.w/2 && abs(y-obj.v)<obj.h/2)?.choice
 }
 
-export function render(scene, tone, frame, prev, progress) {
-  const shift = ease(progress)
+// 相机固定，切换条件时只移动本步涉及的物件，方便对照前后位置。
+export function render(drawScene, tone, frame) {
   c.clearRect(0,0,1600,660)
   targets = []
-  const dist = 1720 + 520*sin(shift*PI)
-  const yaw = .033*sin(.33*frame.t+.7) + .11*sin(shift*PI)
-  const cam = x => camera(x,207,0,dist,yaw,.297+.11*sin(shift*PI),1580,310)
-  cam(shift*2000)
+  T = frame.t
+  camera(0,207,0,1720,0,.297,1580,310)
   for(let i=-12;i<=12;i++) for(let j=-10;j<=5;j++) {
-    const [u,v,k] = proj(round(cp.x/102)*102+i*102,-63,j*102)
+    const [u,v,k] = proj(i*102,-63,j*102)
     if(u>0 && u<1600 && v<660) disc(u,v,1.9*k,'#6488aa40')
   }
-  function table(view, data, x) {
-    T = data.t
-    cam(x)
-    blur(8,-64,0,904,116,.25)
-    slab(0,-57,0,1390,480,34,tone,64)
-    slab(0,-37,0,1410,490,37,paper,66)
-    for(const sign of [-1,1]) {
-      for(let i=0;i<4;i++) slab(sign*(530+i*26),0,180,14,24,5,i===0?tone:'#c0d2e4',6)
-    }
-    for(let j=-2;j<=2;j++) ball(j*31,-18,246,j?5:7,j?'#9fb5d1':tone,false)
-    view.draw(data)
+  blur(8,-64,0,904,116,.25)
+  slab(0,-57,0,1390,480,34,tone,64)
+  slab(0,-37,0,1410,490,37,paper,66)
+  for(const sign of [-1,1]) {
+    for(let i=0;i<4;i++) slab(sign*(530+i*26),0,180,14,24,5,i===0?tone:'#c0d2e4',6)
   }
-  if(prev && shift<1) table(prev.view,prev.data,2000*shift)
-  table(scene,frame,2000*(shift-1))
-  if(shift<1) targets=[]
+  for(let j=-2;j<=2;j++) ball(j*31,-18,246,j?5:7,j?'#9fb5d1':tone,false)
+  drawScene(frame)
 }
 
 export function pill(text,x,y,z,color=ink,size=30,fg=paper) {
