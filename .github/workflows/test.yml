@@ -5,7 +5,13 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
   workflow_call:
+    inputs:
+      run_slow:
+        description: Run the training scripts
+        type: boolean
+        default: false
 
 jobs:
   python:
@@ -31,6 +37,7 @@ jobs:
       - name: Research curriculum coverage references
         run: python scripts/check-research-coverage.py
       - name: Training scripts
+        if: github.event_name == 'workflow_dispatch' || inputs.run_slow
         run: pytest -m slow
 
   web:

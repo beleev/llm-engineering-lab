@@ -14,6 +14,8 @@ env -u ANTHROPIC_API_KEY OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREAD
 
 默认 pytest 排除 slow。API key 在测试进程中取消设置，防止可选在线示例访问模型服务；线程数限制用于减少小模型的调度开销。
 
+日常分支推送和 PR 会运行默认 Python 测试、覆盖检查和 Web 验证，跳过 `pytest -m slow`。发布 `v*` 标签时，Release 会在发布前加跑慢速训练测试。需要提前验证时，在 GitHub 的 **Actions → Tests → Run workflow** 选择分支并手动运行，两个 Python 版本都会执行训练脚本。
+
 ## 实验与网页证据
 
 ```bash
