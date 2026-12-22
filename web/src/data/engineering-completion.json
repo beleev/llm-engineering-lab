@@ -1,5 +1,5 @@
 {
-  "source_digest": "6bf0e38892122c11123264e248a6d99a3dee2baaad47c11740cc26d9878188a9",
+  "source_digest": "3c858097a5e2a2d173440d13eb9210d1cddc7968b78b2bf7c3f7104f8a698522",
   "kind": "Python 实际执行记录回放: 下面的数字是 demo 真实跑出来的, 点上面的按钮切换实验条件, 浏览器不训练模型也不调用 API。",
   "entries": [
     {

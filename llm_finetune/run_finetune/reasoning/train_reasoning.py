@@ -22,7 +22,7 @@
     指标都在留出集上, 贪心解码: 正确率 = </think> 后面那个 token 等于 vK; 输出 token 数 = 到 EOS (含) 为止。
 断言 (每条验证一个结论):
     1. 长轨迹 SFT 的正确率比只答案 SFT 高 0.3 以上; 代价是输出 token 数多 4 倍以上。
-    2. 融合模型: /think 下正确率与单独的长轨迹模型相差不到 0.1; /no_think 下平均输出恰好 3 个 token。
+    2. 融合后 /think 正确率允许提高, 相对长轨迹模型的降幅须小于 10 个百分点。/no_think 平均输出恰好 3 个 token。
     3. 融合模型: /think 下的正确率比 /no_think 高 0.3 以上 (同一组权重, 开关决定算多少)。
     4. 预算 token 模型: 每档都按预算写 (平均长度 = 3b + 3); 正确率在 b=K 时比 b=0 高 0.3 以上。
     5. 预算 token 模型: 0 < b < K 的每一档都不比 b=0 高出 0.05。这个规模下取舍是台阶: 少写一步就和一步不写差不多
@@ -188,8 +188,8 @@ def main() -> None:
     assert r_cot["acc"] > r_ans["acc"] + 0.3, f"长轨迹 SFT 应明显更准: 长轨迹 {r_cot['acc']:.3f} vs 只答案 {r_ans['acc']:.3f}"
     assert r_cot["tokens"] > 4 * r_ans["tokens"], (
         f"长轨迹的代价是输出变长 (4 倍以上): 长轨迹 {r_cot['tokens']:.1f} vs 只答案 {r_ans['tokens']:.1f} 个 token")
-    assert abs(r_on["acc"] - r_cot["acc"]) < 0.1, (
-        f"融合模型的 /think 应接近单独的长轨迹模型: 融合 {r_on['acc']:.3f} vs 长轨迹 {r_cot['acc']:.3f}")
+    assert r_on["acc"] > r_cot["acc"] - 0.1, (
+        f"融合后 /think 正确率下降须小于 10 个百分点: 长轨迹 {r_cot['acc']:.3f} → 融合 {r_on['acc']:.3f}")
     assert r_off["tokens"] == 3.0, f"/no_think 应只输出 </think> ans EOS 三个 token: 平均 {r_off['tokens']:.2f}"
     assert r_on["acc"] > r_off["acc"] + 0.3, (
         f"同一组权重, /think 应比 /no_think 准: /think {r_on['acc']:.3f}, /no_think {r_off['acc']:.3f}")

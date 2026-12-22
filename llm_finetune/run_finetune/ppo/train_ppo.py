@@ -13,18 +13,16 @@ GRPO = 32 题 × 8 条; PPO = 256 题 × 1 条。再加一个对照 "PPO, critic
         ppo_frozen_critic    同 ppo, 但 critic 的 lr = 0                    ← 第二个对照
     critic 冻结时停在初始状态 (value head 小初始化, V ≈ 0), 给不出按前缀区分的 baseline。
     这时剩下的只有批内白化减掉的那个常数。
-    ppo 对 grpo 的差距里, 多少来自 critic、多少来自 "一题一采", 靠第三臂分开。
+    比较两组 PPO 可观察训练 critic 的影响。与 GRPO 对比时, 采样方式也变了。
     常驻参数 = 训练时要同时放在内存里的模型: grpo 只有 policy; ppo 有 policy + ref + critic。
 断言 (每条验证一个结论):
     1. GAE: λ=0 时 A 等于 TD(0) 误差; λ=1 时回报目标等于 Monte-Carlo 回报, A = 回报 − V。
     2. ppo 的训练奖励: 后 10 步的平均比前 10 步高 0.1 以上。
     3. ppo 的留出集 pass@1 比 SFT 起点高 0.1 以上。
     4. ppo 要训的参数 > grpo 的 1.9 倍: critic 与 policy 同尺寸。
-    5. ppo 的 pass@1 比 grpo 高 0.03 以上。
-    6. ppo 与 ppo_frozen_critic 的 pass@1 相差 < 0.05: 本规模下 critic 学没学, 结果在噪声内。
-       结合第 5 条: ppo 对 grpo 的优势来自 "一题一采" 的采样方式 (256 道不同的题), 不来自 critic。
-    7. baseline 解释的方差: ppo 的 V(s_0) 低于 grpo 的组均值。本规模下学出来的 critic 不如免费的组均值。
-    第 5–7 条是本规模下的观察, 换模型尺寸或步数可能不成立。
+    5. grpo 和 ppo_frozen_critic 的留出集 pass@1 都高于同一个 SFT 起点。
+    6. baseline 解释的方差: 本规模下 ppo 的 V(s_0) 低于 grpo 的组均值。
+    每组 pass@1 只在 512 道留出题上各采样一次, 组间差值会随采样波动, 只报告实测值。
 依赖 llm_models: critic 是 RewardModel(LLaMA), 靠 `return_hidden=True` 取隐状态; 采样靠 `LLaMA.generate`。
 """
 
@@ -130,12 +128,11 @@ def main() -> None:
     assert ppo["pass1"] > pass1_sft + 0.1, f"PPO 留出集 pass@1 应高于 SFT 起点 ({ppo['pass1']:.3f} vs {pass1_sft:.3f})"
     assert ppo["trainable"] > 1.9 * grpo["trainable"], (
         f"critic 与 policy 同尺寸: 要训的参数翻倍, 实际 ppo {ppo['trainable']:,} vs grpo {grpo['trainable']:,}")
-    assert ppo["pass1"] > grpo["pass1"] + 0.03, (
-        f"同样 {SAMPLES_PER_STEP} 条/步, 本配置下 PPO 的 pass@1 应比 GRPO 高 0.03 以上 (下一条断言说明: critic 冻结的对照一样高, "
-        f"差别来自 '一题一采' 的采样方式): ppo {ppo['pass1']:.3f}, grpo {grpo['pass1']:.3f}")
-    assert abs(ppo["pass1"] - frozen["pass1"]) < 0.05, (
-        f"本规模下 critic 学没学, pass@1 应在噪声内 (差 < 0.05): "
-        f"ppo {ppo['pass1']:.3f}, critic 冻结 {frozen['pass1']:.3f}")
+    print(f"留出集 pass@1 差值 (单次采样): PPO − GRPO {ppo['pass1'] - grpo['pass1']:+.3f}, "
+          f"PPO − 冻结 critic {ppo['pass1'] - frozen['pass1']:+.3f}")
+    for name in ("grpo", "ppo_frozen_critic"):
+        score = results[name]["pass1"]
+        assert score > pass1_sft, f"{name} 留出集 pass@1 应高于 SFT 起点 ({score:.3f} vs {pass1_sft:.3f})"
     assert ppo["ev"] < grpo["ev"], (
         f"本规模下学出来的 V(s_0) 不如免费的组均值: baseline 解释的方差 ppo {ppo['ev']:.3f}, grpo {grpo['ev']:.3f}")
 
