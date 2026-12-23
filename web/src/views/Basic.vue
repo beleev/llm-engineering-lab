@@ -16,7 +16,7 @@
         <RouterLink class="episode-link" :to="expandTour">展开演示 ↗</RouterLink>
       </div>
       <iframe data-inline :lab.prop="basicSession" :src="episodeUrl(basicTour)" title="第一阶段交互演示"
-              @loop-scene="trackStep" />
+              @loop-scene="trackStep" @loop-open="$router.push({ name: $event.detail })" />
     </section>
 
     <ChapterIntro

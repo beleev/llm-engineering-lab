@@ -5,7 +5,7 @@
       <RouterLink :to="expand">展开演示 ↗</RouterLink>
     </header>
     <iframe data-inline :lab.prop="stageSessions[stage]" :src="episodeUrl(tour)"
-            :title="tour.name + '交互演示'" @loop-scene="track" />
+            :title="tour.name + '交互演示'" @loop-scene="track" @loop-open="$router.push({ name: $event.detail })" />
   </section>
 </template>
 

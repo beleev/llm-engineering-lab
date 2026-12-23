@@ -1,0 +1,282 @@
+import { sequence } from './frames.js'
+
+const $ = selector => document.querySelector(selector)
+const make = (tag, text) => {
+  const el = document.createElement(tag)
+  el.textContent = text
+  return el
+}
+function link(text, fn) {
+  const button = make('button', text)
+  button.onclick = fn
+  return button
+}
+
+// 总览和技术实验共用画布与地址栏。只有主动打开实验才切换路线。
+export function play({tour, plan, story, steps, render, openDataLab}) {
+  const frame = window.frameElement
+  const hosted = frame?.hasAttribute('data-loop')
+  const inline = frame?.hasAttribute('data-inline')
+  const fromChapter = frame?.hasAttribute('data-chapter')
+  const following = (hosted || inline) && plan.next
+  const notify = (type, detail) => frame?.dispatchEvent(new CustomEvent(type, {detail}))
+  const session = frame?.lab ?? {}
+  const state = session.story ??= {choices:{}, at:0}
+  const guide = $('#guide'), sketch = $('#sketch'), menu = $('#directoryPanel')
+  const techMenu = $('#directory').onclick, explain = $('#calc').onclick
+  const contents = document.createElement('section')
+  contents.id = 'routes'
+  $('#browse').before(contents)
+  const back = link('', () => goStory(state.at))
+  back.id = 'resumeStory'
+  $('#chapter').after(back)
+  const panel = document.createElement('dialog')
+  panel.id = 'insight'
+  panel.setAttribute('aria-labelledby','insightTitle')
+  panel.innerHTML = '<div class="panel-top"><h2 id="insightTitle"></h2><form method="dialog"><button>收起 ×</button></form></div><p></p><section></section>'
+  const table = document.createElement('table')
+  panel.querySelector('p').after(table)
+  document.body.append(panel)
+  let frames = sequence(plan, story, state.choices)
+  let at = -1
+  const isStory = () => at < 0
+  const current = () => frames[state.at]
+  const labIndex = (id, step) => steps.findIndex(s => s.scene.id===id && s.step===step)
+
+  // 手机初次进入阶段时，嵌入框常有一半在屏幕外。打开目录前先让下沿可见。
+  function reveal() {
+    if (!inline) return
+    const {top,bottom} = frame.getBoundingClientRect()
+    if (top<0 || bottom>window.parent.innerHeight) frame.scrollIntoView({block:'center',behavior:'instant'})
+  }
+
+  function announce(scene, step, chapter) {
+    if (hosted && frame.lab) session.resume = {scene,step}
+    notify('loop-scene',{scene,step,chapter})
+    if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
+  }
+
+  function goStory(n) {
+    at = -1
+    state.at = frames[n] ? n : 0
+    delete state.branch
+    state.started = true
+    const f = current(), next = frames[state.at+1]
+    guide.dataset.mode = 'story'
+    guide.dataset.scene = 'overview'
+    guide.dataset.act = f.act
+    delete guide.dataset.node
+    guide.className = f.night ? 'night' : ''
+    back.hidden = true
+    $('#chapter').textContent = tour.scenes[0].no+'　'+tour.name
+    $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
+    $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
+    $('#counter').textContent = '第 '+(state.at+1)+' / '+frames.length+' 步'
+    $('.track').setAttribute('aria-valuenow',state.at+1)
+    $('.track').setAttribute('aria-valuemax',frames.length)
+    $('.track i').style.width = (state.at+1)*100/frames.length+'%'
+    $('#question').textContent = f.title || f.name
+    $('#why').textContent = f.why
+    sketch.classList.remove('draggable')
+    sketch.onpointerdown = sketch.onpointermove = null
+    sketch.setAttribute('viewBox','0 0 660 290')
+    sketch.setAttribute('role','img')
+    sketch.setAttribute('aria-label',f.result)
+    sketch.innerHTML = f.picture
+    const controls = $('#control')
+    controls.replaceChildren()
+    if (f.choice) {
+      const {key, label, items} = f.choice
+      const group = document.createElement('div')
+      group.setAttribute('role','group')
+      group.setAttribute('aria-label',label)
+      items.forEach((item,i) => {
+        const button = link(item, () => {
+          state.choices[key] = i
+          frames = sequence(plan, story, state.choices)
+          goStory(state.at)
+          controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+        })
+        button.dataset.choice = key
+        button.setAttribute('aria-pressed', (state.choices[key] ?? 0)===i)
+        group.append(button)
+      })
+      controls.append(group)
+    }
+    $('#takeaway').textContent = f.result
+    $('#calc').textContent = '深入原理'
+    $('#calc').hidden = false
+    $('#coming').textContent = next ? '' : following ? '下一阶段' : '本阶段完成'
+    $('#prev').disabled = !state.at
+    $('#next').textContent = next ? next.action+' →' : following ? following[1]+' →' : '重新体验 ↺'
+    window.scrollTo(0,0)
+    announce('overview',state.at+1,steps.find(s=>s.scene.id===f.labs[0]).scene.chapter)
+  }
+
+  function goLab(index) {
+    const {scene,step} = steps[index]
+    if (scene.id==='overview') return goStory(0)
+    at = index
+    const branch = plan.branches[state.branch]
+    if (branch && !branch[1].includes(scene.id)) delete state.branch
+    guide.dataset.mode = 'lab'
+    delete guide.dataset.act
+    $('#calc').textContent = tour.course ? '原理与自测' : '看计算'
+    sketch.removeAttribute('role')
+    render(index)
+    back.hidden = !state.started
+    back.textContent = '← 回到第 '+current().act+' 幕'
+    const last = steps[at+1]?.scene!==scene
+    $('#prev').disabled = !previous()
+    if (state.branch!=null) {
+      const [task,ids,end] = plan.branches[state.branch]
+      const part = ids.indexOf(scene.id)+1
+      $('#crumb').textContent = '支线 '+part+'/'+ids.length+'　'+task
+      if (last && part===ids.length) $('#takeaway').textContent = end
+      else if (last) $('#coming').textContent = plan.topics[ids[part]]
+    }
+    if (last) {
+      const another = neighbor(1)
+      $('#next').textContent = another ? '继续支线 →' : state.started ? '回到故事 →' : fromChapter ? '返回本章 →' : '进入故事 →'
+      if (!another) $('#coming').textContent = state.started ? current().name : ''
+    }
+    announce(scene.id,step,scene.chapter)
+  }
+
+  function neighbor(delta) {
+    const branch = plan.branches[state.branch]
+    if (!branch) return
+    const ids = branch[1]
+    return ids[ids.indexOf(steps[at].scene.id)+delta]
+  }
+  function previous() {
+    return steps[at-1]?.scene===steps[at].scene || neighbor(-1) || state.started
+  }
+  function move(delta) {
+    if (isStory()) {
+      if (delta<0 && !state.at) return
+      if (state.at+delta===frames.length) {
+        if (following) return notify('loop-open',following[0])
+        state.choices = {}
+        frames = sequence(plan,story,state.choices)
+        return goStory(0)
+      }
+      return goStory(state.at+delta)
+    }
+    if (steps[at+delta]?.scene===steps[at].scene) return goLab(at+delta)
+    const other = neighbor(delta)
+    if (other) return goLab(delta>0 ? labIndex(other,1) : steps.findLastIndex(p=>p.scene.id===other))
+    if (state.started) return goStory(state.at)
+    if (delta<0) return
+    if (fromChapter) return notify('loop-exit')
+    goStory(0)
+  }
+  function jump(id,step=1) {
+    if (id==='overview' || !id) return goStory(step-1)
+    if (openDataLab && id==='data' && step===4) {
+      goLab(labIndex('data',1.1))
+      return openDataLab()
+    }
+    const index = labIndex(id,step)
+    const dest = index<0 ? labIndex(id,1) : index
+    if (dest<0) return goStory(0)
+    goLab(dest)
+  }
+  function enter(id,step=1,branch) {
+    if (menu.open) menu.close()
+    if (panel.open) panel.close()
+    state.branch = branch
+    jump(id,step)
+    $('#next').focus({preventScroll:true})
+  }
+  $('#calc').onclick = () => {
+    reveal()
+    if (!isStory()) return explain()
+    const f = current()
+    $('#insightTitle').textContent = f.title || f.name
+    $('#insight p').textContent = f.proof
+    table.replaceChildren()
+    table.hidden = !f.trace
+    f.trace?.forEach((row,i)=>{
+      const tr = table.insertRow()
+      row.forEach((value,j)=>tr.append(make(!i || !j ? 'th' : 'td',value)))
+    })
+    $('#insight section').replaceChildren(...f.labs.map((id,i) => {
+      const scene = tour.scenes.find(s=>s.id===id)
+      const step = i ? 1 : f.step ?? 1
+      const target = steps[labIndex(id,step)]
+      const topic = target.chapter?.name ?? target.page.action
+      const b = link(scene.no+'　'+topic, () => {
+        if (!i && f.preset!=null) target.preset = f.preset
+        enter(id,step)
+      })
+      b.append(make('span',target.run?.question ?? target.page.title))
+      b.dataset.lab = id
+      return b
+    }))
+    panel.showModal()
+    panel.scrollTop = 0
+  }
+  $('#directory').onclick = () => {
+    reveal()
+    contents.replaceChildren()
+    const block = (name,open) => {
+      const group = document.createElement('details')
+      group.open = open
+      group.append(make('summary',name))
+      contents.append(group)
+      return group
+    }
+    const source = steps[at]?.scene.id
+    const act = plan.acts.findIndex(([,ids]) => ids.includes(source))
+    const side = plan.branches.findIndex(([,ids]) => ids.includes(source))
+    const acts = block('故事 · '+plan.title, isStory() || act!==-1)
+    frames.forEach((f,i) => {
+      if (f.part!==1) return
+      const b = link(f.act+'　'+f.name, () => { menu.close(); goStory(i) })
+      b.dataset.act = f.act
+      if (isStory() && f.act===current().act) b.setAttribute('aria-current','step')
+      if (f.labs.includes(source)) b.append(make('small','本章'))
+      acts.append(b)
+    })
+    if (plan.branches.length) {
+      const tasks = block('支线任务 · '+plan.branches.length,side!==-1)
+      plan.branches.forEach(([task,ids],i) => {
+        const button = link(task+'　· '+ids.length+' 章', () => enter(ids[0],1,i))
+        if (i===side) button.append(make('small','本章'))
+        button.dataset.branch = i
+        tasks.append(button)
+      })
+    }
+    contents.append(make('h3','技术实验'))
+    techMenu()
+    if (isStory()) $('#chapters [aria-current]')?.removeAttribute('aria-current')
+  }
+  $('#prev').onclick = () => move(-1)
+  $('#next').onclick = () => move(1)
+  document.addEventListener('keydown',e=>{
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || $('dialog[open]')) return
+    if (e.key==='Escape' && hosted) notify('loop-exit')
+    else if (e.target.matches('input')) return
+    else if (e.key==='ArrowLeft') move(-1)
+    else if (e.key==='ArrowRight' || (e.key===' ' && !e.target.closest('button,[data-cell]'))) move(1)
+    else return
+    e.preventDefault()
+  })
+  if (hosted) {
+    frame.addEventListener('loop-view',({detail})=>jump(detail.scene,detail.step))
+    notify('loop-ready')
+    document.body.focus({preventScroll:true})
+  } else if (inline) {
+    jump(session.resume?.scene ?? tour.start,session.resume?.step)
+    delete session.resume
+  } else {
+    const fromHash = () => {
+      const [id,n] = location.hash.slice(1).split('/')
+      jump(id,Number(n))
+    }
+    window.addEventListener('hashchange',fromHash)
+    fromHash()
+  }
+  return {goLab, jump, isStory}
+}

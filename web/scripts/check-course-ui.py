@@ -6,51 +6,61 @@ from playwright.sync_api import expect, sync_playwright
 
 
 STAGES = ('models', 'train', 'finetune', 'infer', 'agent')
-# 逐个点击同一个「下一步」，检查实际渲染的文字边界和每章的第一道练习。
+# 从目录逐章进入，检查实际渲染的文字边界和每章的第一道练习。
 WALK = """() => {
   const $ = s => document.querySelector(s), seen = new Set(), chapters = [], labs = []
-  while (!seen.has(location.hash)) {
-    const key = location.hash
-    seen.add(key)
-    if (seen.size > 500) throw Error('无法回到起点')
-    const {scene} = $('#guide').dataset
-    const texts = [...document.querySelectorAll('#sketch text')].map(el => [el.textContent, el.getBBox()])
-    if (!texts.length || !$('#takeaway').textContent.trim()) throw Error(key+' 空画面')
-    for (const [j, [s, a]] of texts.entries()) {
-      if (a.x < -2 || a.y < -2 || a.x+a.width > 662 || a.y+a.height > 292) throw Error(key+' 超界 '+s)
-      for (const [other, c] of texts.slice(0,j)) {
-        if (Math.min(a.x+a.width,c.x+c.width)-Math.max(a.x,c.x)>2 &&
-            Math.min(a.y+a.height,c.y+c.height)-Math.max(a.y,c.y)>3)
-          throw Error(key+' 重叠 '+s+' / '+other)
+  $('#directory').click()
+  const indexes = [...document.querySelectorAll('#chapters details button')].map(b=>b.dataset.at)
+  $('#directoryPanel').close()
+  for (const index of indexes) {
+    $('#directory').click()
+    $('#chapters details [data-at="'+index+'"]').click()
+    if ($('#guide').dataset.mode!=='lab') throw Error('章节无效 '+index)
+    while ($('#guide').dataset.mode==='lab') {
+      const key = location.hash
+      if (seen.has(key)) throw Error('重复章节 '+key)
+      seen.add(key)
+      if (seen.size > 500) throw Error('无法回到起点')
+      const {scene} = $('#guide').dataset
+      const texts = [...document.querySelectorAll('#sketch text')].map(el => [el.textContent, el.getBBox()])
+      if (!texts.length || !$('#takeaway').textContent.trim()) throw Error(key+' 空画面')
+      for (const [j, [s, a]] of texts.entries()) {
+        if (a.x < -2 || a.y < -2 || a.x+a.width > 662 || a.y+a.height > 292) throw Error(key+' 超界 '+s)
+        for (const [other, c] of texts.slice(0,j)) {
+          if (Math.min(a.x+a.width,c.x+c.width)-Math.max(a.x,c.x)>2 &&
+              Math.min(a.y+a.height,c.y+c.height)-Math.max(a.y,c.y)>3)
+            throw Error(key+' 重叠 '+s+' / '+other)
+        }
       }
-    }
-    if (document.documentElement.scrollWidth>innerWidth+1 ||
-        document.documentElement.scrollHeight>innerHeight+1) throw Error(key+' 页面溢出')
-    if (!$('#calc').hidden && !chapters.includes(scene)) {
-      chapters.push(scene)
-      $('#calc').click()
-      if (!$('#working').textContent.trim()) throw Error(key+' 缺少原理说明')
-      const dialog = $('#arithmetic')
-      $('#quiz button').click()
-      if (!$('#quiz [role=status]').textContent || dialog.scrollWidth>dialog.clientWidth+2)
-        throw Error(key+' 自测显示异常')
-      dialog.close()
-    }
-    const dial=$('#control input')
-    if (dial && !dial.ariaLabel.startsWith('对照') && !labs.includes(dial.ariaLabel)) {
-      const set = n => {
-        dial.value=n
-        dial.dispatchEvent(new Event('input'))
-        return $('#sketch').innerHTML
+      if (document.documentElement.scrollWidth>innerWidth+1 ||
+          document.documentElement.scrollHeight>innerHeight+1) throw Error(key+' 页面溢出')
+      if (!$('#calc').hidden && !chapters.includes(scene)) {
+        chapters.push(scene)
+        $('#calc').click()
+        if (!$('#working').textContent.trim()) throw Error(key+' 缺少原理说明')
+        const dialog = $('#arithmetic')
+        $('#quiz button').click()
+        if (!$('#quiz [role=status]').textContent || dialog.scrollWidth>dialog.clientWidth+2)
+          throw Error(key+' 自测显示异常')
+        dialog.close()
       }
-      const original=dial.value
-      if (set(dial.min)===set(dial.max) || key!==location.hash) throw Error(key+' 实验参数失效')
-      set(original)
-      labs.push(dial.ariaLabel)
+      const dial=$('#control input')
+      if (dial && !dial.ariaLabel.startsWith('对照') && !labs.includes(dial.ariaLabel)) {
+        const set = n => {
+          dial.value=n
+          dial.dispatchEvent(new Event('input'))
+          return $('#sketch').innerHTML
+        }
+        const original=dial.value
+        if (set(dial.min)===set(dial.max) || key!==location.hash) throw Error(key+' 实验参数失效')
+        set(original)
+        labs.push(dial.ariaLabel)
+      }
+      $('#next').click()
     }
-    $('#next').click()
   }
   if (location.hash!=='#overview/1') throw Error('未回到开场')
+  if (chapters.length!==indexes.length-1) throw Error('技术章节漏测')
   return [chapters,seen.size,labs.length]
 }"""
 

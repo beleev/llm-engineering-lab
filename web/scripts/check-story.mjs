@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import { basicTour,stageTours } from '../src/data/episodes.js'
+import { guide } from '../tours/basic/guide.js'
+import { pages } from '../tours/course/player.js'
+import { atlas } from '../tours/story/atlas.js'
+import { sequence } from '../tours/story/frames.js'
+import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
+import { readClues } from '../tours/story/models.js'
+import { combine,restore } from '../tours/story/train.js'
+import { preference } from '../tours/story/finetune.js'
+import { recover } from '../tours/story/agent.js'
+
+const tours=[basicTour,...stageTours]
+let count=0,branches=0,choices=0
+const coverage=[0,0,0]
+for (const [i,tour] of tours.entries()) {
+  const {id}=tour, plan=atlas[id], {default:story}=await import(`../tours/story/${id}.js`)
+  const tech=tour.course?pages(tour,(await import(`../tours/course/${id}.js`)).default):[]
+  const main=[...new Set(plan.acts.map(([,labs])=>labs[0]))]
+  const deep=plan.acts.flatMap(([,labs])=>labs.slice(1))
+  const side=plan.branches.flatMap(([title,ids,end])=>{assert(title && end && ids.length);return ids})
+  const expected=tour.scenes.filter(s=>s.entry).map(s=>s.id).sort()
+  assert.deepEqual([...main,...deep,...side].sort(),expected,id+' 技术章节遗漏或重复')
+  assert.deepEqual(Object.keys(plan.topics).sort(),expected)
+  assert.equal(plan.next?.[0],tours[i+1]?.id)
+  coverage[0]+=main.length
+  coverage[1]+=deep.length
+  coverage[2]+=side.length
+  count+=plan.acts.length
+  branches+=plan.branches.length
+
+  const walk=state=>{
+    const frames=sequence(plan,story,state)
+    assert.equal(new Set(frames.map(f=>f.act)).size,plan.acts.length)
+    for (const f of frames) {
+      const key=id+' / '+f.act+' / '+f.part
+      assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
+      assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
+      const scene=f.labs[0],step=f.step??1
+      assert(tour.course ? tech.some(p=>p.scene.id===scene && p.step===step) : guide[scene].some(p=>p.id===step),key+' 无效入口')
+    }
+    return frames
+  }
+  const base=walk({})
+  for (const [n,f] of base.entries()) {
+    if (!f.choice) continue
+    choices++
+    for (let j=1;j<f.choice.items.length;j++) {
+      const variant=walk({[f.choice.key]:j})
+      assert.deepEqual(variant.slice(0,n),base.slice(0,n),id+' 选择提前改变了上一步')
+      assert.notDeepEqual(variant[n],f,f.choice.key+' 未改变当前画面')
+    }
+  }
+}
+assert.deepEqual(coverage,[33,29,58])
+assert.equal(count,44)
+assert.equal(branches,20)
+
+const basic=(await import('../tours/story/basic.js')).default
+assert.match(basic().flat().at(-1).title,/hell，.*o/)
+assert.match(basic({training:1}).flat().at(-1).result,/hlllo/)
+assert.equal(readClues(false,false).answer,'记得带伞')
+assert.equal(readClues(true,false).answer,'看不出下雨')
+assert.equal(readClues(true,true).answer,'14:20 出发')
+assert.equal(combine(false),2)
+assert.equal(combine(true),2.5)
+assert.deepEqual(restore(4),{saved:8,lost:3,cost:5})
+assert(preference(true).a<.4 && preference(true).loss<preference(false).loss)
+assert.equal(admission(16).slots.filter(s=>!s.filled).length,18)
+assert.deepEqual(replay(16),[1,1,5,4])
+for(const size of [4,8]) {
+  const released=admission(size,true,true)
+  assert.equal(admission(size).left,size===4?4:0)
+  assert.equal(released.before,size===4?12:8)
+  assert.equal(released.ok,size===4)
+  if (released.ok) assert.deepEqual(released.tables.get(3),[3,4,7])
+  assert.deepEqual([0,1,2].map(i=>reusable(size,i)),[8,0,0])
+  const joint=admission(size,true,true,8)
+  assert.equal(joint.slots.filter(s=>s.owners.length===2).length,8)
+  assert(joint.ok && joint.need===size)
+  const p=pool(size)
+  p.add(0)
+  p.add(3,8)
+  p.tables.delete(0)
+  assert(!p.free().includes(0))
+  p.tables.delete(3)
+  assert.equal(p.free().length,32/size)
+  assert.deepEqual(replay(size,8),[1,1,1,1])
+}
+assert.equal(replay(8,0)[3],2)
+assert.equal(schedule(3).gap,1)
+assert.equal(schedule(4).gap,4)
+for(const before of [0,1]) {
+  assert.deepEqual(recover(false,before,0),[7])
+  assert.deepEqual(recover(false,before,2),[7])
+  assert.deepEqual(recover(true,before,1),[])
+}
+assert.deepEqual(recover(false,false,1),[7,8])
+assert.deepEqual(recover(false,true,1),[8])
+console.log(`故事路线通过　${count} 幕，${choices} 处选择，${branches} 条支线。主讲、深入和支线章节分别为 ${coverage.join('、')}。`)

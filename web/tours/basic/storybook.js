@@ -12,13 +12,13 @@ export function createBook(sequence,go,openLab,session){
   const selections=session?(session.drawing??=new Map()):new Map()
   let current,state
   const narrow=window.matchMedia('(max-width:520px)')
-  narrow.addEventListener('change',()=>{if(current?.page.matrix||current?.page.compact)render()})
+  narrow.addEventListener('change',()=>{if($('guide').dataset.mode==='lab' && (current?.page.matrix||current?.page.compact))render()})
   const phases=sequence.filter(s=>s.number===1)
   $('directory').onclick=()=>{
     $('chapters').innerHTML=phases.map(({scene})=>{
       const items=sequence.map((item,j)=>item.scene===scene?
         `<button data-index="${j}" ${item===current?'aria-current="step"':''}><small>${item.number}</small>${item.page.action}</button>`:'').join('')
-      return `<details ${scene===current.scene?'open':''}><summary>${scene.no}　${names[scene.id]}</summary><div>${items}</div></details>`
+      return `<details ${scene===current.scene && $('guide').dataset.mode!=='story'?'open':''}><summary>${scene.no}　${names[scene.id]}</summary><div>${items}</div></details>`
     }).join('')
     index.showModal()
     index.scrollTop=0
@@ -33,6 +33,7 @@ export function createBook(sequence,go,openLab,session){
   }
   $('browse').onclick=$('tryLab').onclick=()=>{
     if(index.open) index.close()
+    if($('guide').dataset.mode==='story') return openLab('overview',1)
     if(calc.open) calc.close()
     const kind=[1,2,3].indexOf(Math.round((current.page.id-3)*10))
     const options=current.scene.id==='forward'&&kind>=0?{i:state.row,kind}:null
@@ -118,6 +119,10 @@ export function createBook(sequence,go,openLab,session){
     const id=scene.id+'/'+page.id
     if(!selections.has(id))selections.set(id,{value:page.slider?.[2],row:page.matrix?.row,col:page.matrix?.col})
     state=selections.get(id)
+    if(current.preset!=null) {
+      state.value=current.preset
+      delete current.preset
+    }
     $('guide').dataset.scene=scene.id
     $('guide').dataset.node=page.node
     $('guide').classList.toggle('night',!next||position===0)

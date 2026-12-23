@@ -65,6 +65,9 @@ def check_offline(page, file):
         page.set_viewport_size({'width': width, 'height': height})
         page.goto(file.as_uri())
         for scene, steps in STEPS.items():
+            # 每个技术章节独立结束，离开时回到故事。
+            if scene != 'overview':
+                page.goto(file.as_uri() + '#' + scene + '/1')
             for step in steps:
                 name = f'{scene}/{step}'
                 assert page.url.endswith('#' + name), page.url
@@ -79,7 +82,11 @@ def check_offline(page, file):
                     check_matrix(page)
                 if page.locator('#control input').count():
                     check_slider(page, name)
-                if width == 330 and page.locator('#calc').is_visible():
+                if scene == 'overview':
+                    page.locator('#calc').click()
+                    expect(page.locator('#insight p')).not_to_be_empty()
+                    page.keyboard.press('Escape')
+                elif width == 330 and page.locator('#calc').is_visible():
                     page.locator('#calc').click()
                     expect(page.locator('#working')).not_to_be_empty()
                     assert page.locator('#arithmetic').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), name
@@ -89,8 +96,9 @@ def check_offline(page, file):
                   return [root.scrollWidth-innerWidth,root.scrollHeight-innerHeight]
                 }""")
                 assert bounds == [0, 0], (page.url, width, bounds)
-                page.locator('#next').click()
-        assert page.url.endswith('#overview/1')
+                if scene != 'overview':
+                    page.locator('#next').click()
+            assert page.url.endswith('#overview/1')
         page.locator('#directory').click()
         expect(page.locator('#chapters [data-index]')).to_have_count(sum(map(len, STEPS.values())))
         page.locator('#chapters details').nth(2).locator('summary').click()
@@ -206,8 +214,9 @@ def check_chapters(page, base):
         page.goto(base + '#/basic')
         inline = page.frame_locator('iframe[data-inline]')
         expect(inline.locator('#guide')).to_have_attribute('data-scene', 'overview')
-        for _ in range(10):
-            inline.locator('#next').click()
+        inline.locator('#directory').click()
+        inline.locator('#chapters details').nth(2).locator('summary').click()
+        inline.locator('#chapters [data-index="10"]').click()
         expect(inline.locator('#takeaway')).to_contain_text('RMSNorm')
         open_lab(inline)
         scale = '#figure [data-key="scale"][data-value="3"]'

@@ -1,3 +1,4 @@
+import { atlas } from '../tours/story/atlas.js'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tourQuiz } from './tourQuiz.js'
@@ -10,15 +11,18 @@ const root = fileURLToPath(new URL('../tours/', import.meta.url))
 export function renderTour(episode) {
   const basic = episode.id === 'basic'
   const course = episode.course
+  const plan = JSON.stringify(atlas[episode.id])
   const { outputFiles } = buildSync({
     stdin: {
       contents: course
         ? `import { start } from './course/player.js'
+           import story from './story/${episode.id}.js'
            import book from './course/${episode.id}.js'
-           start(${JSON.stringify(episode)}, book, ${JSON.stringify(tourQuiz(episode))})`
+           start(${JSON.stringify(episode)}, book, ${JSON.stringify(tourQuiz(episode))}, ${plan}, story)`
         : basic
         ? `import { start } from './basic/main.js'
-           start(${JSON.stringify(episode)}, ${JSON.stringify(trainingSources())})`
+           import story from './story/basic.js'
+           start(${JSON.stringify(episode)}, ${JSON.stringify(trainingSources())}, ${plan}, story)`
         : `import { start } from './player.js'
         import scenes, { example } from './episodes/${episode.id}.js'
         start(${JSON.stringify(episode)}, scenes, example)`,
@@ -29,6 +33,7 @@ export function renderTour(episode) {
   const template = course ? 'course/index.html' : basic ? 'basic/index.html' : 'player.html'
   const styles = basic || course ? ['basic/player.css', 'basic/guide.css'] : ['player.css', 'example.css']
   if (course) styles.push('course/course.css')
+  if (basic || course) styles.push('story/story.css')
   return readFileSync(root + template, 'utf8')
     .replace('<!--title-->', () => basic || course ? episode.name : episode.name + ' · ' + episode.question)
     .replace('<!--style-->', () => `<style>${styles.map(path => readFileSync(root + path,'utf8')).join('\n')}</style>`)

@@ -1,3 +1,5 @@
+import { play } from '../story/player.js'
+
 const $ = s => document.querySelector(s)
 const html = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
@@ -36,22 +38,20 @@ function quizCard(question,n) {
   return card
 }
 
-export function start(tour,book,quiz) {
-  const frame=window.frameElement, hosted=frame?.hasAttribute('data-loop'), session=frame?.lab
-  const offline=!hosted && !frame?.hasAttribute('data-inline')
-  const notify=(key,detail)=>frame?.dispatchEvent(new CustomEvent(key,{detail}))
+export function start(tour,book,quiz,plan,story) {
+  const session = window.frameElement?.lab
   const list=pages(tour,book), track=$('.track'), sketch=$('#sketch')
   const dial=document.createElement('input')
   dial.type='range'
   const choices=session?.choices ?? new Map()
   if (session) session.choices=choices
   const output=document.createElement('output')
-  let at=0, proof='', currentRun
+  let route, at=0, proof='', currentRun
   dial.oninput=()=>{
     const {run,i}=list[at]
-    if (!run.dial) return show(at-i+Number(dial.value))
+    if (!run.dial) return route.goLab(at-i+Number(dial.value))
     choices.set(at-i,Number(dial.value))
-    show(at)
+    route.goLab(at)
   }
   function show(index) {
     if (index<0) return
@@ -77,7 +77,7 @@ export function start(tour,book,quiz) {
     $('#takeaway').textContent=result
     $('#calc').hidden=night
     proof=[working,run?.proof].filter(Boolean).join('\n\n')
-    if (run!==currentRun) {
+    if (run!==currentRun || !dial.isConnected) {
       currentRun=run
       $('#control').replaceChildren()
       if (!night) {
@@ -97,19 +97,10 @@ export function start(tour,book,quiz) {
     $('#coming').textContent=list[at+1]?.label||list[at+1]?.chapter.name||'回到开场'
     $('#next').textContent=at===list.length-1?'再看一遍 ↺':'下一步 →'
     if (document.documentElement.scrollHeight>innerHeight) window.scrollTo(0,0)
-    const target={ scene:scene.id,step }
-    if (hosted && session) session.resume=target
-    notify('loop-scene',{...target,chapter:scene.chapter})
-    if (offline) history.replaceState(null,'',`#${scene.id}/${step}`)
-  }
-  function jump(id,n=1) {
-    const first=list.findIndex(p=>p.scene.id===id)
-    const index=list.findIndex(p=>p.scene.id===id && p.step===n)
-    show(index<0?Math.max(0,first):index)
   }
   $('#pathline').innerHTML=book.path.split('|').map(html).join('<i>→</i>')
   $('#directory').onclick=()=>{
-    const menu=$('#directoryPanel'), {scene}=list[at]
+    const menu=$('#directoryPanel'), {scene}=list[route.isStory()?0:at]
     $('#outlineTitle').textContent=tour.name
     const groups=new Map(), labs=[]
     for (const [n,page] of list.entries()) {
@@ -117,18 +108,18 @@ export function start(tour,book,quiz) {
       if (page.step!==1 || n===0) continue
       const title=page.scene.group||'阶段回顾'
       if (!groups.has(title)) groups.set(title,[])
-      groups.get(title).push(`<button data-at="${n}"${scene===page.scene?' aria-current="step"':''}><small>${page.scene.no}</small>${html(page.chapter.name)}</button>`)
+      groups.get(title).push(`<button data-at="${n}"${scene===page.scene?' aria-current="step"':''}><small>${page.scene.no}</small>${html(page.chapter.name)}${page.scene.entry?'<span>'+html(plan.topics[page.scene.id])+'</span>':''}</button>`)
     }
-    const active=at ? scene.group||'阶段回顾' : groups.keys().next().value
+    const active=route.isStory() ? null : at ? scene.group||'阶段回顾' : groups.keys().next().value
     $('#chapters').innerHTML='<aside>动手实验'+labs.join('')+'</aside>'+[...groups].map(([title,links])=>
       `<details ${active===title?'open':''}><summary>${html(title)} · ${links.length}</summary><div>${links.join('')}</div></details>`).join('')
     menu.showModal()
     menu.scrollTop=0
   }
-  $('#browse').onclick=()=>{ $('#directoryPanel').close(); show(0) }
+  $('#browse').onclick=()=>{ $('#directoryPanel').close(); route.jump('overview') }
   $('#chapters').onclick=e=>{
     const target=e.target.closest('[data-at]')
-    if (target) { $('#directoryPanel').close(); show(Number(target.dataset.at)) }
+    if (target) { $('#directoryPanel').close(); route.goLab(Number(target.dataset.at)) }
   }
   $('#calc').onclick=()=>{
     const {scene,chapter,run}=list[at], panel=$('#arithmetic'), slot=$('#quiz')
@@ -144,39 +135,18 @@ export function start(tour,book,quiz) {
     panel.showModal()
     panel.scrollTop=0
   }
-  $('#prev').onclick=()=>show(at-1)
-  $('#next').onclick=()=>show(at+1)
   function choose(target) {
     const cell=target.closest('[data-pick]')
-    if (!cell) return
+    if (!cell || route.isStory()) return
     const {run,i}=list[at], choice=Number(cell.dataset.pick)
-    if (run.labels[choice]) show(at-i+choice)
+    if (run.labels[choice]) route.goLab(at-i+choice)
   }
   sketch.onclick=e=>choose(e.target)
-  document.addEventListener('keydown',e=>{
-    if (e.ctrlKey||e.metaKey||e.altKey||e.repeat||$('dialog[open]')) return
-    if (e.key==='Escape' && hosted) notify('loop-exit')
-    else if (e.target.matches('input')) return
-    else if (['Enter',' '].includes(e.key) && e.target.closest('[data-pick]')) choose(e.target)
-    else if (e.key==='ArrowLeft') show(at-1)
-    else if (e.key==='ArrowRight'||(e.key===' '&&!e.target.closest('button'))) show(at+1)
-    else return
-    e.preventDefault()
-  })
-  if (hosted) {
-    frame.addEventListener('loop-view',({detail})=>jump(detail.scene,detail.step))
-    notify('loop-ready')
-    document.body.focus({preventScroll:true})
-  } else if (offline) {
-    const fromHash=()=>{
-      const [id,n]=location.hash.slice(1).split('/')
-      jump(id,Number(n))
+  sketch.onkeydown=e=>{
+    if (!e.repeat && ['Enter',' '].includes(e.key) && e.target.closest('[data-pick]')) {
+      e.preventDefault()
+      choose(e.target)
     }
-    window.addEventListener('hashchange',fromHash)
-    fromHash()
-  } else {
-    if (!session?.resume) choices.clear()
-    jump(session?.resume?.scene||tour.start,session?.resume?.step)
-    if (session) delete session.resume
   }
+  route = play({tour,plan,story,steps:list,render:show})
 }

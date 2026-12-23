@@ -1,0 +1,64 @@
+/* 故事、支线、按章阅读共用画布和一个前进键。 */
+#guide[data-mode=story] #pathline { display:none }
+#guide[data-mode=story] #question { max-width:100%; font-size:clamp(23px,min(3.6vw,4.2vh),38px); text-wrap:balance }
+#guide[data-mode=story] .place { text-align:left; gap:10px }
+#guide[data-mode=story] #counter { flex-shrink:0 }
+#guide[data-mode=story] #crumb { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#guide[data-mode=story] #why { color:var(--faint); max-width:43em; text-wrap:pretty }
+#guide[data-mode=story] #control { width:100% }
+#control [role=group] { display:inline-flex; background:#ebf0f7; padding:4px; border-radius:14px; gap:3px; max-width:100% }
+#control [data-choice] { color:#425776; border-radius:10px; font-size:15px; padding:6px 17px; line-height:1.4 }
+#control [aria-pressed=true] { background:white; border-color:#c3d9df; box-shadow:0 2px 5px #14355812; color:#046457; font-weight:700 }
+#guide[data-mode=story].night .finding { font-size:clamp(14px,2vh,17px); padding:7px 15px; background:#10485e66 }
+#guide[data-mode=story].night #calc { border-color:#ffffff4d }
+#guide[data-mode=story] #drawing { padding-block:clamp(7px,1.8vh,22px) }
+#resumeStory { font-size:14px; color:var(--tone); padding:6px 0; white-space:nowrap; font-weight:650 }
+#resumeStory:hover { text-decoration:underline; background:none }
+#guide:has(#resumeStory:not([hidden])) #rail { display:none }
+#guide #next { white-space:nowrap }
+#insight { width:min(720px,94vw); padding:0 20px 18px; max-height:92dvh; color-scheme:light }
+#insight p { white-space:pre-line; margin:16px 0 18px; font-size:16px; text-wrap:pretty; line-height:1.8 }
+#insight button[data-lab], #routes button { text-align:left; display:block; width:100%; margin:4px 0; padding:9px 11px; border:0; line-height:1.5 }
+#insight button[data-lab] { color:#1a519f; background:#eff5ff; margin-top:8px }
+#routes details { margin:12px 0; border-bottom:1px solid var(--line); padding-bottom:10px }
+#routes summary { cursor:pointer; color:#16385b; font-size:16px; font-weight:670; padding:6px 0 }
+#routes button { font-size:15px; margin:1px 0 }
+#routes button[aria-current],#routes button:hover,#insight button[data-lab]:hover { color:#016352; background:#e1f5ef }
+#routes h3 { margin:18px 0 0; font-size:16px }
+@media(max-width:720px) {
+  #guide[data-mode=story] #question { font-size:clamp(20px,5.8vw,27px) }
+  #guide[data-mode=story] .paper { padding-top:14px }
+  #guide[data-mode=story] #control { margin-top:8px }
+  #control [data-choice] { font-size:14px; padding:7px 11px }
+  #guide[data-mode=story] .canvas { min-height:43vw; max-height:51vw }
+  #guide[data-mode=story] #drawing { width:106% }
+  #guide[data-mode=story] #coming { display:none }
+  #guide:has(#resumeStory:not([hidden])) #chapter { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; display:block }
+  #guide:has(#resumeStory:not([hidden])) #chapter::before { display:none }
+  #resumeStory { font-size:13px }
+  #insight p,#routes button,#insight button[data-lab] { font-size:14px }
+  #insight { padding-inline:14px }
+}
+@media(max-height:610px) {
+  #guide[data-mode=story] #drawing { padding-block:5px }
+  #guide[data-mode=story] #control { margin-top:4px }
+  #guide[data-mode=story] .canvas { min-height:145px }
+  #guide[data-mode=story] .guide-actions { margin-top:10px; padding-block:9px }
+}
+@media(max-height:510px) {
+  #guide[data-mode=story] { height:auto }
+}
+
+#chapters button>span { display:block; font-size:13px; font-weight:400; color:var(--muted); margin:4px 2px }
+#routes button small { color:#076353; padding:1px 6px; margin-left:8px; border-radius:7px; background:#d9f5eb }
+@media(max-width:960px) { #guide[data-mode=story] #rail { display:none } }
+
+#insight table { width:100%; border-spacing:0; font-size:15px; margin:4px auto 18px; text-align:center; background:#f1f6fb; border-radius:12px; overflow:hidden }
+#insight th,#insight td { font-weight:550; padding:9px 4px; border:1px solid white }
+#insight tr:first-child th { background:#e0f5ee; color:#135948 }
+#insight button[data-lab] span { display:block; color:#315274; font-weight:400; margin-top:3px; font-size:14px }
+#insight button[data-lab] span::after { content:' ↗' }
+@media(max-width:520px) {
+  #insight table {font-size:12px}
+  #insight th,#insight td {padding:8px 2px}
+}

@@ -1,3 +1,4 @@
+import { play } from '../story/player.js'
 import { startMatrix, tensorTable } from './tensors.js'
 import { diagram, location as positionInfo } from './map.js'
 import { overview, data } from './data.js'
@@ -115,6 +116,10 @@ function setupLab(tour,sources,session,jump) {
   $('#structure aside').onclick = navigateMap
 
   $('#again').onclick = reset
+  document.addEventListener('keydown',event=>{
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.matches('input')) return
+    if (lab.open && event.key.toLowerCase()==='r' && !$('dialog[open]:not(#lab)')) reset()
+  })
   $('#more').onclick = () => {
     const active=page.pages?.[state.detail??0] ?? page
     const excerpt=sources[active.source]
@@ -164,68 +169,14 @@ function setupLab(tour,sources,session,jump) {
   }
 }
 
-export function start(tour,sources) {
-  const frame = window.frameElement
-  const hosted = frame?.hasAttribute('data-loop')
-  const standalone = !hosted && !frame?.hasAttribute('data-inline')
-  const notify = (name,detail) => frame?.dispatchEvent(new CustomEvent(name,{detail}))
-  const session=frame?.lab
-  const sequence=tour.scenes.flatMap(scene=>guide[scene.id].map((page,index)=>({
-    scene,page,number:index+1,count:guide[scene.id].length,
+export function start(tour,sources,plan,story) {
+  const session=window.frameElement?.lab
+  const steps=tour.scenes.flatMap(scene=>guide[scene.id].map((page,index)=>({
+    scene,page,step:page.id,number:index+1,count:guide[scene.id].length,
   })))
-  const lab=setupLab(tour,sources,session,show)
-  let at=0
-
-  const showPage=createBook(sequence,present,lab,session)
-  function present(index) {
-    at=index
-    const {scene,page}=sequence[index]
-    showPage(index)
-    const target={scene:scene.id,step:page.id}
-    if (hosted && session) session.resume=target
-    notify('loop-scene',{...target,chapter:scene.chapter})
-    if (standalone) history.replaceState(null,'',`#${scene.id}/${page.id}`)
-  }
-  function show(id,n) {
-    const start=sequence.findIndex(s=>s.scene.id===id)
-    const found=sequence.findIndex(s=>s.scene.id===id && s.page.id===n)
-    // 旧链接 data/4 直达原分词实验，退出回到主线的分词对照。
-    if (id==='data' && n===4) {
-      present(start+guide.data.findIndex(p=>p.lab===4))
-      lab('data',4)
-    } else present(found>=0?found:Math.max(start,0))
-  }
-  function move(delta) {
-    if (at+delta<0) return
-    present((at+delta)%sequence.length)
-  }
-  $('#prev').onclick=()=>move(-1)
-  $('#next').onclick=()=>move(1)
-  document.addEventListener('keydown',event=>{
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.matches('input')) return
-    if ($('dialog[open]')) {
-      if (event.key.toLowerCase()==='r' && $('#lab').matches(':modal') && !$('dialog[open]:not(#lab)')) $('#again').click()
-      return
-    }
-    if (event.key==='Escape' && hosted) notify('loop-exit')
-    else if (event.key==='ArrowLeft') move(-1)
-    else if (event.key==='ArrowRight' || (event.key===' ' && !event.target.closest('button,[data-cell]'))) move(1)
-    else return
-    event.preventDefault()
-  })
-  if (hosted) {
-    frame.addEventListener('loop-view',({detail})=>show(detail.scene,detail.step))
-    notify('loop-ready')
-    document.body.focus({preventScroll:true})
-  } else if (standalone) {
-    const fromHash=()=>{
-      const [id,n]=location.hash.slice(1).split('/')
-      show(id,Number(n))
-    }
-    window.addEventListener('hashchange',fromHash)
-    fromHash()
-  } else {
-    show(session?.resume?.scene ?? tour.start,session?.resume?.step ?? 1)
-    if (session) delete session.resume
-  }
+  let route
+  const lab=setupLab(tour,sources,session,(id,n)=>route.jump(id,n))
+  const render=createBook(steps,index=>route.goLab(index),lab,session)
+  render(0)
+  route=play({tour,plan,story,steps,render,openDataLab:()=>lab('data',4)})
 }

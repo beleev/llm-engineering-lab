@@ -15,7 +15,7 @@
           <span>阅读</span><strong>{{ chapter.label }}</strong> →
         </RouterLink>
       </nav>
-      <iframe ref="frame" data-loop :key="source" :src="source"
+      <iframe ref="frame" data-loop :data-chapter="fromChapter ? '' : null" :key="source" :src="source"
               :lab.prop="episode && episode.id === previous ? (episode.course ? stageSessions[episode.id] : basicSession) : null"
               :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
               :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
@@ -107,7 +107,7 @@ function onScene(event) {
   }
 }
 function openChapter(event) {
-  const target = chapterByRoute[event.detail]
+  const target = learningPath.find(p => p.route === event.detail)
   if (target) router.push({ name: target.route })
 }
 function syncView() {
