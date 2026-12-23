@@ -13,6 +13,8 @@
       </p>
     </div>
 
+    <StageTour stage="agent" />
+
     <ChapterIntro
       :tldr="tldr"
       question="为什么具备工具调用能力的大模型本身, 尚不能直接构成可靠的生产级 Agent 系统?"
@@ -172,6 +174,7 @@
 </template>
 
 <script setup>
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'

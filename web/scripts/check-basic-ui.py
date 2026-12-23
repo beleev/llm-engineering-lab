@@ -1,0 +1,274 @@
+"""检查第一阶段交互 HTML 的离线计算、移动布局和站内章节跳转。"""
+import argparse
+from pathlib import Path
+from playwright.sync_api import expect, sync_playwright
+
+CHAPTERS = {'data': 'data', 'forward': 'forward', 'backward': 'backward', 'optim-sample': 'optim'}
+STEPS = {
+    'overview': [1], 'data': [1, 1.1, 2, 3],
+    'forward': [1, 1.1, 1.2, 1.3, 2, 2.1, 3, 3.1, 3.2, 3.3, 3.4, 4, 4.1, 5, 5.1, 6, 7, 7.1, 7.2,
+                8, 8.1, 9, 9.1, 9.2, 9.3, 10, 10.1, 10.2, 11, 12],
+    'backward': [1, 1.1, 2, 2.1, 2.2, 3, 3.1, 4, 5, 6],
+    'optim': [1, 1.1, 1.2, 1.3, 1.4, 2, 2.1, 2.2, 3, 4, 5, 5.1, 5.2, 5.3, 5.4],
+}
+RESULTS = {
+    'forward/3': ['Q · 查询', 'K · 标记', 'V · 内容'],
+    'forward/3.1': ['−1.161'], 'forward/3.2': ['0.248'], 'forward/3.3': ['−0.189'],
+    'forward/6': ['35.4%'], 'forward/7': ['0.250'],
+    'forward/10.2': ['14.3%', '22.9%'], 'backward/6': ['1.443', '1.541'],
+    'optim/5.4': ['85.0%'],
+}
+
+
+def open_lab(context):
+    context.locator('#directory').click()
+    context.locator('#browse').click()
+
+
+def check_matrix(page):
+    cells = page.locator('#sketch [data-cell]')
+    expect(cells).to_have_count(12)
+    cells.first.click()
+    expect(cells.first).to_have_attribute('aria-pressed', 'true')
+    cells.first.focus()
+    page.keyboard.press('ArrowRight')
+    expect(cells.nth(1)).to_have_attribute('aria-pressed', 'true')
+    assert page.url.endswith('#forward/3.1')
+    page.locator('#calc').click()
+    expect(page.locator('#numHint')).to_contain_text('第 1 行、第 2 列')
+    expect(page.locator('#working')).to_contain_text(page.locator('#cellReadout').inner_text().split('→')[-1].strip())
+    page.keyboard.press('Escape')
+    page.locator('#next').click()
+    page.locator('#prev').click()
+    expect(cells.nth(1)).to_have_attribute('aria-pressed', 'true')
+
+
+def check_slider(page, name):
+    dial = page.locator('#control input')
+    dial.focus()
+    page.keyboard.press('Home')
+    if name == 'backward/1.1':
+        expect(page.locator('#takeaway')).to_contain_text('少了')
+    if name == 'optim/5.4':
+        expect(page.locator('#sketch')).to_contain_text('14.3%')
+    page.keyboard.press('End')
+    if name == 'backward/1.1':
+        expect(page.locator('#takeaway')).to_contain_text('多了')
+    if name == 'optim/5.4':
+        expect(page.locator('#sketch')).to_contain_text('85.0%')
+    assert page.url.endswith('#' + name)
+
+
+def check_offline(page, file):
+    page.context.set_offline(True)
+    for width, height in [(1366, 810), (330, 645), (670, 580), (1008, 580)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.goto(file.as_uri())
+        for scene, steps in STEPS.items():
+            for step in steps:
+                name = f'{scene}/{step}'
+                assert page.url.endswith('#' + name), page.url
+                expect(page.locator('#takeaway')).not_to_be_empty()
+                expect(page.locator('dialog[open], #drawing button, #rail button')).to_have_count(0)
+                expect(page.locator('#sketch')).not_to_be_empty()
+                for number in RESULTS.get(name, []):
+                    expect(page.locator('#drawing')).to_contain_text(number)
+                if name == 'optim/5.3':
+                    expect(page.locator('#sketch')).to_contain_text('hello')
+                if name == 'forward/3.1':
+                    check_matrix(page)
+                if page.locator('#control input').count():
+                    check_slider(page, name)
+                if width == 330 and page.locator('#calc').is_visible():
+                    page.locator('#calc').click()
+                    expect(page.locator('#working')).not_to_be_empty()
+                    assert page.locator('#arithmetic').evaluate('el => el.scrollWidth <= el.clientWidth + 1'), name
+                    page.keyboard.press('Escape')
+                bounds = page.evaluate("""() => {
+                  const root=document.documentElement
+                  return [root.scrollWidth-innerWidth,root.scrollHeight-innerHeight]
+                }""")
+                assert bounds == [0, 0], (page.url, width, bounds)
+                page.locator('#next').click()
+        assert page.url.endswith('#overview/1')
+        page.locator('#directory').click()
+        expect(page.locator('#chapters [data-index]')).to_have_count(sum(map(len, STEPS.values())))
+        page.locator('#chapters details').nth(2).locator('summary').click()
+        page.locator('#chapters button').filter(has_text='三张矩阵').click()
+        assert page.url.endswith('#forward/3')
+        open_lab(page)
+        if width < 900:
+            page.locator('#showMap').click()
+            outline = page.locator('#structure')
+        else:
+            outline = page.locator('#map')
+        expect(outline).to_contain_text('Transformer Block')
+        outline.locator('[data-node="attn"]').click()
+        page.locator('#viewTable').click()
+        for name, cols in [('Q', 3), ('权重', 4), ('前馈', 6), ('词表', 6)]:
+            page.locator('#tensors').get_by_role('button', name=name, exact=True).click()
+            expect(page.locator('#tensors tbody tr')).to_have_count(4)
+            expect(page.locator('#tensors tr.picked td')).to_have_count(cols)
+            assert page.locator('#tensors').evaluate('el => el.scrollWidth <= el.clientWidth')
+        page.keyboard.press('Escape')
+        page.locator('#jump').click()
+        assert page.url.endswith('#forward/3')
+        page.locator('#prev').click()
+        assert page.url.endswith('#forward/2.1')
+        open_lab(page)
+        if width == 330:
+            for scene, count in [('overview', 1), ('data', 4), ('forward', 12), ('backward', 6), ('optim', 5)]:
+                page.locator(f'nav [data-scene="{scene}"]').click()
+                for n in range(1, count + 1):
+                    if n > 1:
+                        page.locator(f'#steps [data-step="{n}"]').click()
+                    page.locator('#more').click()
+                    expect(page.locator('#source code')).not_to_be_empty()
+                    page.keyboard.press('Escape')
+                    expect(page.locator('#source')).not_to_be_visible()
+        page.locator('#resume').click()
+        assert page.url.endswith('#forward/2.1')
+
+    def open_step(name):
+        if page.locator('#lab').is_visible():
+            page.locator('#resume').click()
+        page.goto(file.as_uri() + '#' + name)
+        scene, step = name.split('/')
+        if name != 'data/4':
+            expect(page.locator('#guide')).to_have_attribute('data-scene', scene)
+            open_lab(page)
+        expect(page.locator('nav [aria-current]')).to_have_attribute('data-scene', scene)
+        if scene != 'overview':
+            expect(page.locator('#steps [aria-current]')).to_have_attribute('data-step', step)
+
+    open_step('overview/1')
+    for label in ['训练一次', '练到第 5 次', '练到第 20 次']:
+        page.get_by_text(label, exact=True).click()
+    expect(page.locator('.attempt b')).to_have_text('o')
+    page.keyboard.press('r')
+    expect(page.locator('.attempt b')).to_have_text('s')
+    open_step('data/1')
+    page.locator('[data-key="swap"][data-value="1"]').click()
+    expect(page.locator('.readback b')).to_have_text('heool')
+    open_step('data/2')
+    page.get_by_text('后移一格', exact=True).click()
+    expect(page.locator('.pair:last-child b')).to_have_text(list('ello'))
+    page.locator('[data-key="start"][data-value="43"]').click()
+    expect(page.locator('.slice .invalid')).to_have_count(3)
+    open_step('data/4')
+    page.locator('[data-key="mergesDone"][data-value="4"]').click()
+    expect(page.locator('.squares .live')).to_have_count(4)
+    open_step('forward/4')
+    page.locator('[data-key="cell"][data-value="7"]').click()
+    expect(page.locator('#result')).to_contain_text('遮住')
+    page.locator('#steps [data-step="5"]').click()
+    before = page.locator('.compare strong').all_text_contents()
+    assert before[0] == before[1]
+    page.get_by_text('取消遮挡', exact=True).click()
+    after = page.locator('.compare strong').all_text_contents()
+    assert after[0] != after[1]
+    open_step('forward/11')
+    a,b = page.locator('.reach strong').all_text_contents()
+    assert a == b
+    page.locator('[data-key="layers"][data-value="2"]').click()
+    a,b = page.locator('.reach strong').all_text_contents()
+    assert a != b
+    page.locator('#steps [data-step="12"]').click()
+    grad = page.locator('.vector.green').inner_text()
+    page.locator('[data-key="cacheMode"][data-value="1"]').click()
+    expect(page.locator('.vector.faded')).to_contain_text('—')
+    page.locator('[data-key="cacheMode"][data-value="2"]').click()
+    assert page.locator('.vector.green').inner_text() == grad
+    open_step('backward/4')
+    page.locator('[data-key="detail"][data-value="1"]').click()
+    page.locator('[data-key="omit"][data-value="1"]').click()
+    expect(page.locator('.audit .bad')).to_be_visible()
+    open_step('backward/5')
+    page.locator('[data-key="missing"][data-value="1"]').click()
+    page.locator('#steps [data-step="6"]').click()
+    expect(page.locator('.audit .bad')).to_be_visible()
+    page.get_by_text('两处相加', exact=True).click()
+    expect(page.locator('.audit .ok')).to_be_visible()
+    open_step('optim/5')
+    for _ in range(4):
+        page.locator('[data-key="generate"]').click()
+    expect(page.locator('.writing b')).to_have_text(list('hello'))
+    page.locator('[data-key="parallel"][data-value="1"]').click()
+    expect(page.locator('.packed > div')).to_have_count(4)
+    page.locator('#resume').click()
+    page.context.set_offline(False)
+
+
+def check_chapters(page, base):
+    for width, height in [(1366, 860), (390, 844)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.goto('about:blank')
+        page.goto(base + '#/basic')
+        inline = page.frame_locator('iframe[data-inline]')
+        expect(inline.locator('#guide')).to_have_attribute('data-scene', 'overview')
+        for _ in range(10):
+            inline.locator('#next').click()
+        expect(inline.locator('#takeaway')).to_contain_text('RMSNorm')
+        open_lab(inline)
+        scale = '#figure [data-key="scale"][data-value="3"]'
+        inline.locator(scale).click()
+        inline.locator('#resume').click()
+        page.locator('.training-tour a').click()
+        link = base + '#/demo?episode=basic&scene=forward&step=2.1'
+        expect(page).to_have_url(link)
+        frame = page.frame_locator('iframe[data-loop]')
+        expect(frame.locator('#takeaway')).to_contain_text('RMSNorm')
+        open_lab(frame)
+        expect(frame.locator(scale)).to_have_attribute('aria-pressed', 'true')
+        page.keyboard.press('Escape')
+        expect(frame.locator('#lab')).not_to_be_visible()
+        page.keyboard.press('Escape')
+        expect(page).to_have_url(base + '#/basic')
+        expect(inline.locator('#takeaway')).to_contain_text('RMSNorm')
+        page.locator('.training-tour a').click()
+        expect(page).to_have_url(link)
+        page.reload()
+        expect(frame.locator('#takeaway')).to_contain_text('RMSNorm')
+        page.keyboard.press('ArrowLeft')
+        expect(page).to_have_url(link[:-2])
+        page.keyboard.press('Escape')
+        expect(page).to_have_url(base + '#/basic')
+        expect(inline.locator('#crumb')).to_have_text('计算尺度')
+        for path, scene in CHAPTERS.items():
+            url = base + '#/basic/' + path
+            page.goto(url)
+            button = page.locator('.chapter-heading a[href*="episode=basic"]')
+            expect(button).to_have_count(1)
+            expect(button).to_contain_text('交互演示')
+            button.click()
+            target = base + '#/demo?episode=basic&scene=' + scene
+            expect(page).to_have_url(target)
+            expect(frame.locator('#guide')).to_have_attribute('data-scene', scene)
+            expect(frame.locator('#lab')).not_to_be_visible()
+            frame.locator('#next').click()
+            expect(page).to_have_url(target + '&step=1.1')
+            page.locator('.tour-bar button').click()
+            expect(page).to_have_url(url)
+
+
+def run(args):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=args.channel)
+        page = browser.new_page()
+        errors = []
+        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        page.set_default_timeout(5000)
+        page.emulate_media(reduced_motion='reduce')
+        check_offline(page, args.dist.resolve() / 'tours/basic.html')
+        check_chapters(page, args.base.rstrip('/') + '/')
+        assert not errors, errors
+        browser.close()
+        print('PASS 第一阶段 60 步图解、矩阵选格、拖动、离线布局、源码、遮挡、梯度检查、生成、1.0 展开和四章往返')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--base', default='http://127.0.0.1:5173/llm-engineering-lab/')
+    parser.add_argument('--channel')
+    parser.add_argument('--dist', type=Path, default=Path(__file__).resolve().parents[1] / 'dist')
+    run(parser.parse_args())

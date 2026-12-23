@@ -1,7 +1,6 @@
 <template>
   <div>
     <!-- 首页的序章由 App 的 tour 视图渲染，展开时画布保持挂载。 -->
-    <TourShelf />
     <section class="section onboarding">
       <h2>快速导览 <span class="lead-inline">首次访问阅读指南</span></h2>
       <div class="grid grid-3 onboard-grid">
@@ -307,7 +306,6 @@
 </template>
 
 <script setup>
-import TourShelf from '@/components/TourShelf.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, computed } from 'vue'

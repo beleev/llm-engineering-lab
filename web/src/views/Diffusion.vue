@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">扩散生成 · DDPM 与 Flow Matching</h1>
+    <ChapterTitle>扩散生成 · DDPM 与 Flow Matching</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
         扩散模型 (diffusion model) 是当前图像与视频生成的主流路线。直接从纯随机噪声一步映射出清晰图像非常困难, 但把一张略带噪点的图像擦干净一点要容易得多; 扩散模型正是把单步生成拆解为几十步渐进式去噪。
@@ -230,6 +230,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'

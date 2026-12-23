@@ -10,6 +10,8 @@
       <p><strong>替换任意组件只需修改前向计算逻辑, 反向求导交由 PyTorch autograd 自动完成</strong>, 因此同一套代码骨架就能容纳二十多种主流架构。</p>
     </div>
 
+    <StageTour stage="models" />
+
     <ChapterIntro
       tldr="主流模型的整体骨架基本一致, 架构差异主要集中在 4 个可插拔槽位上:
 - Attention: 决定生成阶段每个 token 的 KV cache 大小, 历代变体都在压缩 K/V 缓存与注意力计算开销。
@@ -155,6 +157,7 @@
 </template>
 
 <script setup>
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'

@@ -66,11 +66,6 @@
           <span class="idx">✦</span>
           <span>主线总览</span>
         </router-link>
-        <router-link :to="{ name: 'demo' }" class="nav-link tour-link">
-          <span class="idx" aria-hidden="true">▶</span>
-          <span>交互演示</span>
-          <span class="mono">{{ tourDuration }}</span>
-        </router-link>
 
         <!-- 六阶段 -->
         <template v-for="s in stages" :key="s.id">
@@ -188,7 +183,6 @@
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { learningPath, stages } from '@/data/models.js'
-import { tourDuration } from '@/data/tour.js'
 import { LEVELS, TIER_META, inLevel, isSprint, tierOf } from '@/data/tiers.js'
 import { repoUrl } from '@/utils/repo.js'
 import { useProgress } from '@/composables/useProgress.js'
@@ -383,8 +377,6 @@ const toggleTheme = () => { theme.value = theme.value === 'dark' ? 'light' : 'da
 .in-demo { height: 100dvh; min-height: 0; overflow: hidden; }
 .in-demo > :not(.main) { pointer-events: none; visibility: hidden; transition: visibility 0s .54s; }
 .in-demo .main { overflow: hidden; }
-.nav-link.tour-link .idx { color: var(--text); background: var(--accent-soft); }
-.tour-link .mono { margin-left: auto; font-size: 11px; color: var(--text-dim); }
 .level-bar { display: flex; gap: 4px; padding: 0 24px 6px; }
 .level-btn { flex: 1; min-height: 28px; padding: 3px 0; font-size: 11px; border-radius: var(--radius-sm); }
 .level-legend { padding: 0 24px 10px; font-size: 10.5px; line-height: 1.7; color: var(--text-muted); }

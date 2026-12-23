@@ -111,14 +111,14 @@ def run(base, channel):
         page.context.set_offline(False)
         page.set_viewport_size({'width': 1366, 'height': 860})
         page.goto(base + '#/')
-        expect(page.locator('.shelf .episode')).to_have_count(3)
+        expect(page.locator('.cover .start')).to_be_visible()
 
         def frame():
             expect(page.locator('.tour.showing .ready')).to_be_visible()
             return page.frame_locator('iframe[data-loop]')
 
         for i, slug in enumerate(SLUGS):
-            page.locator('.shelf .episode').nth(i).click()
+            page.goto(base + '#/demo?episode=' + slug)
             expect(frame().locator('#change')).to_be_visible()
             page.keyboard.press('ArrowRight')
             page.wait_for_url('**/demo?episode=' + slug + '&scene=simple&step=2')
@@ -159,7 +159,7 @@ def run(base, channel):
             expect(page).to_have_url(chapter)
         assert not errors, errors
         browser.close()
-        print('PASS 3 张简图切换与恢复、28 幕 92 步离线双尺寸、静止和重看、进度、讲稿、3 集首页入口和 8 个章节往返')
+        print('PASS 3 张简图切换与恢复、28 幕 92 步离线双尺寸、静止和重看、进度、讲稿、3 集直达链接和 8 个章节往返')
 
 
 if __name__ == '__main__':

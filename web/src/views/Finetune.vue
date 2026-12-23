@@ -10,6 +10,8 @@
       </p>
     </div>
 
+    <StageTour stage="finetune" />
+
     <ChapterIntro
       tldr="- SFT (监督微调): 只对回复区间计算交叉熵损失, 把用户提问位置屏蔽为 -100, 教会基座按指令格式作答。
 - LoRA (低秩适配): 冻结预训练权重, 仅训练并联的低秩小矩阵 $A$ 与 $B$, 将可训练参数压到原模型的千分之几, 推理前合并回主干即可实现零额外延迟。
@@ -352,6 +354,7 @@
 </template>
 
 <script setup>
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'

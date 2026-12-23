@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><!--title--> · 第一阶段</title>
+  <!--style-->
+</head>
+<body tabindex="-1">
+  <main id="guide" aria-label="第一阶段逐步讲解">
+    <div class="guide-top">
+      <div id="chapter"></div>
+      <div id="rail" aria-label="计算路径"></div>
+      <button id="directory" aria-haspopup="dialog">目录与实验</button>
+    </div>
+    <div class="track" role="progressbar" aria-label="本章进度" aria-valuemin="1"><i></i></div>
+    <div class="paper">
+      <div class="place"><span id="crumb"></span><span id="counter"></span></div>
+      <h1 id="question" aria-live="polite"></h1>
+      <p id="why"></p>
+      <div id="drawing">
+        <div class="canvas"><svg id="sketch" viewBox="0 0 660 290" aria-describedby="why takeaway"></svg></div>
+        <div id="control"></div>
+      </div>
+      <div class="finding">
+        <p id="takeaway" role="status"></p>
+        <button id="calc" aria-haspopup="dialog">看计算</button>
+      </div>
+    </div>
+    <div id="pathline">准备数据 <i>→</i> 前向预测 <i>→</i> 反向传播 <i>→</i> 更新与生成</div>
+    <div class="guide-actions">
+      <button id="prev" title="上一步 (←)">← 上一步</button>
+      <span id="coming"></span>
+      <button id="next" title="下一步 (→)">下一步 →</button>
+    </div>
+  </main>
+  <dialog id="directoryPanel" aria-labelledby="outlineTitle">
+    <div class="panel-top"><h2 id="outlineTitle">第一阶段</h2><form method="dialog"><button>收起 ×</button></form></div>
+    <button id="browse">打开当前实验与源码 ↗</button>
+    <div id="chapters"></div>
+  </dialog>
+  <dialog id="arithmetic" aria-labelledby="numTitle">
+    <div class="panel-top"><h2 id="numTitle"></h2><form method="dialog"><button>收起 ×</button></form></div>
+    <p id="numHint"></p>
+    <div id="working"></div>
+    <div class="proof-foot"><span>数值经四舍五入，计算保留完整精度。</span><button id="tryLab">实验与源码 ↗</button></div>
+  </dialog>
+  <dialog id="lab" aria-label="目录与实验">
+    <div class="lab-head">
+      <strong>自由实验</strong>
+      <button id="resume">返回逐步讲解 ×</button>
+    </div>
+    <div class="lab-frame">
+    <nav aria-label="第一阶段"></nav>
+    <div id="work">
+      <aside id="map" aria-label="Transformer 结构图"></aside>
+      <article>
+    <header>
+      <div class="waypoint">
+        <button id="showMap" aria-haspopup="dialog">Transformer 结构图 ↗</button>
+        <div id="steps" aria-label="当前章节步骤"></div>
+        <span id="stage"></span>
+        <button id="viewTable" aria-haspopup="dialog" hidden>看整张表 ↗</button>
+      </div>
+      <h2 id="lab-title"></h2>
+      <p id="hint"></p>
+    </header>
+    <div id="figure"></div>
+    <p id="result" role="status"></p>
+      </article>
+    </div>
+    <footer>
+      <div class="tools">
+        <button id="again" title="重置当前实验 (R)">重置</button>
+        <button id="more" aria-haspopup="dialog">原理与代码</button>
+      </div>
+      <button id="jump" class="primary">从这里开始讲</button>
+    </footer>
+    </div>
+  </dialog>
+  <dialog id="structure" aria-label="Transformer 结构图">
+    <form method="dialog"><button aria-label="收起结构图">收起 ×</button></form>
+    <aside></aside>
+  </dialog>
+  <dialog id="tensors" aria-label="前向中间结果">
+    <form method="dialog"><button aria-label="关闭数表">关闭 ×</button></form>
+    <h2>训练前的 hell</h2>
+    <section></section>
+  </dialog>
+  <dialog id="source" aria-labelledby="detail">
+    <form method="dialog"><button aria-label="关闭">关闭 ×</button></form>
+    <h2 id="detail"></h2>
+    <p id="explain"></p>
+    <strong id="path"></strong>
+    <pre><code></code></pre>
+    <p class="note">图中用浏览器计算，数字经过四舍五入。这里摘录的是课程里的 Python 实现。</p>
+  </dialog>
+  <!--script-->
+</body>
+</html>

@@ -6,6 +6,8 @@
       模型依然按 token 逐步生成, 但工程目标从「收敛训练损失」转向了「压低首 token 延迟、提高并发吞吐、控制显存峰值与约束输出结构」。
     </p>
 
+    <StageTour stage="infer" />
+
     <ChapterIntro
       :tldr="tldr"
       question="为什么训练阶段的主要开销在反向传播, 而线上推理的瓶颈却往往落在 KV cache 容量、动态调度与显存带宽上?"
@@ -176,6 +178,7 @@
 </template>
 
 <script setup>
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'

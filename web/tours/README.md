@@ -6,15 +6,15 @@
 
 ## 增加一集
 
-1. 在 [episodes.js](../src/data/episodes.js) 登记集名、主题色、首页问题与分镜。`scene(id, title, chapter, entry)` 里的 `chapter` 是教程的路由名。每个相关章节选一幕设为 `entry = true`，在该章的 `ChapterTitle` 旁显示入口。集和幕的 ID 用在分享链接里，调整顺序时保持不变。
+1. 在 [episodes.js](../src/data/episodes.js) 登记集名、主题色、简图问题与分镜。`scene(id, title, chapter, entry)` 里的 `chapter` 是教程的路由名。每个相关章节选一幕设为 `entry = true`，在该章的 `ChapterTitle` 旁显示入口。集和幕的 ID 用在分享链接里，调整顺序时保持不变。
 2. 在 `episodes/<集 ID>.js` 默认导出按幕 ID 排列的对象。参考 [KV Cache](episodes/kv.js) 的 `size` 和 `pages`。把数值计算放到 [calculations.js](calculations.js)，让图形和文字共用结果。
-3. 在 [TourShelf.vue](../src/components/TourShelf.vue) 添加首页小图标。为新计算补充 [数值检查](../scripts/check-tours.mjs)，在 [浏览器检查](../scripts/check-episodes-ui.py) 更新集名、入口和预期步数。
+3. 为新计算补充 [数值检查](../scripts/check-tours.mjs)，在 [浏览器检查](../scripts/check-episodes-ui.py) 更新集名、入口和预期步数。
 
-## 首页简图
+## 专题简图
 
 每集从 `episodes/<集 ID>.js` 导出 `example`。用 `art` 给出一幅自带的 HTML 或 SVG 图，`actions` 和 `results` 分别提供两种状态下的按钮和结论，`questions` 可选。用 `.before`、`.after` 标记只在某种状态出现的部分。切换时只改变需要对照的内容。
 
-首页和离线文件默认打开简图，`simple` 是简图保留的场景名。读者点击「分步看原理」才进入正文。原有章节链接仍直达相应分镜。
+专题直达链接（如 `#/demo?episode=kv`）和离线文件默认打开简图，`simple` 是简图保留的场景名。读者点击「分步看原理」才进入正文。原有章节链接仍直达相应分镜。
 
 ## 每幕的数据
 

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><!--title--></title>
+  <!--style-->
+</head>
+<body tabindex="-1">
+  <main id="guide" aria-label="阶段逐步讲解">
+    <div class="guide-top">
+      <div id="chapter"></div>
+      <div id="rail" aria-label="计算路径"></div>
+      <button id="directory" aria-haspopup="dialog">目录与实验</button>
+    </div>
+    <div class="track" role="progressbar" aria-label="本章进度" aria-valuemin="1"><i></i></div>
+    <div class="paper">
+      <div class="place"><span id="crumb"></span><span id="counter"></span></div>
+      <h1 id="question" aria-live="polite"></h1>
+      <p id="why"></p>
+      <div id="drawing">
+        <div class="canvas"><svg id="sketch" viewBox="0 0 660 290" aria-describedby="why takeaway"></svg></div>
+        <div id="control"></div>
+      </div>
+      <div class="finding">
+        <p id="takeaway" role="status"></p>
+        <button id="calc" aria-haspopup="dialog">原理与自测</button>
+      </div>
+    </div>
+    <div id="pathline"></div>
+    <div class="guide-actions">
+      <button id="prev" title="上一步 (←)">← 上一步</button>
+      <span id="coming"></span>
+      <button id="next" title="下一步 (→)">下一步 →</button>
+    </div>
+  </main>
+  <dialog id="directoryPanel" aria-labelledby="outlineTitle">
+    <div class="panel-top"><h2 id="outlineTitle">阶段</h2><form method="dialog"><button>收起 ×</button></form></div>
+    <button id="browse">回到开场</button>
+    <div id="chapters"></div>
+  </dialog>
+  <dialog id="arithmetic" aria-labelledby="numTitle">
+    <div class="panel-top"><h2 id="numTitle"></h2><form method="dialog"><button>收起 ×</button></form></div>
+    <p id="numHint"></p>
+    <div id="working"></div>
+    <section id="quiz"></section>
+  </dialog>
+  <!--script-->
+</body>
+</html>

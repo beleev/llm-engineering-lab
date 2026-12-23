@@ -3,6 +3,7 @@
     <header class="tour-heading" :inert="showing">
       <h1 class="page-title">LLM 全栈 · 主线总览</h1>
       <RouterLink v-if="resume" :to="{ name: resume.route }" :title="resume.label">继续上次阅读 →</RouterLink>
+      <p class="tour-caption">交互演示· AI是怎么回答问题的</p>
     </header>
 
     <div ref="stage" class="stage" :class="{ ready }">
@@ -15,10 +16,13 @@
         </RouterLink>
       </nav>
       <iframe ref="frame" data-loop :key="source" :src="source"
+              :lab.prop="episode && episode.id === previous ? (episode.course ? stageSessions[episode.id] : basicSession) : null"
               :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
               :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
               @loop-ready="start" @loop-exit="exit" @loop-scene="onScene" @loop-open="openChapter" />
-      <RouterLink v-if="!showing" :to="{ name: 'demo' }" class="cover">
+      <!-- 封面上沿可能已在视口之外。点击时先无滚动地聚焦，保留路由要记录的阅读位置。 -->
+      <RouterLink v-if="!showing" :to="{ name: 'demo' }" class="cover"
+                  @mousedown.left="$event.currentTarget.focus({ preventScroll: true })">
         <div class="question">
           <h2>明天去杭州，要带伞吗？</h2>
           <p>AI 怎么知道下雨要带伞？<br>它又怎么知道明天会不会下雨？</p>
@@ -27,7 +31,7 @@
           <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
             <path d="M3 2.7C3 1.7 4.1 1 5 1.6l9 5.3c.8.5.8 1.7 0 2.2l-9 5.3c-.9.6-2-.1-2-1.1Z" />
           </svg>
-          开始交互演示 <span>{{ tourDuration }}</span>
+          开始交互演示
         </span>
       </RouterLink>
       <span v-else-if="!ready" class="loading" role="status">正在加载演示…</span>
@@ -39,9 +43,8 @@
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { chapterByRoute, learningPath } from '@/data/models.js'
-import { tourDuration } from '@/data/tour.js'
 import { useProgress } from '@/composables/useProgress.js'
-import { episodes, episodeUrl } from '@/data/episodes.js'
+import { basicSession, stageSessions, tours, episodeUrl } from '@/data/episodes.js'
 import loopUrl from '@/assets/Loop.html?url'
 
 const route = useRoute()
@@ -53,7 +56,7 @@ const stage = ref(null)
 const frame = ref(null)
 const ready = ref(false)
 const chapter = ref(null)
-const episode = computed(() => showing.value && episodes.find(e => e.id === route.query.episode))
+const episode = computed(() => showing.value && tours.find(e => e.id === route.query.episode))
 const source = computed(() => episode.value ? episodeUrl(episode.value) : loopUrl)
 let currentScene = 0, currentStep = 1
 watch(source, () => {
@@ -71,7 +74,7 @@ function requestedStep() {
   return episode.value ? Number(route.query.step ?? 1) : 1
 }
 function initialScene() {
-  return episode.value ? 'simple' : 1
+  return episode.value ? (episode.value.start || 'simple') : 1
 }
 const previous = computed(() => {
   const back = showing.value && window.history.state?.back
@@ -92,7 +95,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function onScene(event) {
   const { scene, chapter: name, step = 1 } = event.detail
-  chapter.value = chapterByRoute[name]
+  chapter.value = chapterByRoute[name] || learningPath.find(p => p.route === name)
   if (!showing.value || (currentScene === scene && currentStep === step)) return
   currentScene = scene
   currentStep = step
@@ -143,7 +146,8 @@ watch(() => route.fullPath, async () => {
 .tour:not(.showing) { container-type: inline-size; }
 .showing .tour-heading { visibility: hidden; transition: visibility 0s .54s; }
 .showing::after { content: ''; display: block; aspect-ratio: 16/9; }
-.tour-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 20px; }
+.tour-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 12px; }
+.tour-caption { flex-basis: 100%; margin: 8px 0 0; font-size: 15px; font-weight: 600; color: var(--text); }
 .tour-heading h1 { margin: 0; }
 .tour-heading a { font-size: 13px; color: var(--text-muted); }
 .stage {
@@ -170,7 +174,6 @@ iframe { display: block; border: 0; width: 100%; height: 100%; opacity: 0; }
   background: #2359e6; box-shadow: 0 6px 18px #1744b333, inset 0 1px 0 #ffffff4d;
   transition: transform .22s, background .22s, box-shadow .22s;
 }
-.start span { font-size: .82em; font-variant-numeric: tabular-nums; font-weight: 500; color: #e1ebff; border-left: 1px solid #ffffff66; padding-left: .85em; }
 .cover:hover .start, .cover:focus-visible .start { transform: translateY(-3px); background: #1445cf; box-shadow: 0 10px 24px #1744b347; }
 .showing .stage {
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; aspect-ratio: auto;

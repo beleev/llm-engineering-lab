@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">Block 组装器</h1>
+    <ChapterTitle>Block 组装器</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
         现代 Transformer 模型由几十个结构相同的 block 堆叠而成。每个 block 包含注意力 (attn) 与前馈网络 (ffn) 两个子层, 各自搭配归一化层 (norm), 并由位置编码 (pos) 为注意力注入序列位置关系。
@@ -203,6 +203,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, reactive, computed } from 'vue'

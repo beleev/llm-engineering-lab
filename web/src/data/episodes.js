@@ -1,3 +1,5 @@
+import { chapterGroups } from './chapterGroups.js'
+
 // 顺序只用于显示。每幕用稳定的 id 分享，插入新幕不改变链接。
 function episode(id, name, color, question, scenes) {
   return { id, name, color, question, scenes }
@@ -44,8 +46,44 @@ export const episodes = [
   ]),
 ]
 
-export function episodeRoute(episode, scene) {
-  return { name: 'demo', query: { episode: episode.id, ...(scene && { scene: scene.id }) } }
+// 同一个第一阶段 HTML。章节号供离线目录使用，URL 只用稳定的 id。
+export const basicTour = {
+  id: 'basic', name: '让模型学会 hello', start: 'overview',
+  scenes: [
+    { id: 'overview', no: '1.0', title: '全程', chapter: 'basic' },
+    { id: 'data', no: '1.1.1', title: '数据', chapter: 'basic-data', entry: true },
+    { id: 'forward', no: '1.1.2', title: '前向', chapter: 'basic-forward', entry: true },
+    { id: 'backward', no: '1.2.1', title: '反向', chapter: 'basic-backward', entry: true },
+    { id: 'optim', no: '1.2.2', title: '更新与生成', chapter: 'basic-optim-sample', entry: true },
+  ],
+}
+// 只把路由索引放入站点入口。图、计算与自测随对应阶段的独立 HTML 加载。
+function stage(id, number, name) {
+  const chapters = chapterGroups[id].flatMap((g,i) => g.routes.map((chapter,j) => ({
+    id: chapter, chapter, group: g.title, no: [number,i+1,j+1].join('.'), entry: true,
+  })))
+  return { id, name, course: true, start: 'overview', scenes: [
+    { id: 'overview', chapter: id, no: number+'.0' }, ...chapters,
+    { id: 'review', chapter: id, no: number+'.0' },
+  ] }
+}
+
+export const stageTours = [
+  stage('models', 2, '搭出一台会看图的模型'),
+  stage('train', 3, '把一次训练分给多张卡'),
+  stage('finetune', 4, '让模型学会答题'),
+  stage('infer', 5, '让更多人同时收到回答'),
+  stage('agent', 6, '让助手查证、行动和复核'),
+]
+export const tours = [basicTour, ...stageTours, ...episodes]
+
+// 总览内嵌和展开后的两个 iframe 共享本次实验。章节直达和离线打开仍独立初始化。
+export const basicSession = { choices: new Map() }
+
+export const stageSessions = Object.fromEntries(stageTours.map(t => [t.id, {}]))
+
+export function episodeRoute(episode, scene, step=1) {
+  return { name: 'demo', query: { episode: episode.id, ...(scene && { scene: scene.id }), ...(step > 1 && { step }) } }
 }
 
 export function episodeUrl(episode) {

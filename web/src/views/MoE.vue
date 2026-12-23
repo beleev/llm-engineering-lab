@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h1 class="page-title">MoE 路由可视化</h1>
+    <ChapterTitle>MoE 路由可视化</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
         Transformer 层里的前馈网络 (FFN) 承载了模型绝大部分参数容量。但在传统稠密结构里, 每个 token 都必须算遍全部 FFN 参数, 想靠扩参数提升容量, 单 token 的计算成本也会同比例增加。
@@ -316,6 +316,7 @@
 </template>
 
 <script setup>
+import ChapterTitle from '@/components/ChapterTitle.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, computed, watch } from 'vue'

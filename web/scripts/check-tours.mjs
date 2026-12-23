@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import './check-basic.mjs'
+import './check-course.mjs'
 import { chapterGroups } from '../src/data/chapterGroups.js'
 import { episodes } from '../src/data/episodes.js'
 import { renderTour } from '../plugins/tours.js'

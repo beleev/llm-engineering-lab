@@ -11,6 +11,8 @@
       </p>
     </div>
 
+    <StageTour stage="train" />
+
     <ChapterIntro
       tldr="单张显卡的显存容量和算力吞吐都不足以独立训完大模型, 规模化训练把单步任务沿四个维度拆到多张卡上协同执行:
         - 切分 batch: 多卡并行处理不同样本分片, 同步归约平均梯度。
@@ -193,6 +195,7 @@
 </template>
 
 <script setup>
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'

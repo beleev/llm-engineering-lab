@@ -1,0 +1,56 @@
+#chapter { min-width:0; white-space:nowrap }
+#chapter::before, #directory { flex-shrink:0 }
+#chapter span,#coming,#crumb { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#rail { font-size:13px }
+#control { width:min(90%,480px); gap:12px; font-weight:550 }
+#control output { color:var(--tone); font-weight:700; min-width:4em; text-align:right }
+#guide:not(.night) #question { font-size:clamp(22px,min(3.65vw,4.25vh),36px) }
+#guide #drawing { padding-block:clamp(6px,1.45vh,17px) }
+#coming { max-width:45vw }
+#next,#prev { flex-shrink:0 }
+#guide .place { text-align:left }
+#guide #counter { flex-shrink:0 }
+#guide #pathline { flex-wrap:wrap }
+#guide #sketch .target { cursor:pointer; outline:none }
+.target:focus-visible { filter:drop-shadow(0 0 3px #0663df) }
+#chapters small { width:48px; font-size:12px }
+#chapters button { line-height:1.45; padding:10px 7px }
+#chapters details div { gap:5px }
+#working { display:block; text-align:left; background:#e9f6f2; border-radius:12px; color:#17493f; padding:16px; line-height:1.8; white-space:pre-line }
+#quiz { margin:20px 2px 0; overflow-wrap:anywhere }
+#quiz h3 { margin:14px 0 8px; font-size:16px }
+#quiz button { width:100%; display:block; text-align:left; background:#f2f6fa; border:1px solid var(--line); margin:6px 0; padding:10px 13px }
+#quiz button:hover { border-color:var(--jade) }
+#quiz .ok { background:#daf7ed; color:#076556 }
+#quiz .wrong { background:#ffefe4; color:#954018 }
+#quiz p { white-space:pre-line; margin:10px 3px; font-size:14px; line-height:1.7 }
+#quiz details { margin-top:16px; border-top:1px solid var(--line); padding-top:12px }
+#quiz summary { cursor:pointer; font-weight:650 }
+@media (max-width:960px) { #guide #rail { display:none } }
+@media (max-width:720px) {
+  #guide #coming { display:none }
+  #guide #question { font-size:clamp(20px,5.6vw,26px) }
+  #guide #drawing { min-height:0; flex:1 }
+  #guide #control { font-size:13px; width:100%; gap:7px }
+  #guide #pathline { font-size:12px; gap:5px }
+  #guide .finding { gap:10px; padding:10px 12px }
+  #guide.night .finding { padding:0 6px }
+  #guide #calc { font-size:13px; padding-left:8px }
+  #guide #counter { font-size:12px }
+  #guide .paper { padding-inline:4%; padding-top:16px }
+  #guide .canvas { min-height:41vw; max-height:49vw }
+  #chapters details div { grid-template-columns:1fr }
+  #directoryPanel,#arithmetic { padding:0 14px 14px }
+}
+@media (max-height:500px) {
+  #guide { height:auto }
+  #guide .canvas { min-height:200px }
+}
+
+#chapters aside { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:15px; color:var(--muted); font-size:14px }
+#chapters aside button { color:#2258a3; background:#e8f1ff; padding:6px 10px }
+#chapters aside button:hover { background:#d5e9fd }
+#guide #control output { min-width:7.5em; font-variant-numeric:tabular-nums }
+#quiz math { font-size:1.05em }
+#quiz code { white-space:normal; overflow-wrap:anywhere }
+#quiz article { min-width:0 }
