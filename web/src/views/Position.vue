@@ -13,15 +13,19 @@
     </div>
 
     <ChapterIntro
-      tldr="- 演进主线: 位置信息的注入点逐步后移, 从输入层的 token embedding 直接推进至注意力层内部的 Q/K 内积运算。
-- Sinusoidal / Learnable (2017 / 2018): 为每个绝对序号分配固定或可训练的位置向量并直接叠加至 token embedding; 编码的是绝对位置索引, 难以自然外推至训练长度之外。
-- RoPE (2021): 舍弃加性位置向量, 改为在复平面上按位置索引对 Q 与 K 施加旋转变换; 旋转后的 Q 与 K 做内积时绝对位置角自动抵消, 注意力分数仅依赖相对距离, 且无额外可学习参数。
-- M-RoPE (2024): 面向视觉二维网格与视频时间轴, 将单头特征维度切分为三段并分别按 (时间, 行, 列) 坐标旋转; 纯文本输入下三轴坐标一致, 输出与一维 RoPE 严格逐位相等 (本仓库 demo 实测最大数值误差为 0.0e+00)。"
-      question="引入 RoPE 后, query 与 key 的内积分数仅取决于相对距离 $(m-n)$, 而与各自的绝对位置 $m$、$n$ 无关。在此机制下注意力参数主要学习哪类特征交互? 消除显式绝对位置是否会带来表达局限?"
+      tldr="- 演进主线: 位置信息的注入位置逐步后移, 从输入层的 token embedding 直接移进注意力层内部的 Q/K 内积运算。
+- Sinusoidal / Learnable (2017 / 2018): 为每个绝对位置序号分配固定或可训练的向量, 直接加到 token embedding 上。
+  这类方案编码的是绝对位置索引, 难以自然外推到训练长度之外。
+- RoPE (2021): 不再往 embedding 上加位置向量, 改为在复平面上按位置索引对 Q 和 K 做旋转变换。
+  旋转后的 Q 与 K 做内积时绝对位置角自动抵消, 注意力分数只取决于相对距离, 且不增加可学习参数。
+- M-RoPE (2024): 面向视觉二维网格与视频时间轴, 把单头特征维度切成三段, 分别按 (时间, 行, 列) 坐标旋转。
+  纯文本输入下三轴坐标相同, 输出与一维 RoPE 逐位相等 (本仓库 demo 实测最大误差为 0.0e+00)。"
+      question="引入 RoPE 后, query 与 key 的内积分数只取决于相对距离 $(m-n)$, 与各自的绝对位置 $m$、$n$ 无关。
+在这种机制下注意力层主要学习哪类位置交互? 不显式编码绝对位置会不会带来表达局限?"
       :goals="[
-        '厘清正弦绝对位置编码、可学习位置编码、RoPE 与 M-RoPE 各自针对的核心问题',
-        '独立推导 RoPE 旋转矩阵使 Q/K 内积仅依赖相对距离 $(m-n)$ 的代数性质',
-        '阐明多模态模型将旋转维度按时间、行、列三轴拆分并共享频率表的工程原因',
+        '理清正弦绝对位置编码、可学习位置编码、RoPE 与 M-RoPE 各自解决的问题',
+        '独立推导出 RoPE 旋转矩阵让 Q/K 内积只依赖相对距离 $(m-n)$ 的代数过程',
+        '说清多模态模型把旋转维度按时间、行、列三轴切分并共用同一张频率表的工程原因',
       ]"
       :codes="[{ path: 'llm_models/layers/core/position_encoding.py' }]"
       :prereq="prevChapter"
@@ -48,24 +52,31 @@
         <div class="card">
           <h3>Sinusoidal PE <span class="tag">叠加于 embedding</span></h3>
           <p class="desc">
-            正弦位置编码为每个位置索引生成固定的确定性向量, 直接与输入层的 token embedding 相加。
-            下方代码中, pos 表示序列位置序号, 2i 与 2i+1 表示特征维度索引: 维度 0 对应的正弦波随 pos 变化频率最高; 维度索引越大, 分母中基数 10000 的幂次越高, 波长随之拉长、数值变化趋于平缓。
-            多组几何级数频率共同构成每个位置唯一的编码特征。
+            正弦位置编码为每个位置序号生成一组固定的确定性向量, 直接与输入层的 token embedding 相加。
+          </p>
+          <p class="desc" style="margin-top: 6px;">
+            下方代码中, pos 是序列位置序号, 2i 与 2i+1 是特征维度下标: 维度 0 的正弦波随 pos 变化最快; 维度下标越大, 分母中 10000 的幂次越高, 波长越长、变化越平缓。多组几何级数频率合在一起为每个位置提供唯一编码。
+          </p>
+          <p class="desc" style="margin-top: 6px;">
+            这套方案直接编码绝对位置序号 (例如位置 5 永远对应同一组固定向量)。
           </p>
           <p class="desc" style="margin: 6px 0 12px;">
-            该方案直接编码绝对位置序号 (例如位置 5 始终对应同一组固定向量)。由于模型参数仅在训练序列长度范围内拟合过这些绝对位置特征, 推理时即便能够按公式算出更远位置的编码向量, 模型也难以可靠泛化至训练长度之外。
+            模型权重只在训练序列长度内见过这些绝对位置特征, 推理时就算能按公式算出更远位置的向量, 也很难可靠泛化到训练长度之外。
           </p>
           <CodeBlock :code="sinCode" />
         </div>
         <div class="card">
           <h3>频率谱 <span class="tag">d_model 为 64</span></h3>
           <ul class="desc pts" style="margin-bottom: 8px;">
-            <li><b>图上是什么:</b> 绘制 d_model 为 64 时前 16 个维度的编码曲线, 每条曲线对应一个特征维度; 横轴为位置索引 0 至 79, 纵轴为对应维度的正弦或余弦取值 (介于 -1 到 1 之间)。</li>
+            <li>
+              <b>图上是什么:</b> d_model 为 64 时前 16 个维度的编码曲线, 每条曲线对应一个特征维度。
+              横轴是位置索引 0 到 79, 纵轴是该维度的正弦或余弦取值 (-1 到 1)。
+            </li>
             <li>
               <b>应该看到:</b>
               <ul class="pts">
-                <li>低索引维度波长短、频率高, 相邻位置之间的编码值差异显著。</li>
-                <li>高索引维度波长显著拉长, 在 80 个位置的观测窗口内近似呈平缓单调变化。</li>
+                <li>低维分量波长短、频率高, 相邻位置之间的取值差异很大。</li>
+                <li>高维分量波长大幅拉长, 在 80 个位置的窗口内近似呈平缓单调变化。</li>
               </ul>
             </li>
           </ul>
@@ -94,13 +105,16 @@
             因此该操作将每对维度按位置旋转 <Tex text="$m\theta$" /> 角: 位置索引越靠后, 累积旋转角越大。
           </p>
           <ul class="desc pts" style="margin: 6px 0 16px;">
-            <li><b>图上是什么:</b> 单位圆上的 4 个点分别对应 4 个维度对 (d0、d2、d4、d6), 各自具备不同的角速度 <Tex text="$\theta_i$" />。图中角速度为便于观察设定的示意值; 标准 RoPE 采用 <Tex text="$\theta_i = 10000^{-2i/d}$" />, 维度对索引越靠后角速度越慢。</li>
-            <li><b>可以做什么:</b> 在 0 至 64 范围内拖动「位置 m」滑杆。</li>
+            <li>
+              <b>图上是什么:</b> 单位圆上的 4 个点分别对应 4 个维度对 (d0、d2、d4、d6), 各自具有不同的角速度 <Tex text="$\theta_i$" />。
+              图中角速度是为便于肉眼观察设定的示意值; 标准 RoPE 取 <Tex text="$\theta_i = 10000^{-2i/d}$" />, 维度对下标越靠后角速度越慢。
+            </li>
+            <li><b>可以做什么:</b> 在 0 到 64 之间拖动下方「位置 m」滑杆。</li>
             <li>
               <b>应该看到:</b>
               <ul class="pts">
-                <li>位置 m 为 0 时, 四个维度对均在单位圆正右方重合。</li>
-                <li>随 m 增大, d0 旋转最快, 到达位置 64 时已累计旋转超过 5 圈, 而 d6 尚未转满四分之一圈。</li>
+                <li>位置 m 为 0 时, 四个维度对都在单位圆正右方重合。</li>
+                <li>随 m 增大, d0 转得最快, 到位置 64 时已累计转过 5 圈多, 而 d6 还没转满四分之一圈。</li>
               </ul>
             </li>
           </ul>
@@ -136,48 +150,58 @@
           </svg>
 
           <ul class="desc pts" style="font-size: 12px;">
-            <li><b>低维分量 (d0):</b> 频率高、角速度大, 相邻 token 之间即可拉开显著相位差, 主要分辨局部先后顺序 (类似秒针)。</li>
-            <li><b>高维分量 (d6):</b> 频率低、角速度小, 相隔较远才积累出明显夹角, 主要编码长程距离关系 (类似时针)。</li>
+            <li><b>低维分量 (d0):</b> 频率高、角速度大, 相邻 token 之间就能拉开明显相位差, 负责分辨局部先后顺序。</li>
+            <li><b>高维分量 (d6):</b> 频率低、角速度小, 相隔较远才积累出明显夹角, 负责编码长程距离关系。</li>
           </ul>
           <p class="desc" style="font-size: 12px; margin-top: 6px;">
-            长度外推 (推理序列超出训练最大长度) 的失效根源在于低频分量: 这部分维度对在训练长度内尚未旋转满一整圈, 一旦位置越界便会进入模型从未见过的相位区间。
-            YaRN 通过以下两步修正实现长度外推:
+            长度外推 (推理序列超出训练最大长度) 之所以失效, 问题出在低频分量: 这部分维度对在训练长度内连一整圈都没转完, 位置一越界就会转进模型从未见过的相位区间。
+          </p>
+          <p class="desc" style="font-size: 12px; margin-top: 4px;">
+            YaRN 分两步做修正以支持长上下文外推:
           </p>
           <ol class="desc pts" style="font-size: 12px;">
             <li>
-              按频率分段调节各维度对的角速度:
+              按频率分段调整各维度对的角速度:
               <ul class="pts">
-                <li><b>低频维度对:</b> 将角速度按上下文扩展倍数 s 放慢 (除以 s)。</li>
+                <li><b>低频维度对:</b> 把角速度按上下文扩展倍数 s 放慢 (除以 s)。</li>
                 <li><b>高频维度对:</b> 保持原始角速度不变。</li>
                 <li><b>中频维度对:</b> 在两者之间做平滑线性插值过渡。</li>
               </ul>
             </li>
-            <li>将注意力分数乘以系数 <Tex text="$(0.1\ln s + 1)^2$" />, 补偿长序列下 softmax 分布趋于平坦的效应。</li>
+            <li>把注意力分数乘上系数 <Tex text="$(0.1\ln s + 1)^2$" />, 补偿长序列下 softmax 分布变平的效应。</li>
           </ol>
-          <p class="desc" style="font-size: 12px;">本仓库 demo 在扩展倍数 s 为 4 的设定下, 将原本越界达 4 倍的低频维度相位范围全部拉回 1.00 倍以内。</p>
+          <p class="desc" style="font-size: 12px;">本仓库 demo 在扩展倍数 s 为 4 时, 把原本越界 4 倍的低频维度相位范围全部压回 1.00 倍以内。</p>
         </div>
 
         <div class="card">
           <h3>相对位置性质的代数推导 <span class="tag">核心直觉</span></h3>
+          <p class="desc" style="margin-bottom: 6px;">
+            把二维平面旋转 <Tex text="$m\theta$" /> 角写成正交旋转矩阵 <Tex text="$R(m\theta)$" />。
+          </p>
           <p class="desc" style="margin-bottom: 12px;">
-            将旋转 <Tex text="$m\theta$" /> 角表示为正交旋转矩阵 <Tex text="$R(m\theta)$" />。设 query 位于位置 <Tex text="$m$" />, key 位于位置 <Tex text="$n$" />, 各自旋转后再计算内积, 正交矩阵转置相乘使绝对位置抵消, 仅保留相对位置差 <Tex text="$(n-m)$" />:
+            设 query 在位置 <Tex text="$m$" />、key 在位置 <Tex text="$n$" />, 各自旋转后再算内积, 正交矩阵转置相乘会让绝对位置抵消, 只留下相对位置差 <Tex text="$(n-m)$" />:
           </p>
           <Prose text="$$\begin{aligned} Q_m &= R(m\theta)\cdot q \\ K_n &= R(n\theta)\cdot k \\ \langle Q_m, K_n \rangle &= \langle R(m\theta)\cdot q,\ R(n\theta)\cdot k \rangle \\ &= q^\top \cdot R(m\theta)^\top \cdot R(n\theta)\cdot k \\ &= q^\top \cdot R((n-m)\theta)\cdot k && \leftarrow \text{只依赖 } (n-m) \end{aligned}$$" />
 
           <p class="desc" style="margin-top: 12px;">
-            从几何上看, 先把 q 转 <Tex text="$m\theta$" />, 再把 k 转 <Tex text="$n\theta$" />, 两者的夹角只差 <Tex text="$(n-m)\theta$" />。内积只取决于向量的长度与夹角, 而旋转不改变长度, 所以结果等价于「保持 q 不动, 只把 k 转 <Tex text="$(n-m)\theta$" />」。
-            <strong>旋转后的 Q 和 K 一做内积, 绝对位置 <Tex text="$m$" />、<Tex text="$n$" /> 自动抵消, 只留下相对距离</strong>。
+            从几何上看, 先把 q 转 <Tex text="$m\theta$" />、再把 k 转 <Tex text="$n\theta$" />, 两个向量的夹角只差 <Tex text="$(n-m)\theta$" />。内积只取决于向量模长与夹角, 而旋转不改变模长, 结果等价于保持 q 不动、只把 k 转 <Tex text="$(n-m)\theta$" />。
           </p>
           <p class="desc" style="margin-top: 6px;">
-            整个旋转变换不含任何可学习参数, 序列加长时不会遭遇未经过训练的位置参数 (仅需借助上述 YaRN 等方法处理低频未见相位角), 因此现代主流大语言模型普遍采用 RoPE。
+            <strong>旋转后的 Q 和 K 一做内积, 绝对位置 <Tex text="$m$" />、<Tex text="$n$" /> 自动抵消, 只留下相对距离。</strong>
+          </p>
+          <p class="desc" style="margin-top: 6px;">
+            整套旋转变换不含任何可学习参数, 序列变长时不会遇到未训练过的位置权重 (只需配合 YaRN 等频率缩放处理低频未见角度), 因此现代开源大模型普遍采用 RoPE。
           </p>
           <ul class="desc pts" style="margin-top: 6px;">
-            <li><b>可以做什么:</b> 任意拖动下方两根位置滑杆。面板读数为 d0 维度对的模拟内积相似度: 固定初始向量 q 与 k 均为 (1, 0), 各自旋转后做内积即得 <Tex text="$\cos((n-m)\theta_0)$" />。</li>
+            <li>
+              <b>可以做什么:</b> 任意拖动下方两根位置滑杆。
+              面板读数是 d0 维度对的模拟内积: 固定初始向量 q 和 k 均为 (1, 0), 旋转后内积等于 <Tex text="$\cos((n-m)\theta_0)$" />。
+            </li>
             <li>
               <b>应该看到:</b>
               <ul class="pts">
-                <li>同步平移两根滑杆, 只要相对距离 <Tex text="$|m-n|$" /> 保持不变, 相似度读数恒定不变。</li>
-                <li>单独移动其中一根滑杆使 <Tex text="$|m-n|$" /> 改变时, 相似度读数才随之变化。</li>
+                <li>同步平移两根滑杆, 只要相对距离 <Tex text="$|m-n|$" /> 不变, 相似度读数严格不变。</li>
+                <li>单独移动其中一根滑杆改变 <Tex text="$|m-n|$" /> 时, 相似度读数才随之变化。</li>
               </ul>
             </li>
           </ul>
@@ -207,13 +231,15 @@
       <div class="grid grid-2">
         <div class="card">
           <h3>M-RoPE: 三轴位置 <span class="tag">Qwen2-VL · 2024</span></h3>
-          <p class="desc" style="margin-bottom: 16px;">
-            图像输入模型前会被切分为二维局部块 (patch), 每个 patch 作为一个视觉 token; 视频输入在此基础上还包含帧序号。因此视觉 token 天然排列在三维网格 (时间 × 高 × 宽) 上, 单一的一维位置轴无法保留其空间拓扑结构。
-            M-RoPE 将每个注意力头的特征维度 head_dim 切分为三段, 各段分别使用对应坐标轴的位置索引独立旋转, 从而令同一套自注意力层兼容两类模态输入:
+          <p class="desc" style="margin-bottom: 6px;">
+            图像输入模型前会被切成二维局部块 (patch), 视频还多出一条帧序号轴。视觉 token 天然排在 (时间 × 高 × 宽) 三维网格上, 单一的一维位置序号保留不了空间邻接关系。
+          </p>
+          <p class="desc" style="margin-bottom: 14px;">
+            M-RoPE 把每个注意力头的特征维度 head_dim 切成三段, 分别用三个坐标轴的位置索引独立旋转, 让同一套自注意力层同时兼容文本与视觉输入:
           </p>
           <ul class="desc" style="padding-left: 16px; line-height: 1.9; list-style: disc;">
-            <li><strong>文本 token</strong>: 三轴坐标填入相同序号 t, 记为 (t, t, t), 计算结果与标准一维 RoPE 严格逐位相等。</li>
-            <li><strong>视觉 patch</strong>: 三轴坐标分别填入 (帧号, 行号, 列号), 同行 patch 共享相同行号, 完整保留二维网格邻接结构。</li>
+            <li><strong>文本 token</strong>: 三轴坐标填入同一个序号 t, 记为 (t, t, t), 结果与标准一维 RoPE 逐位相等。</li>
+            <li><strong>视觉 patch</strong>: 三轴坐标分别填入 (帧号, 行号, 列号), 同一行的 patch 共享行号, 完整保留二维网格邻接结构。</li>
           </ul>
 
           <div class="trade" style="margin-top: 16px;">
@@ -223,19 +249,22 @@
             </div>
             <div class="tr-item">
               <span class="ok">✓</span>
-              <span>原生支持动态分辨率输入: 任意尺寸的 patch 网格均复用同一套编码规则, 行列坐标按实际尺寸顺延即可</span>
+              <span>原生支持动态分辨率: 任意尺寸的 patch 网格复用同一套编码规则, 行列坐标按实际尺寸顺延即可</span>
             </div>
           </div>
 
           <p class="desc" style="margin-top: 14px; font-size: 12px;">
-            「纯文本输入精确退化为 1-D RoPE」依赖一个关键实现前提: 三轴必须共享同一条频率序列。标准 RoPE 共含 head_dim/2 个由快到慢排列的旋转频率; M-RoPE 将该完整频率序列按段切分后分配给 T、H、W 三轴, 而非为每段各自重建独立的频率序列。
+            要让纯文本精确退化为 1-D RoPE, 有一个关键前提: 三轴必须共用同一条频率序列。
+          </p>
+          <p class="desc" style="margin-top: 4px; font-size: 12px;">
+            标准 RoPE 共有 head_dim/2 个由快到慢排列的旋转频率; M-RoPE 把这条完整频率序列按段切分给 T、H、W 三轴, 而不是给三段各自重新建表:
           </p>
           <ul class="desc pts" style="font-size: 12px; margin-top: 6px;">
-            <li><b>共享频率序列:</b> 当三轴位置索引相同时, 每个维度对获得的旋转角与一维 RoPE 完全一致; 本仓库 demo 实测纯文本下与 1-D RoPE 的数值差异为 0.0e+00, 并已写入断言。</li>
-            <li><b>独立重建频率序列:</b> 若每段均从最高频率重新起算, 纯文本各维度的旋转角将偏离一维 RoPE, 实测输出差异达 3.3e-3。</li>
+            <li><b>共用频率序列:</b> 三轴位置索引相同时, 每个维度对拿到的旋转角与一维 RoPE 完全一致; 本仓库 demo 实测纯文本下与 1-D RoPE 的差异为 0.0e+00, 并已写入断言。</li>
+            <li><b>各自重建频率表:</b> 若三段都从最高频重新起算, 纯文本各维度的旋转角就会偏离一维 RoPE, 实测输出差异达 3.3e-3。</li>
           </ul>
           <p class="desc" style="font-size: 12px; margin-top: 6px;">
-            这一切分方式的代价在于 H 与 W 轴分配到的是频率序列后段较低的角速度: 在 4×4 的小尺寸网格上且模型未经训练时, 对调行列坐标仅引起约 1e-5 至 1e-4 量级的输出变化 (demo 实测为 5.3e-05), 虽非严格为零但初始幅度较小。
+            代价是 H 与 W 轴分到的是频率序列后段较慢的角速度: 在未经训练的 4×4 小网格上对调行列坐标, 输出只变化约 1e-5 到 1e-4 (demo 实测为 5.3e-05), 虽然非零但初始幅度很小。
           </p>
         </div>
 
@@ -272,11 +301,23 @@
 
     <section class="section">
       <h2>代码路径</h2>
-      <p class="lead">以下三个位置编码实现类均位于 <RepoLink path="llm_models/layers/core/position_encoding.py" label="llm_models/layers/core/position_encoding.py" tiny /> 中 (隶属 <RepoLink path="llm_models/layers/core/" label="core/" tiny /> 子包), 构成仓库内各代 Transformer 模型的位置编码底座。</p>
+      <p class="lead">下面三个位置编码类都位于 <RepoLink path="llm_models/layers/core/position_encoding.py" label="llm_models/layers/core/position_encoding.py" tiny /> 中 (隶属 <RepoLink path="llm_models/layers/core/" label="core/" tiny /> 子包), 构成仓库内各代 Transformer 模型的位置编码底座。</p>
       <div class="grid grid-3">
-        <div class="card"><h3 style="font-size: 13px;">SinPositionalEncoding</h3><p class="desc">原始 Transformer 方案: 预先按正余弦公式构建静态位置编码表并叠加至输入 embedding; 编码绝对位置序号, 难以直接外推至训练长度之外。</p></div>
-        <div class="card"><h3 style="font-size: 13px;">RotaryPositionalEncoding</h3><p class="desc">按位置索引对 Q 与 K 施加复平面旋转, 使内积仅依赖相对距离。无额外可学习参数且具备长度外推基础; 配合同类的 scaling 参数启用 YaRN 缩放后, 可将有效上下文扩展至训练长度的 4 至 32 倍。</p></div>
-        <div class="card"><h3 style="font-size: 13px;">MultimodalRotaryEmbedding</h3><p class="desc">将 head_dim 切分为 T/H/W 三段分别施加旋转, 内部直接复用标准 RoPE 类及其统一频率表; 当纯文本三轴位置索引一致时, 输出与标准一维 RoPE 严格逐位相等 (已由文件末尾的自检断言验证)。</p></div>
+        <div class="card">
+          <h3 style="font-size: 13px;">SinPositionalEncoding</h3>
+          <p class="desc">原始 Transformer 方案: 预先按正余弦公式算出静态位置编码表, 直接加到输入 embedding 上。</p>
+          <p class="desc" style="margin-top: 6px;">编码的是绝对位置序号, 难以直接外推到训练长度之外。</p>
+        </div>
+        <div class="card">
+          <h3 style="font-size: 13px;">RotaryPositionalEncoding</h3>
+          <p class="desc">按位置索引对 Q 与 K 做复平面旋转, 让内积只依赖相对距离, 不增加可学习参数。</p>
+          <p class="desc" style="margin-top: 6px;">配合同类的 scaling 参数开启 YaRN 缩放后, 可把有效上下文拉长到训练长度的 4 至 32 倍。</p>
+        </div>
+        <div class="card">
+          <h3 style="font-size: 13px;">MultimodalRotaryEmbedding</h3>
+          <p class="desc">把 head_dim 切成 T/H/W 三段分别旋转, 内部直接复用标准 RoPE 类及其统一频率表。</p>
+          <p class="desc" style="margin-top: 6px;">纯文本三轴位置索引一致时, 输出与标准一维 RoPE 逐位相等 (已由文件末尾自检断言验证)。</p>
+        </div>
       </div>
     </section>
 
@@ -325,17 +366,17 @@ const variant = ref('rope')
 
 const evoSteps = [
   { name: 'Sinusoidal', year: 2017, color: 'var(--text-muted)',
-    pain: '(原点) 自注意力内积仅度量内容相似度而不感知顺序; 若缺失位置信息, 打乱词序后各 token 的注意力输出完全不变。',
-    fix: '按不同几何频率的正弦与余弦函数为每个位置生成固定编码向量, 直接叠加至 token embedding; 编码的是绝对位置序号。' },
+    pain: '(原点) 自注意力内积只看内容相似度而不区分顺序; 缺少位置信息时打乱词序输出完全不变',
+    fix: '用不同几何频率的正余弦函数为每个位置生成固定编码向量, 直接叠加到 token embedding 上, 编码绝对位置序号' },
   { name: 'Learnable', year: 2018, color: 'var(--accent)',
-    pain: '正弦位置编码由手工设计的固定函数生成, 无法根据下游任务与语料分布自适应调整。',
-    fix: '为每个位置分配可训练参数向量并按位置索引查表叠加 (如 BERT 与 ViT); 但位置表受限于最大训练长度, 超出范围的位置索引未经过训练, 无法直接外推。' },
+    pain: '正余弦位置编码由固定公式生成, 无法根据下游任务与语料分布自适应调整',
+    fix: '为每个位置分配可训练参数向量并查表叠加 (如 BERT 与 ViT); 但位置表受限于最大训练长度, 超出范围的位置未训练过而无法外推' },
   { name: 'RoPE', year: 2021, color: 'var(--left)',
-    pain: '加性绝对位置编码难以向训练长度外推, 且叠加在 embedding 上的位置信号会混入承载语义内容的 V 向量。',
-    fix: '将 Q、K 相邻维度两两配对视作复数, 在位置 $m$ 处旋转 $m\\theta$ 角; 旋转后的 Q、K 内积使角度相减, 仅保留相对距离 $(m-n)$, 零可学习参数且支持长度外推。' },
+    pain: '加性绝对位置编码难以向训练长度外推, 且加在 embedding 上的位置信号还会混入承载内容的 V 向量',
+    fix: '把 Q、K 相邻维度配成复数并在位置 $m$ 处旋转 $m\\theta$ 角; 内积时角度相减只留相对距离 $(m-n)$, 零可学习参数且便于长度外推' },
   { name: 'M-RoPE', year: 2024, color: 'var(--eye)',
-    pain: '图像切分后的视觉 patch 呈二维行列网格 (视频还包含帧轴), 单一的一维线性位置索引无法忠实表达空间邻接关系。',
-    fix: '将单头维度切分为三段, 分别按 (时间, 行, 列) 坐标独立旋转; 纯文本三轴坐标相同时精确退化为一维 RoPE, 使图像、视频与文本得以共享同一套 decoder。' },
+    pain: '图像切分后的视觉 patch 排在二维行列网格上 (视频还带帧轴), 单一的一维序号无法表达空间邻接关系',
+    fix: '把单头维度切成三段, 分别按 (时间, 行, 列) 坐标独立旋转; 纯文本三轴坐标相同时精确退化为一维 RoPE, 图文得以共享同一个 decoder' },
 ]
 
 // --- Sinusoidal 曲线 ---

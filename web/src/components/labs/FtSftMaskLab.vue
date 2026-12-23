@@ -6,30 +6,25 @@
 <template>
   <LabFrame
     title="SFT 标签对齐 — mask 边界差一格, 第一个回答 token 就丢了"
-    sub="- 模拟什么: SFT 使用「问题 + 标准回答」训练模型, 每个序列位置的自回归目标均为根据前文 token 预测下一个 token。由于微调阶段只需模型学会生成回答而无需学习复述问题, 通常会将 prompt 区段的监督标签设为 -100 (即损失掩码 loss mask, PyTorch 的 cross_entropy 会自动忽略标签为 -100 的位置)。然而在构造数据时标签序列已相对输入整体左移一位 (取切片 x[1:], 第 t 格存放的是 x[t+1]), 因此当 prompt 长度为 P 时, 掩码切片上界应设为 P-1 而非 P。本仓库早期版本曾实际引入过该偏移错误。
-- 图上是什么: 将示例句「问: 法国的首都? 答: 巴黎。」分词后按列横向展开, 从上至下共 5 行:
-  1. 「位置 t」: 序列列索引。
-  2. 「输入 idx」: 模型在各步接收的输入 token, 灰色代表 prompt 区段, 绿框代表回答区段。
-  3. 竖向箭头: 指示由上方当前输入 token 预测下方对应位置的目标 token。
-  4. 「labels」: 各位置的预测目标, 标为 -100 的方格被掩码屏蔽, 不参与损失计算。
-  5. 「进 loss?」: 汇总各列的监督状态, ✓ 表示回答 token 正常参与监督; ✗ 丢了 表示回答 token 被误屏蔽; ⚠ 泄漏 表示 prompt token 混入损失; — 表示 prompt 被正确屏蔽。
-- 可以做什么: 可通过三个预设按钮直接切换掩码边界, 或直接点击方格、拖动滑杆调整:
-  - 错误边界: 点击「错误写法 [:P]」屏蔽前 P 个位置, 复现本仓库曾出现的越界缺陷。
-  - 正确边界: 点击「正确写法 [:P-1]」屏蔽前 P-1 个位置。
-  - 无掩码基线: 点击「不 mask」保留全部标签, 等价于连同问题一起拟合的预训练模式。
-  - 点击 labels 行的任意方格: 手动将掩码边界移至该列。
-  - 拖动「prompt 长度 P」与「response 长度」: 调整输入与回答的序列长度。
-  - 悬停任意一列: 在下方查看该列应计入或应屏蔽的具体原因。
-- 应该看到: 在错误写法下, 位置 P-1 (输入为「答:」) 原本对应的首个回答目标「巴黎」被误置为 -100, 「进 loss?」行随即出现「✗ 丢了」标记; 若将 response 长度拖至 1 再选择错误写法, 全序列标签均变为 -100, 读数区会提示损失退化为 nan。右侧读数含义如下:
-  - 「进入 loss 的位置数」: 未被掩码屏蔽的有效监督位置总数。
-  - 「回答 token 被监督」: 实际参与损失计算的回答 token 数占回答总长度的比例, 正常情况下应全部覆盖。
-  - 「prompt 混进 loss」: 泄漏进损失计算的 prompt 位置数, 正常应为 0。
-  - 「首个回答 token」: 指示回答的起始 token 是正常受监督还是被误屏蔽。"
+    sub="- 模拟什么: 把「问题 + 标准回答」序列按列展开, 对比不同损失掩码 (loss mask, 标签置为 -100) 边界下哪些 token 真正进入交叉熵损失。
+  由于数据构造时 labels 已相对输入左移一格 (labels[t] = x[t+1]), 长度为 P 的 prompt 掩码右边界应停在 P-1 而非 P。
+- 图上是什么: 示例句「问: 法国的首都? 答: 巴黎。」分词后按列对齐, 从上往下共 5 行:
+  1. 「位置 t」: 序列列下标。
+  2. 「输入 idx」: 模型在各位置接收的输入 token, 灰色为 prompt 区段, 绿框为回答区段。
+  3. 「预测 ↓」: 竖向箭头指示上方输入 token 负责预测下方对应位置的目标 token。
+  4. 「labels」: 各位置的目标标签, 显示 -100 的方格已被屏蔽, 不参与损失计算。
+  5. 「进 loss?」: 汇总监督状态 (✓ 为正常监督回答; ✗ 丢了 为回答被误屏蔽; ⚠ 泄漏 为提问混入损失; — 为提问被正确屏蔽)。
+- 可以做什么: 动手验证三种边界写法:
+  - 点击顶部三个预设按钮, 在「错误写法 [:P]」「正确写法 [:P-1]」与「不 mask」之间切换。
+  - 直接点击 labels 行的任意方格移动掩码边界, 或悬停任意一列查看该位置应保留还是屏蔽的原因。
+  - 拖动「prompt 长度 P」与「response 长度」滑杆, 改变提问和回答的 token 个数。
+- 应该看到: 在错误写法 [:P] 下, 位置 P-1 (输入为「答:」) 对应的首个回答词「巴黎」被误置为 -100, 「进 loss?」行出现「✗ 丢了」。
+  将 response 长度拖到 1 再选错误写法 [:P], 全序列标签均变为 -100, 右侧读数区会提示损失退化为 nan。"
     module="llm_finetune/data"
     run="python -m llm_finetune.run_finetune.sft.train_sft"
     :challenge="{
-      ask: '将 response 长度拖至 1 (对应分类或单项选择等单 token 作答任务), 再点击「错误写法 [:P]」。此时还剩几个 token 参与监督训练? 计算出的 loss 会变成什么?',
-      answer: '答案: 剩余 0 个 token 参与监督, loss 变为 nan。\n- 标签左移对齐关系: 标签序列已左移一位, 即 labels[t] 对应 x[t+1]。位置 P-1 的输入是最后一个 prompt token「答:」, 其预测目标恰好是首个回答 token「巴黎」, 存放在 labels 的第 P-1 格。\n- 越界屏蔽后果: 错误写法将 labels[:, :P] 设为 -100, 屏蔽了索引 0 至 P-1 的全部位置, 连同首个回答 token「巴黎」一并抹除。\n- 单 token 回答下的数值退化: 当回答长度仅为 1 个 token 时, 该位置是全序列唯一应计入损失的位置。越界屏蔽导致所有标签均为 -100, cross_entropy 在空集上求均值触发 0 除以 0, 得到 nan, 训练在第一步即发生数值异常。\n- 长回答下的隐蔽失效: 当回答包含多个 token 时, 损失曲线看似正常下降, 但模型始终未能学到如何生成回答的首个起始 token, 而首 token 往往直接决定整条生成的走向。本仓库在相同配置下实测: 正确写法在留出集上的 exact-match 准确率为 1.000, 多屏蔽一位则直接跌至 0.000。\n正确的掩码写法应是将 labels[:, :P-1] 设为 -100。',
+      ask: '将 response 长度拖至 1 (对应分类或单项选择等单 token 作答任务), 再点击「错误写法 [:P]」。\n此时还剩几个 token 参与监督训练? 计算出的 loss 会变成什么?',
+      answer: '结论: 剩余 0 个 token 参与监督, loss 变为 nan。\n- 标签左移对齐关系: 标签序列已左移一格 (labels[t] = x[t+1]), 位置 P-1 的输入是最后一个提问词「答:」, 预测目标恰好是首个回答词「巴黎」。\n- 越界屏蔽后果: 错误写法 labels[:, :P] = -100 屏蔽了下标 0 至 P-1 的全部位置, 把首个回答词「巴黎」一并抹去。\n- 单 token 回答退化为 nan: 当回答只有 1 个 token 时, 全序列唯一应计入损失的位置被屏蔽, cross_entropy 对空集求均值触发 0 除以 0 得到 nan。\n- 多 token 回答静默失效: 当回答较长时, 其余位置仍使 loss 曲线正常下降, 但模型始终学不会如何生成回答的首个起始 token。\n  本仓库同配置实测中, 正确写法 [:P-1] 的留出集 exact-match 为 1.000, 多屏蔽一格 [:P] 直接跌至 0.000。',
     }"
   >
     <template #controls>
@@ -81,9 +76,9 @@
         <b :class="stat.first ? 'good' : 'bad'">{{ stat.first ? '学到了' : '被 mask' }}</b>
       </div>
       <p class="lab-note">
-        <template v-if="stat.inLoss === 0">全部标签都是 -100, 没有任何位置进 loss: cross_entropy 对空集取平均, 0 除以 0, loss 是 <b>nan</b>, 训练第一步就炸。</template>
+        <template v-if="stat.inLoss === 0">全部标签都是 -100, 没有任何位置进入 loss: cross_entropy 对空集求平均触发 0 除以 0, loss 变为 <b>nan</b>, 训练在第一步就会出现数值异常。</template>
         <template v-else>
-          正确的边界是 P−1 = {{ P - 1 }}: labels 整体左移了一格 (labels[t] = x[t+1]), 第一个回答 token x[P] 落在 labels 的第 P−1 格, mask 只能盖到它前面为止。
+          正确的边界是 P−1 = {{ P - 1 }}: labels 整体左移了一格 (labels[t] = x[t+1]), 第一个回答 token x[P] 落在 labels 的第 P−1 格, 掩码只能停在它前面。
         </template>
       </p>
     </template>
@@ -138,7 +133,7 @@ const hoverText = computed(() => {
   const t = hover.value, c = cols.value[t]
   if (!c) return ''
   const head = `位置 ${t}: 输入「${idx.value[t]}」→ 目标「${c.tok}」。`
-  if (c.isResp && c.masked) return head + '目标是 response token 却被 mask, 这部分监督信号白白丢掉。'
+  if (c.isResp && c.masked) return head + '目标是 response token 却被屏蔽, 这部分监督信号被遗漏。'
   if (c.isResp) return head + '目标是 response token, 进入 loss, 是 SFT 想教的东西。'
   if (c.masked) return head + '目标还是 prompt 的一部分, mask 掉是对的: 不教模型复述用户的问题。'
   return head + '目标是 prompt token 却进了 loss: 模型在学"怎么提问", 稀释了回答的梯度。'

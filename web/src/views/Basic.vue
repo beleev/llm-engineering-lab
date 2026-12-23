@@ -10,13 +10,16 @@
       </p>
     </div>
 
+
     <ChapterIntro
-      tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。本阶段用纯 numpy 手写这五步并用数值差分逐项校验, 把 Transformer 的训练闭环完整拆开。"
-      question="脱离 PyTorch 自动求导, 仅凭链式法则如何准确推导 RMSNorm、softmax 与残差连接的反向传播公式, 又如何定位手写梯度中的隐蔽错误?"
+      tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。
+        这一阶段用纯 numpy 手写全部五步, 并用数值差分逐项校验解析梯度, 把 Transformer 的最小训练闭环完整拆开。"
+      question="脱离 PyTorch 自动求导, 仅凭链式法则该怎样推导 RMSNorm、softmax 与残差连接的反向传播公式?
+        手写梯度即使算错也常常不会报错, 又该如何准确抓出这些隐蔽错误?"
       :goals="[
-        '不依赖深度学习框架, 用纯 numpy 在约 20 秒内将一个 45,568 参数的微型 GPT 训练至 val_loss 1.99',
-        '厘清从输入 ids [B, T] 到输出 logits [B, T, V] 各层的张量形状变化, 以及前向需存入 cache 供反向使用的中间变量',
-        '掌握 gradcheck 利用中心差分数值梯度逐元素核查解析梯度并定位反向实现错误的原理',
+        '不依赖深度学习框架, 用纯 numpy 在约 20 秒内把一个 45,568 参数的微型 GPT 训到 val_loss 1.99',
+        '看清从输入 ids [B, T] 到输出 logits [B, T, V] 的张量形状变化, 以及每层前向存入 cache 的中间变量',
+        '理解 gradcheck 如何用中心差分数值梯度逐元素核查解析梯度, 定位反向实现中的错误',
       ]"
       :codes="[
         { path: 'llm_basic/model.py' },
@@ -42,7 +45,10 @@
       <h2>1. 一张图看完整闭环</h2>
       <div class="lead-group">
         <p>
-          左表是数据准备、训练、采样与梯度检查四条入口脚本, 右表是支撑它们的 7 对核心函数。每个算子都按 <code class="inline">forward</code> 与 <code class="inline">backward</code> 成对编写: 前向计算时把反向所需的中间张量存入 <code class="inline">cache</code>, 反向传播时再按相反顺序取出并链式回传梯度。
+          左表是数据准备、训练、采样与梯度检查四条入口脚本, 右表是支撑它们的 7 对核心算子函数。
+        </p>
+        <p>
+          每个算子都按 <code class="inline">forward</code> 与 <code class="inline">backward</code> 成对编写: 前向计算时把反向所需的中间张量存入 <code class="inline">cache</code>, 反向传播时再按相反顺序取出并逐层回传梯度。
         </p>
       </div>
 
@@ -57,7 +63,7 @@
               </tr>
               <tr>
                 <td class="pp-name mono"><RepoLink path="llm_basic/train.py" label="train.py" tiny /></td>
-                <td class="pp-desc">执行 5 行核心训练循环, 依次调用 get_batch、forward、loss、backward 与 adam_step; 训练 2000 步耗时约 20 秒, val_loss 从 4.15 降至 1.99。</td>
+                <td class="pp-desc">执行 5 行核心训练循环, 依次调用 get_batch、forward、loss、backward 与 adam_step。训练 2000 步耗时约 20 秒, val_loss 从 4.15 降到 1.99。</td>
               </tr>
               <tr>
                 <td class="pp-name mono"><RepoLink path="llm_basic/sample.py" label="sample.py" tiny /></td>
@@ -90,9 +96,14 @@
     <!-- ── 2. 模型结构 + 数据流 ───────────────────────────────────── -->
     <section class="section">
       <h2>2. 模型结构 · 单层单头配置下的完整 Pre-LN 骨架</h2>
-      <p class="lead">
-        模型规模刻意收敛到最小配置: 默认单层 (<code class="inline">--n-layer</code> 可配置多层, 堆叠仅需一层循环)、单头因果注意力、ReLU 激活的两层 MLP 与可学习位置编码。Pre-LN 残差主干与现代 LLaMA 架构完全同构, <strong>差异仅在于各子层内部组件的具体选型</strong>。
-      </p>
+      <div class="lead-group">
+        <p>
+          模型规模收到了最小配置: 默认单层 (<code class="inline">--n-layer</code> 可配置多层, 堆叠只需一层循环)、单头因果注意力、ReLU 激活的两层 MLP 与可学习位置编码。
+        </p>
+        <p>
+          它的 Pre-LN 残差主干与现代 LLaMA 架构完全同构, <strong>差别只在于各子层内部组件的具体选型</strong>。
+        </p>
+      </div>
 
       <div class="card">
         <DagView v-bind="modelDag" />
@@ -101,7 +112,9 @@
           将层数增至 2 层时总参数量为 78,656 (脚本直接根据参数字典中的 <code class="inline">block_{i}_*</code> 键名推断层数)。
         </p>
         <p class="hint">
-          形状记号约定为: <code class="inline">B</code> 表示 batch 大小, <code class="inline">T</code> 表示序列长度 <code class="inline">seq_len</code>, <code class="inline">D</code> 表示隐藏维 <code class="inline">dim</code>, <code class="inline">H</code> 表示 MLP 中间维, <code class="inline">V</code> 表示词表大小 <code class="inline">vocab</code>。
+          形状记号约定: <code class="inline">B</code> 表示 batch 大小, <code class="inline">T</code> 表示序列长度 <code class="inline">seq_len</code>, <code class="inline">D</code> 表示隐藏维 <code class="inline">dim</code>, <code class="inline">H</code> 表示 MLP 中间维, <code class="inline">V</code> 表示词表大小 <code class="inline">vocab</code>。
+        </p>
+        <p class="hint">
           完整实现见 <RepoLink path="llm_basic/model.py:transformer_forward" label="llm_basic/model.py:transformer_forward" tiny />;
           如需逐步跟踪各层张量形状与 <code class="inline">cache</code> 内容, 可前往 <router-link :to="{ name: 'basic-forward' }" class="dt-link">{{ chapterNo('basic-forward') }} 的形状流水线实验台</router-link>。
         </p>
@@ -111,9 +124,14 @@
     <!-- ── 3. 反向传播的 4 个最容易写错的点 ─────────────────────── -->
     <section class="section">
       <h2>3. 反向传播四个易错点 · 解析梯度的关键细节</h2>
-      <p class="lead">
-        自动求导框架在底层透明处理了索引累加、归一化耦合、矩阵雅可比化简与残差分支汇合。亲手推导这四处反向算子, 才能理解反向传播的真实计算过程, 并明白为何梯度实现出错时往往不会触发形状异常、只会表现为收敛变慢。
-      </p>
+      <div class="lead-group">
+        <p>
+          自动求导框架在底层自动处理了重复索引累加、归一化分母耦合、雅可比矩阵化简与残差分支汇合。
+        </p>
+        <p>
+          亲手推导这四处反向算子, 才能看清反向传播的真实计算过程, 也会明白为什么梯度写错时往往不报形状异常、只表现为收敛变慢。
+        </p>
+      </div>
 
       <div class="grid grid-2" style="gap: 16px;">
         <div v-for="g in gotchas" :key="g.title" class="card">
@@ -149,12 +167,13 @@
           <h3>Adam · 矩估计、偏置修正与自适应步长 <span class="tag"><RepoLink path="llm_basic/optim.py" label="optim.py" tiny /></span></h3>
           <Prose :text="adamMath" />
           <div class="adam-why">
-            <p><strong>为何不使用朴素 SGD</strong></p>
+            <p><strong>为什么不用朴素 SGD</strong></p>
             <p class="hint">
-              Transformer 不同组件的参数梯度幅值往往相差数个数量级 (例如输出层 <code class="inline">lm_head</code> 的梯度远大于输入层 <code class="inline">embedding</code>), 单一全局学习率难以兼顾: 若学习率足以推动平坦方向收敛, 陡峭方向便极易震荡发散。
+              Transformer 不同层的参数梯度幅值往往相差几个数量级 (例如输出层 <code class="inline">lm_head</code> 的梯度远大于输入层 <code class="inline">embedding</code>)。
+              如果只用一个全局学习率, 步长够推动平坦方向收敛时, 陡峭方向往往已经震荡发散。
             </p>
             <p class="hint">
-              Adam 通过除以二阶矩平方根 <Tex text="$\sqrt{\hat v}$" /> 对每个参数坐标做尺度归一化, 使单步有效更新量级近似等于学习率 <code class="inline">lr</code> 而不再受局部梯度幅值支配。完整实现见 <RepoLink path="llm_basic/optim.py:adam_step" label="adam_step" tiny />。
+              Adam 通过除以二阶矩平方根 <Tex text="$\sqrt{\hat v}$" /> 对每个参数坐标做尺度归一化, 让单步有效更新量级稳定在学习率 <code class="inline">lr</code> 附近, 不再被局部梯度幅值左右。完整实现见 <RepoLink path="llm_basic/optim.py:adam_step" label="adam_step" tiny />。
             </p>
           </div>
         </div>
@@ -166,10 +185,13 @@
       <h2>5. gradcheck · 用数值梯度反查解析梯度</h2>
       <div class="lead-group">
         <p>
-          手写反向传播最棘手的问题在于<strong>验证解析梯度的正确性</strong>: 矩阵转置颠倒或沿错误维度求和往往仍能凑出合法的张量形状, 程序既不抛出异常, 训练损失甚至仍能缓慢下降。
+          手写反向传播最难的是<strong>验证解析梯度的正确性</strong>: 矩阵转置写反或求和维度写错时, 往往仍能凑出合法的张量形状, 程序不报错, 训练损失甚至还能缓慢下降。
         </p>
         <p>
-          <code class="inline">gradcheck</code> 通过中心有限差分独立计算每个参数元素的数值梯度并与解析梯度逐项比对, 使隐蔽的推导错误直接暴露。例如删去 <code class="inline">rmsnorm_backward</code> 中的归一化耦合项后, 检验脚本会立即检出 <code class="inline">dx</code> 的相对误差升至 3.11e-01。
+          <code class="inline">gradcheck</code> 用中心有限差分独立算出每个参数元素的数值梯度, 再与解析梯度逐项核对, 让隐蔽的推导错误直接暴露出来。
+        </p>
+        <p>
+          例如删掉 <code class="inline">rmsnorm_backward</code> 中的归一化耦合项后, 检验脚本会立即测出 <code class="inline">dx</code> 的相对误差升至 3.11e-01。
         </p>
       </div>
 
@@ -190,9 +212,14 @@
     <!-- ── 6. 简化 vs 现代 ─────────────────────────────────────── -->
     <section class="section">
       <h2>6. 最小实现的简化项 · 衔接阶段 2 现代架构</h2>
-      <p class="lead">
-        为了凸显反向传播主干, <code class="inline">llm_basic</code> 将各子层收敛为最简形态。下表列出的每一项「现代模型方案」都对应 <RepoLink path="llm_models/" label="llm_models/" tiny /> 中的一个独立实现, 阶段 2 各章将逐项替换并做控制变量对比。
-      </p>
+      <div class="lead-group">
+        <p>
+          为了突出反向传播主干, <code class="inline">llm_basic</code> 把各个子层都收到了最简形态。
+        </p>
+        <p>
+          下表列出的每一项「现代模型方案」都对应 <RepoLink path="llm_models/" label="llm_models/" tiny /> 中的独立实现, 阶段 2 各章会逐项替换并做控制变量对比。
+        </p>
+      </div>
       <div class="card" style="padding: 0; overflow-x: auto;">
         <table class="diff-table">
           <thead>
@@ -248,6 +275,7 @@ import RepoLink from '@/components/RepoLink.vue'
 import DagView from '@/components/dag/DagView.vue'
 import { learningPath, stages, chapterByRoute } from '@/data/models.js'
 
+
 // 上一章 / 下一章从 learningPath 取, 不手写章名和编号 (与 Infer.vue 同一写法)
 const at = learningPath.findIndex((x) => x.route === 'basic')
 const prevChapter = { name: learningPath[at - 1].route, label: `上一章 · ${learningPath[at - 1].label}` }
@@ -264,20 +292,20 @@ const chapterNo = (route) => {
 
 const evoSteps = [
   { name: '计数表', color: 'var(--text-muted)',
-    pain: '(原点) 预测下一个字符最直接的做法是统计语料中「字符 a 后紧跟字符 b」的共现频次。',
-    fix: '构造 $V\\times V$ 频次矩阵并按行归一化即可得到条件概率分布, 但上下文视野受限于前 1 个字符。' },
+    pain: '(原点) 预测下一个字符最直接的做法, 是统计语料里「字符 a 后面紧跟字符 b」的出现频次',
+    fix: '构造 $V\\times V$ 频次矩阵并按行归一化就能得到条件概率, 但上下文视野只看得到前 1 个字符' },
   { name: '神经网络 LM', color: 'var(--accent)',
-    pain: '若直接将统计窗口扩展至前 $n$ 个字符, 计数表规模将按 $V^n$ 指数增长且绝大部分条目在语料中为零。',
-    fix: '改用参数化的 Transformer 将前文编码为稠密向量并映射为候选词表上的 logits, 通过最小化交叉熵损失迭代优化权重。' },
+    pain: '若直接把统计窗口扩到前 $n$ 个字符, 计数表规模会按 $V^n$ 指数增长, 且绝大多数条目在语料里为零',
+    fix: '改用 Transformer 把前文编码成稠密向量并投影为词表上的 logits, 通过最小化交叉熵损失迭代更新权重' },
   { name: '手写 backward', color: 'var(--left)',
-    pain: '全模型 45,568 个参数每一步更新都依赖精确梯度, 而纯 numpy 环境不提供自动求导机制。',
-    fix: '前向计算时将中间张量存入 cache, 反向传播按链式法则逐层回传梯度, 并通过 gradcheck 中心差分数值梯度逐元素校验。' },
+    pain: '全模型 45,568 个参数每步更新都需要精确梯度, 而纯 numpy 环境没有自动求导机制',
+    fix: '前向计算时把中间张量存入 cache, 反向按链式法则逐层回传梯度, 并用 gradcheck 中心差分逐元素校验' },
   { name: 'Adam', color: 'var(--right)',
-    pain: '求得解析梯度后, 不同网络层的梯度幅值相差数个数量级, 单一全局学习率难以兼顾收敛速度与稳定性。',
-    fix: '引入 Adam 维护梯度的一阶与二阶矩估计并按坐标自适应缩放步长, 2000 步内将验证损失从初始约 4.15 ($\\ln 65 \\approx 4.17$) 降至 1.99。' },
+    pain: '算出解析梯度后, 不同网络层的梯度幅值相差几个数量级, 单一全局学习率难以兼顾收敛速度与稳定',
+    fix: '用 Adam 维护梯度的一阶与二阶矩并按坐标自适应缩放步长, 2000 步内将验证损失从 4.15 ($\\ln 65 \\approx 4.17$) 降到 1.99' },
   { name: '自回归采样', color: 'var(--eye)',
-    pain: '训练收敛的模型单次前向仅输出下一位置的条件概率分布, 尚不能直接产出连贯文本。',
-    fix: '每次取序列末尾位置的 logits, 经 temperature 缩放与 top-k 截断后采样新字符追加回输入序列, 循环迭代生成文本。' },
+    pain: '训练收敛的模型单次前向只输出下一位置的概率分布, 还不能直接产出一段连贯文本',
+    fix: '每次取序列末尾位置的 logits, 经 temperature 缩放与 top-k 截断后采样新字符拼回输入序列, 循环生成文本' },
 ]
 
 const pairs = [
@@ -357,28 +385,28 @@ const gotchas = [
   {
     title: 'embedding 的反向',
     tag: 'np.add.at',
-    intuition: '同一个 token id 在单个 batch 内往往重复出现多次, 每次出现都会向词表对应行贡献一份上游梯度。\n若直接写成 dW[ids] += dout, numpy 花式索引只会保留同索引最后一次赋值的结果而丢失其余位置的梯度累加, 导致高频 token 的真实梯度被静默截断且不触发任何运行时异常。',
+    intuition: '同一个 token id 在单个 batch 内往往重复出现多次, 每次出现都会向词表对应行贡献一份上游梯度。\n如果直接写成 dW[ids] += dout, numpy 花式索引只会保留同一索引最后一次赋值的结果, 其余位置的梯度都会丢失。\n这种错误不会抛出运行时异常, 只会让高频 token 的真实梯度被静默截断。',
     formula: 'dW = zeros((V, D))\n# 重复索引必须累加, 不是覆盖\nnp.add.at(dW, ids, dout)',
     where: 'model.py: embedding_backward',
   },
   {
     title: 'RMSNorm 的耦合项',
     tag: '分母耦合项',
-    intuition: 'RMSNorm 将每行向量除以其均方根 $\\mathrm{rms}$, 输入分量 $x_i$ 同时出现在分子与分母中: 增大 $x_i$ 会同步抬高整行的 $\\mathrm{rms}$, 进而拉低同位置及其余分量的归一化输出。因此对输入求导时, $dx$ 除直接缩放项 $dy \\cdot g / \\mathrm{rms}$ 外, 还必须减去通过分母传导的耦合项。\n若删去该耦合项运行 gradcheck, 相对误差会直接从 1e-10 升至 3.11e-01。',
+    intuition: 'RMSNorm 把每行向量除以它的均方根 $\\mathrm{rms}$, 输入分量 $x_i$ 同时出现在分子和分母里: 增大 $x_i$ 会抬高整行的 $\\mathrm{rms}$, 进而拉低这一行所有分量的归一化输出。\n因此对输入求导时, $dx$ 除了直接缩放项 $dy \\cdot g / \\mathrm{rms}$, 还必须减去通过分母传导的耦合项。\n如果删掉这一耦合项运行 gradcheck, 相对误差会直接从 1e-10 跳到 3.11e-01。',
     formula: 'dx_i = (g_i / rms) · dy_i\n     - x_i / (D · rms³) · Σ_j (dy_j · g_j · x_j)\n              ↑ 删掉这一项, 误差 3.11e-01',
     where: 'model.py: rmsnorm_backward',
   },
   {
     title: 'softmax 的 Jacobian',
     tag: '雅可比矩阵化简',
-    intuition: 'softmax 归一化分母包含整行指数和, 每个输出分量 $a_i$ 都依赖同行全部输入 $s_j$, 其局部导数是一个稠密雅可比矩阵而非逐元素向量。将其与上游梯度 $da$ 相乘后可代数化简为向量运算, 且表达式仅依赖前向输出概率 $a$, 因此前向 cache 只需保存归一化后的注意力权重 attn 而无需保留原始打分矩阵 scores。',
+    intuition: 'softmax 的分母是整行指数和, 每个输出分量 $a_i$ 都依赖同一行的全部输入 $s_j$, 因此它的局部导数是一个稠密的雅可比矩阵。\n把它与上游梯度 $da$ 相乘后可以化简成向量运算, 而且化简结果只依赖前向输出概率 $a$。\n所以前向 cache 只需保存归一化后的注意力权重 attn, 不需要再存原始打分矩阵 scores。',
     formula: '设 a = softmax(s),  da 是上游梯度\nds_i = a_i · (da_i - Σ_j a_j · da_j)\n            ↑ 减去整行的加权和',
     where: 'model.py: attention_backward',
   },
   {
     title: '残差连接的反向两路累加',
     tag: '恒等路径直传',
-    intuition: '前向分支相加在反向传播中对应梯度的等值分发与汇合: 上游梯度 dout 一路沿恒等分支无损直传, 另一路穿过归一化与注意力或 MLP 子层回传, 回到分叉点 $x$ 时须将两路梯度逐元素相加。恒等分支提供的无衰减通路避免深层网络梯度在连乘中消失。',
+    intuition: '前向计算里的分支相加, 在反向传播中对应梯度的原样分发与汇合。\n上游梯度 dout 一路沿恒等分支直接传回, 另一路穿过归一化与注意力 (或 MLP) 子层回传, 回到分叉点 $x$ 时要把两路梯度逐元素相加。\n恒等分支提供了无衰减的梯度通路, 避免深层网络的梯度在逐层连乘中消失。',
     formula: 'h = x + Attn(RMSNorm(x))\nout = h + MLP(RMSNorm(h))\n\ndh = dout + 穿过 MLP 回来的那份\ndx = dh   + 穿过 Attn 回来的那份',
     where: 'model.py: block_backward',
   },

@@ -8,30 +8,21 @@
 <template>
   <LabFrame
     title="选型计算器 — 16 种微调方法, 各自要你付什么"
-    sub="- 模拟什么: 微调方案选型的核心分歧不在于损失函数形式, 而在于数据与算力代价结构。本实验台将 llm_finetune 实现的 16 种后训练方法置于同一代价坐标系下对比, 所有内存读数均基于本仓库玩具基座 (99,648 个参数, 占 389 KiB) 实测得出。评估维度涵盖四类工程约束:
-  - 数据与外部组件依赖: 示范回答、成对偏好、单条好坏标签、逐步标签、验证器、teacher、judge 或多个微调模型。
-  - 在线采样需求: 训练循环中是否需要由当前策略实时自回归采样生成回复。
-  - 训练期常驻显存构成: 基座权重、ref 或 teacher 权重、adapter 参数、critic 网络与 Adam 优化器状态。
-  - 训练产物落盘形态。
-- 图上是什么: 表格每行对应一种微调方法; 不满足当前约束条件的行会置灰, 并在行尾标注缺失的依赖项。各列含义如下:
-  - 「前向/步」: 单个训练步需执行的模型前向次数 (如 2B 条表示 batch 内的 chosen 与 rejected 各执行一次前向)。
-  - 「常驻显存」: 以分段彩色横条拆解各常驻组件占用 (表下图例区分基座、ref/teacher、adapter、critic 与 Adam 状态) 并给出总字节数。
-  - 「落盘」: 训练完成后需持久化保存的权重文件类型。
-  - 「信号」: 单条训练样本提供的监督标量个数 (成对偏好提供 1 个标量, SFT 为每个回答 token 提供 1 个目标编号, 知识蒸馏为每个 token 提供 16 维概率分布), 横条越长代表单位样本监督信号越密集。
-- 可以做什么: 通过三组条件控件过滤可行方案, 并点击任意行查看适用场景详情:
-  - 「我手上有」按钮组: 勾选当前实际具备的数据类型与打分组件。
-  - 「能在线采样」开关: 设定训练管线是否支持在线自回归采样。
-  - 拖动「常驻显存预算」滑杆: 设定显存上限, 超出预算的方案自动置灰。
-  - 点击任意方法行: 展开对应的「什么时候它是对的选择」选型建议与实测运行命令。
-- 应该看到: 表格底部两个折叠面板详细列出显存字节数与「信号」密度的核算口径。右侧汇总读数如下:
-  - 「现在能用」: 当前满足全部数据、采样与显存约束的方法数量。
-  - 「最省显存的可行方法」与「信号最密的可行方法」: 在当前可用方法中分别筛选显存开销最低与监督信号最密的方案 (模型合并无需梯度训练, 不参与这两项排序)。
-  - 「被显存卡掉」: 满足数据与采样条件但因超出显存预算而被置灰的方法数量。"
+    sub="- 模拟什么: 把本仓库实现的 16 种后训练方法按真实测得的资源开销并排对比 (基于 99,648 参数、单份 fp32 权重 389 KiB 的玩具基座), 按手头数据、在线采样能力与常驻显存预算筛选可行方案。
+- 图上是什么: 表格每行对应一种方法, 不满足当前约束的行自动变暗并标出缺失条件:
+  - 「前向/步」与「常驻显存」: 单步需跑几次模型前向, 以及按基座、ref/teacher、adapter、critic 与 Adam 状态分段着色的常驻字节数。
+  - 「落盘」与「信号」: 训完需要保存哪部分权重, 以及单条样本提供的监督数字个数 (横条越长代表单样本监督信号越密)。
+- 可以做什么: 组合调节三项工程约束:
+  - 在「我手上有」按钮组中勾选当前具备的数据形态或打分组件, 并切换「能在线采样」开关。
+  - 拖动「常驻显存预算」滑杆 (200~2800 KiB), 观察哪些多模型或全参方法因超预算被筛除。
+  - 点击任意一行展开该方法的适用边界、实测读数与复现命令。
+- 应该看到: 下调显存预算时, 常驻三份模型的 PPO 最先超限变暗, 接着是常驻双份模型的 DPO / KTO / RLAIF, 最后只剩单模型 PEFT (QLoRA 最低仅需 287 KiB)。
+  关闭「能在线采样」后, 依赖自回归 rollout 的 GRPO、PPO 与 on-policy 蒸馏会被立即筛除。"
     module="llm_finetune/README.md"
     run="python -m llm_finetune.run_all"
     :challenge="{
-      ask: '仅勾选「成对偏好」, 并将常驻显存预算从 1600 KiB 逐步下调:\n1. 最先因超出显存预算而不可用的是哪两种方法?\n2. 预算降至 1200 KiB 时仍可用的方法有哪些?\n3. 后者省去的那份常驻权重原本承担什么作用?',
-      answer: '结论:\n1. DPO 与 KTO 最先因显存超限而不可用。\n2. 预算降至 1200 KiB 时, 仍可用的方案为 SimPO、ORPO 与 Reward Model。\n3. 省去的那份常驻权重是冻结参考模型 ref, 原本用于提供分布锚点并抵消序列长度偏置。\n机制解析:\n- DPO 与 KTO 均需在显存中同时常驻 policy 与 ref 两份模型权重 ($389 + 389 = 778$ KiB), 加上全参 Adam 优化器状态 778 KiB, 合计占用 1556 KiB; 一旦预算低于该阈值便同时超限。此处 KTO 同样可用, 是因为任意一组「好/坏」成对偏好均可直接拆解为两条带二元标签的独立样本。\n- SimPO、ORPO 与 Reward Model 仅需常驻单份模型权重与对应的 Adam 状态 ($389 + 778 = 1167$ KiB), 在 1200 KiB 预算内仍可正常运行。\n- 参考模型 ref 在偏好优化中承担两项关键职能:\n  - 分布锚定: 约束更新后的 policy 不过度偏离 SFT 初始分布。\n  - 消除长度偏置: 长序列天然具有更低的对数似然累加值 $\\sum\\log p$, 引入对同一长序列具有相近对数似然的 ref 相减后即可抵消长度差异。\n- 移除 ref 后必须引入替代机制弥补上述职能: SimPO 采用序列长度归一化配合目标间隔 $\\gamma$, ORPO 则联合优化生成负对数似然 (NLL) 充当分布锚点。在本仓库同一 SFT 基座上继续执行偏好训练的留出集实测 EM 对比中: ORPO 为 0.543, DPO 为 0.121, SimPO 为 0.023; SimPO 因缺乏显式分布锚点, 生成精确匹配率退化最为明显。',
+      ask: '仅勾选「成对偏好 (x, y_w, y_l)」, 并将常驻显存预算从 1600 KiB 逐步往下调:\n1. 最先因超出显存预算而变暗的是哪两种方法? 预算降到 1200 KiB 时还剩哪些方法可用?\n2. 后者省掉的那份常驻权重原本承担哪两项职责?',
+      answer: '结论: DPO 与 KTO 最先超限 (均占 1556 KiB); 预算降到 1200 KiB 时还剩 SimPO、ORPO 与 Reward Model 可用 (均占 1167 KiB); 省掉的是冻结参考模型 ref, 原本负责约束策略漂移并抵消序列长度偏置。\n- 双模型 vs 单模型显存构成: DPO 与 KTO 需常驻 policy + ref 两份权重 ($389 + 389 = 778$ KiB) 加全参 Adam 状态 (778 KiB), 共 1556 KiB (成对偏好拆开即成单边好坏标签, 因此 KTO 也可运行)。\n  SimPO、ORPO 与 RM 只需单份模型权重加 Adam 状态 ($389 + 778 = 1167$ KiB)。\n- 去掉 ref 后的替代机制: ref 在 DPO 中既限制策略偏离 SFT 起点, 又通过成对相减消去长句负偏置。\n  去掉 ref 后, SimPO 改用长度平均对数概率配目标间隔 $\\gamma$, ORPO 则加上好回复的 NLL 交叉熵项充当分布锚点 (本仓库同起点偏好训练留出集 EM: ORPO 0.543、DPO 0.121、SimPO 0.023)。',
     }"
   >
     <template #controls>
@@ -172,68 +163,68 @@ const MAXKB = 2800
 const METHODS = [
   { id: 'sft', name: 'SFT (全参)', need: ['demo'], fwd: '1', signal: 7,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '数据是 (问, 答), 显存够, 想要上限最高的那一个。同一基座 300 步实测: 全参留出集 EM 0.809, 同配置 LoRA 只有 0.352。LoRA 省的是显存, 不是步数。',
+    when: '手头是 (问, 答) 示范对且显存充裕, 追求最高拟合上限。\n同一基座训练 300 步实测: 全参留出集 EM 达 0.809, 同配置 LoRA 为 0.352; LoRA 省的是常驻显存而非收敛步数。',
     run: 'python -m llm_finetune.run_finetune.sft.train_sft' },
   { id: 'lora', name: 'LoRA', need: ['demo'], fwd: '1', signal: 7,
     segs: [{ kb: B, cls: 'base' }, { kb: LA, cls: 'ad' }, { kb: ADAM_LORA, cls: 'adam' }], save: 'adapter 76KiB',
-    when: '显存放不下全参的梯度和 Adam 状态, 或者一个基座要挂很多个任务。adapter 能独立分发、按请求热切换; 效果上限 ≤ 全参。',
+    when: '显存放不下全参梯度与 Adam 状态, 或需要在同一份基座上挂载多个下游任务。\nadapter 可独立分发并按请求动态切换, 相同步数下的拟合上限不高于全参微调。',
     run: 'python -m llm_finetune.run_finetune.lora.train_lora' },
   { id: 'qlora', name: 'QLoRA', need: ['demo'], fwd: '1', signal: 7,
     segs: [{ kb: NF4, cls: 'base' }, { kb: LA, cls: 'ad' }, { kb: ADAM_LORA, cls: 'adam' }], save: 'adapter 76KiB + NF4 基座 59KiB',
-    when: '连冻结的基座都放不下。整模型 389 KiB → 59 KiB (6.57×), 基座原任务留出集 EM 仍是 1.000; 代价是每次前向都要反量化一遍。',
+    when: '单卡显存连冻结的浮点基座都放不下。\n整模型权重从 389 KiB 压至 59 KiB (6.57×), 基座原任务留出集 EM 仍为 1.000; 代价是每次前向计算都需按块反量化。',
     run: 'python -m llm_finetune.run_finetune.qlora.train_qlora' },
   { id: 'dora', name: 'DoRA', need: ['demo'], fwd: '1', signal: 7,
     segs: [{ kb: B, cls: 'base' }, { kb: DA, cls: 'ad' }, { kb: ADAM_DORA, cls: 'adam' }], save: 'adapter 81KiB',
-    when: '想在同样的 $r$ 下离全参近一点, 且不在乎训练慢一些。3 个种子平均留出集 EM 0.382 → 0.522, 每层只多 $d_{\\text{out}}$ 个参数; 但每步要显式构造整个 $W$。',
+    when: '固定秩 $r$ 不变、希望进一步逼近全参微调效果, 且能接受略高的单步训练耗时。\n3 种子平均留出集 EM 从 0.382 升至 0.522, 每层仅多出 $d_{\\text{out}}$ 个幅度参数, 但训练每步需显式构造完整权重 $W$。',
     run: 'python -m llm_finetune.run_finetune.dora.train_dora' },
   { id: 'rm', name: 'Reward Model', need: ['pref'], fwd: '1 (2B 条)', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 + value head',
-    when: '后面要跑在线 RL, 而任务没法用程序判分。RM 把"A 比 B 好"变成随时可调用的标量分 (留出集偏好准确率 0.549 → 0.930); 它只学分差, 整体加一个常数 loss 不变。',
+    when: '后续要跑在线 RL, 且任务无法由确定性程序判分。\nRM 把成对偏好转化为可随时调用的标量打分 (留出集准确率 0.549 → 0.930); 它只学相对分差, 整体平移常数不改变损失。',
     run: 'python -m llm_finetune.run_finetune.rm.train_rm' },
   { id: 'dpo', name: 'DPO', need: ['pref'], fwd: '2 (2B 条)', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '有偏好对、有 SFT 起点、显存放得下第二份权重。跑的时候要同时盯 $\\log\\pi(\\text{chosen})$: 实测 200 步偏好准确率 0.965 → 0.996, 但 $\\log\\pi(\\text{chosen})$ −4.03 → −4.18, 贪心 EM 0.332 → 0.137。',
+    when: '具备成对偏好数据与 SFT 起点, 且显存放得下第二份参考权重。\n训练时需同步监控 $\\log\\pi(\\text{chosen})$: 实测 200 步偏好准确率 0.965 → 0.996, 但 $\\log\\pi(\\text{chosen})$ 从 −4.03 降至 −4.18, 贪心 EM 从 0.332 退化到 0.137。',
     run: 'python -m llm_finetune.run_finetune.dpo.train_dpo' },
   { id: 'simpo', name: 'SimPO', need: ['pref'], fwd: '1 (2B 条)', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '不想为 ref 再占一份显存。长度归一化顶替 ref, 每步 4.0 s vs DPO 5.4 s; 但它没有任何锚, 实测留出集 EM 掉到 0.023, 得靠小 lr / 少步数自己收着点。',
+    when: '有成对偏好数据, 但希望省掉冻结 ref 的显存与前向开销。\n用长度归一化替代 ref (200 步耗时 4.0 s vs DPO 5.4 s); 但缺乏正向似然锚点, 实测留出集 EM 降至 0.023, 需配合较小 lr 与短步数控制更新幅度。',
     run: 'python -m llm_finetune.run_finetune.simpo_orpo.train_simpo_orpo' },
   { id: 'orpo', name: 'ORPO', need: ['pref'], fwd: '1 (2B 条)', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '连 SFT 阶段都想省掉。loss 里的 NLL 项就是 SFT, 同时当锚: 从零训 300 步留出集 EM 0.973 (与纯 SFT 打平), 还把 rejected 压得更低 (−16.34 vs −14.85)。',
+    when: '既想省去参考模型显存, 又想把 SFT 与偏好对齐合并到单阶段完成。\n损失内置的 NLL 项同时充当 SFT 监督与防漂移锚点: 从零训 300 步留出集 EM 达 0.973 (与纯 SFT 持平), 同时将 rejected 压得更低 (−16.34 vs −14.85)。',
     run: 'python -m llm_finetune.run_finetune.simpo_orpo.train_simpo_orpo' },
   { id: 'grpo', name: 'GRPO 系 (DAPO · Dr.GRPO · GSPO)', need: ['verify'], sample: true, fwd: '采样 + 1 + μ', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '答案能被程序判对错, 而且采样代价付得起。$\\beta=0$ 时连 ref 都不用养。验收要看采样 pass@1 (0.186 → 0.287~0.326), 贪心 EM 基本不动。四个变体的最终分数差异在噪声内, 区别在机制。',
+    when: '结果可由程序自动判对错, 且算力预算支持在线自回归采样 ($\\beta=0$ 时连 ref 都无需常驻)。\n验收应看采样 pass@1 (0.186 → 0.287~0.326), 贪心 EM 基本不动; 四种变体在小模型上的分数差异落在随机噪声内, 核心区别在于消除各项归一化偏置。',
     run: 'python -m llm_finetune.run_finetune.grpo.train_grpo' },
   { id: 'kd', name: '离线蒸馏 (forward KL)', need: ['teacher'], fwd: '2', signal: 112,
     segs: [{ kb: STU, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: ADAM_STU, cls: 'adam' }], save: 'student 权重 103KiB',
-    when: '有一个更强的模型, 想把能力压进小模型, 且数据量有限。128 条固定数据上软标签明显更好 (forward KL 2.293 → 1.860); 数据无限时这个优势会消失。',
+    when: '拥有更强的教师模型, 希望在有限离线样本上把能力压缩进轻量学生模型。\n128 条固定数据上软标签明显优于硬标签 (forward KL 2.293 → 1.860); 当训练样本无限充足时这一差距消失。',
     run: 'python -m llm_finetune.run_finetune.distill.train_distill' },
   { id: 'opd', name: 'on-policy 蒸馏 (reverse KL)', need: ['teacher'], sample: true, fwd: '采样 + 2', signal: 112,
     segs: [{ kb: STU, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: ADAM_STU, cls: 'adam' }], save: 'student 权重 103KiB',
-    when: '离线蒸馏出来的小模型一采样就串台。让学生自己写、老师逐 token 打分: 合格率 0.059 → 0.402。\n代价是老师的少数派答法被放弃 ($\\log\\pi$ −17 → −33)。先热身再上。',
+    when: '小容量学生在离线蒸馏后采样时容易在多峰答法间混杂出错。\n改为学生自采样、教师在学生轨迹上逐 token 打分并优化反向 KL: 采样合格率从 0.059 升至 0.402, 代价是放弃次要答法 ($\\log\\pi$ 从 −17 降至 −33), 启动前需先做少量监督预热。',
     run: 'python -m llm_finetune.run_finetune.on_policy_distill.train_on_policy_distill' },
   { id: 'ppo', name: 'PPO (带 critic)', need: ['verify'], sample: true, fwd: '采样 + 3 + 2μ', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: CRITIC, cls: 'critic' }, { kb: ADAM_FULL, cls: 'adam' }, { kb: ADAM_CRITIC, cls: 'adam' }],
     save: 'policy 全量 389KiB (critic 不留)',
-    when: '能判分 (verifier 或 RM), 想一题只采 1 条。critic 给每个 token 一个优势 $A_t$。\n- 代价: 要训的参数 ×2 (199,360), 常驻 ×3 (policy + ref + critic), 60 步 11.8 s, GRPO 6.1 s。\n- 实测: pass@1 0.186 → 0.381, GRPO 0.287; 但 critic 冻住也有 0.389。\n多出来的那截来自一题一采, 不是 critic。',
+    when: '具备验证器或 RM, 希望每道题只采 1 条回复并由 critic 给出逐 token 优势 $A_t$。\n- 资源代价: 可训参数翻倍 (199,360), 常驻三份模型 (policy + ref + critic), 60 步耗时 11.8 s (GRPO 为 6.1 s)。\n- 消融实测: pass@1 从 0.186 升至 0.381 (GRPO 为 0.287), 但冻结 critic 后仍有 0.389, 领先幅度来自单题单采的高题面覆盖而非 critic。',
     run: 'python -m llm_finetune.run_finetune.ppo.train_ppo' },
   { id: 'prm', name: 'PRM (过程奖励)', need: ['step'], fwd: '1', signal: 4,
     segs: [{ kb: B, cls: 'base' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 + value head',
-    when: '多步推理, 要给候选解重排 (best-of-N) 或给 RL 逐步奖励, 而且标得起每一步。结构和 RM 相同, 贵在标签: 每条解 K 个。\n4 步算术链, 同样 600 步: best-of-8 答对率 随机 0.473 / ORM 0.488 / PRM 0.648。PRM 还能指出第一个错步 (0.575, 常数猜法 0.341)。',
+    when: '面向多步推理任务做候选解重排 (best-of-N) 或过程奖励引导, 且能获取步骤级对错标签。\n在 4 步算术链上同样训练 600 步: best-of-8 答对率从随机 0.473、ORM 0.488 升至 PRM 0.648, 并能以 0.575 的准确率定位首个错误步骤 (常数基线为 0.341)。',
     run: 'python -m llm_finetune.run_finetune.prm.train_prm' },
   { id: 'kto', name: 'KTO', need: ['label'], fwd: '2 (2B 条)', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '只有单条 👍 / 👎, 同一个 prompt 凑不出一对 (成对偏好拆开也能喂给它)。代价结构同 DPO, 但每步有一半前向花在估 $z_0$ 的错配样本上。\n- 好坏 1:1: 偏好准确率 0.965 → 0.992, 贪心 EM 0.324 (同条件 DPO 0.121)。\n- 好坏 1:9: 要把 $\\lambda_U$ 调成 1/9 (EM 0.254); 不调 EM 掉到 0.000。',
+    when: '线上日志只有单条回复的 👍 / 👎 反馈, 凑不出同题好坏配对 (成对偏好拆成单条也能直接输入)。\n显存与前向结构同 DPO, 其中一半前向花在估计参考点 $z_0$ 的错配样本上:\n- 好坏 1:1: 偏好准确率 0.965 → 0.992, 贪心 EM 保持 0.324 (同脚本对照 DPO 为 0.121)。\n- 好坏 1:9: 需令 $\\lambda_U = 1/9$ 配平权重 (EM 0.254); 不调权时 EM 会跌至 0.000。',
     run: 'python -m llm_finetune.run_finetune.kto.train_kto' },
   { id: 'rlaif', name: 'RLAIF (AI 反馈 + DPO)', need: ['judge'], fwd: '采 1 轮 + 2', signal: 1,
     segs: [{ kb: B, cls: 'base' }, { kb: B, cls: 'ref' }, { kb: ADAM_FULL, cls: 'adam' }], save: '全量权重 389KiB',
-    when: '好坏标准能写成条文, 有一个 judge 按条文批评、改写。训前采 1 轮 (4096 条 → 2539 个偏好对), 之后就是 DPO 的代价结构; judge 是规则, 不占训练显存。\n违规率 0.648 → 0.031。规则没查的变体 14 只从 0.418 降到 0.320: 标签上限就是 judge 的上限。',
+    when: '评判标准可写成明确条文, 由自动 judge 按条文检出违规并原地改写造出偏好对。\n训前先采样 1 轮 (4096 条产出 2539 对偏好样本), 随后直接进入标准 DPO 训练。\n已查违规率从 0.648 降至 0.031, 但 judge 漏查的变体 14 仅从 0.418 缓降至 0.320: 对齐上限严格受限于 judge 的实际检查覆盖面。',
     run: 'python -m llm_finetune.run_finetune.rlaif.train_rlaif' },
   { id: 'merge', name: '模型合并 (Task Arithmetic 等)', need: ['models'], fwd: '0', signal: null,
     segs: [], save: '合并后全量权重 389KiB',
-    when: '同一基座上已有几个各会一件事的微调模型, 想要一个都会的, 又不想重训。合并本身零梯度、零数据, 本例几秒钟。\n代价在前面: 两个模型各全参微调 300 步。\n$\\theta_0 + 1\\cdot(\\tau_A+\\tau_B)$ 留出集 EM 1.000, 前提是两个任务改的地方不重叠。',
+    when: '同一基座已分别微调出多个专项模型, 希望在不重训、无原始训练数据的条件下合成多任务模型。\n合并阶段本身零梯度、零前向计算, 算力消耗在前置的各自 300 步全参微调中; 当两项任务功能互不冲突时, $\\theta_0 + 1\\cdot(\\tau_A+\\tau_B)$ 留出集双段全对 EM 达 1.000。',
     run: 'python -m llm_finetune.run_finetune.merge.train_merge' },
 ]
 

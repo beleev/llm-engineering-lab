@@ -2,27 +2,22 @@
 <template>
   <LabFrame
     title="Chunked prefill — 长 prompt 切块混进 decode, 用 token 预算封顶卡顿"
-    sub="- 模拟什么: 推理引擎在每个迭代步对一个 batch 执行一次前向计算。其中 prefill 阶段需一次性并行处理新到达 prompt 的全部 token (受限于计算吞吐, 耗时随 token 数量线性增长); decode 阶段则为每条活跃请求各生成 1 个新 token (受限于显存带宽, 单步耗时近似恒定)。场景设定为当前有 D 个在线用户正在逐 token 解码, 第 3 步时新到达一条长度为 P 个 token 的长 prompt。注: 单步耗时采用线性代价模型估算 (每步 20 ms 固定启动与访存开销加上 0.25 ms 乘以本步处理的 token 总数), 并非真实 GPU 实测。对比两种混批调度策略:
-  - 「prefill 优先」: 将整段长 prompt 在单步内一次性算完, 所有活跃 decode 请求被迫暂停一步等待其完成。
-  - chunked prefill (分块预填充, 即 Sarathi 方案): 设定单步处理的 token 总预算 B, 每步优先为 D 个活跃 decode 请求各分配 1 个 token 配额, 再用剩余预算切取一小块长 prompt 拼入同一 batch 混合执行, 将长 prefill 拆分为多步消化。
-- 图上是什么: 视图由上方迭代步耗时柱状图与下方用户体验时间轴组成:
-  - 上方柱状图: 每根柱对应一步模型前向, 柱高代表该步总耗时 (ms)。灰色底座表示每步固定的 20 ms 基础开销, 绿色段代表活跃 decode 请求消耗的配额, 黄色段代表新请求 prefill 消耗的配额; 红色水平虚线标出分块模式下的单步耗时上限 ($20 + 0.25 \times B$)。
-  - 下方时间轴: 横轴为真实物理时间 (ms)。每个绿色圆点代表在线 decode 用户收到一个新生成 token 的时刻, 相邻两点的间距即为 token 间延迟 TBT (time between tokens), 红色粗线段标出全程最长的单次卡顿间隔; 黄色横线段标出新到达长请求的首 token 延迟 TTFT (time to first token)。
-- 可以做什么: 按面板自上而下可进行以下操作:
-  - 点击「prefill 优先 (整段)」或「分块混批 (Sarathi)」切换调度策略。
-  - 拖动「token 预算 B」滑杆调整分块混批模式下单步允许处理的最大 token 总数。
-  - 拖动「长 prompt 长度 P」与「正在 decode 的用户 D」滑杆改变并发负载规模。
-  - 使用步进播放器逐步回放调度过程, 或点击任意一根耗时柱查看该迭代步的批次配额构成。
-- 应该看到: 在整段 prefill 模式下会出现一根极高的峰值耗时柱, 对应下方时间轴上一段明显的生成停顿空白 (所有在线 decode 用户被长请求阻塞); 切换至分块混批模式后, 所有耗时柱均被压制在红线阈值以内, 生成停顿消失, 但黄色 prefill 段分散至更多迭代步, 导致新请求的 TTFT 相应拉长。右侧读数并列对比两种策略的指标, 分块模式较整段模式降低 10% 以上时标绿、升高 10% 以上时标红:
-  - decode 用户的最大 TBT: 在线生成流中出现的最长单次 token 间隔。
-  - 新请求的 TTFT: 长 prompt 从进入系统至产出首个 token 所经历的总等待时间。
-  - prefill 切成几块: 长度为 P 的长 prompt 被拆分执行的迭代步数。
-  - 第 x 步耗时: 当前选中迭代步的单步前向耗时明细。"
+    sub="- 模拟什么: 当前有 D 个在线用户正在逐 token 解码, 第 3 步新到达一条长度为 P 的长 prompt, 对比「整段 prefill 优先」与「分块混批 (Sarathi)」两种调度对流式延迟的影响。
+      这里沿用 m06 的线性代价模型估算单步耗时 ($20\text{ ms} + 0.25\text{ ms} \times \text{本步总 token 数}$), 并非真卡实测。
+    - 图上是什么: 上方为每步前向耗时柱状图, 下方为真实物理时间轴 (ms):
+      - 上方耗时柱: 灰色底座是每步固定的 20 ms 开销, 绿色段是活跃 decode 配额, 黄色段是新请求 prefill 配额; 红色水平虚线标出分块模式下的单步耗时上限 ($20 + 0.25 \times B$)。
+      - 下方时间轴: 绿色圆点是在线 decode 用户收到每个新 token 的时刻, 相邻两点间距即步间延迟 TBT, 红色粗线段标出全程最大 TBT; 黄色横线段标出新到达长请求的首 token 延迟 TTFT。
+    - 可以做什么: 切换混批策略并调节预算旋钮:
+      - 点击「prefill 优先 (整段)」或「分块混批 (Sarathi)」切换策略。
+      - 拖动「token 预算 B」、「长 prompt 长度 P」与「正在 decode 的用户 D」滑杆改变单步配额与负载。
+      - 用步进播放器回放或直接点击任意柱子, 查看该步混跑的 decode 与 prefill token 明细。
+    - 应该看到: 整段 prefill 模式下会出现一根极高的耗时柱, 导致所有在线 decode 用户出现长停顿空白; 切到分块混批后所有柱高都被压在红色虚线以内, 最大 TBT 大幅下降, 代价是新请求的黄色 prefill 分散到多步完成、自身 TTFT 变长。
+      右侧对比读数中, 分块模式比整段模式低 10% 以上时显示为绿色, 高 10% 以上时显示为红色。"
     module="llm_infer/m06"
     run="python -m llm_infer.m06_chunked_prefill.demo"
     :challenge="{
-      ask: '将单步 token 预算 B 从 128 拖至 1024 观察读数变化: 是否存在某个预算值 B 能同时使在线用户的最大 TBT 与新请求的 TTFT 均达到最优?',
-      answer: '不存在。在默认参数 ($P = 1024$、$D = 4$) 下各档位的实测读数如下:\n- 当 $B = 128$ 时: 最大 TBT 压低至 52 ms, 但新请求 TTFT 增至 445 ms。\n- 当 $B = 1024$ 时: 最大 TBT 升至 276 ms, 新请求 TTFT 缩短至 298 ms。\n- 整段 prefill 基线: 最大 TBT 为 297 ms, 新请求 TTFT 最短, 为 276 ms。\n预算 B 越小, 单步前向耗时的上界 $20 + 0.25 \\cdot B$ 越低, 在线 decode 请求遭遇的最长单步阻塞 (最大 TBT) 随之显著下降; 但这会从两方面拉长新请求的 TTFT:\n- 长 prompt 被切分为更多微块, 每多跨一个迭代步便需额外承担一次 20 ms 的固定启动与权重读取开销。\n- 每个混批迭代步还需优先扣减 D 个活跃 decode 请求占用的配额, 实际留给 prefill 推进的有效容量仅为 $B - D$ 个 token。\n因此新请求需要经历更多迭代步才能完成全部 prefill 并产出首个 token。单步预算 B 本质上是在线流式平滑度 (TBT) 与新请求首字响应速度 (TTFT) 之间的权衡旋钮, 压低其中一项必然推高另一项。在主流生产级推理引擎中, 该控制参数即对应 vLLM 的 max_num_batched_tokens 或 SGLang 的 chunked_prefill_size。',
+      ask: '把单步 token 预算 B 从 128 一路拖到 1024: 是否存在某个预算值 B, 能让在线用户的最大 TBT 与新请求的 TTFT 同时达到最优?',
+      answer: '结论: 不存在, 压低其中一项必然推高另一项。\n在默认参数 ($P = 1024$、$D = 4$) 下对比三档读数:\n- $B = 128$: 在线用户最大 TBT 压低至 52 ms, 但新请求 TTFT 升至 445 ms。\n- $B = 1024$: 最大 TBT 回升至 276 ms, 新请求 TTFT 缩短至 298 ms。\n- 整段 prefill 基线: 最大 TBT 高达 297 ms, 新请求 TTFT 最短, 为 276 ms。\n预算 B 越小, 单步耗时上限 $20 + 0.25 \\cdot B$ 越低, 在线 decode 请求遭遇的最大停顿就越小; 但同时会从两方面拉长新请求的 TTFT:\n1. 长 prompt 被切成更多分块, 每多跨一步就要多付一次 20 ms 的固定启动与权重读取开销。\n2. 每个混批步都要先扣掉 D 个活跃 decode 请求的配额, 实际留给 prefill 推进的容量只有 $B - D$ 个 token。\n因此单步预算 B (对应 vLLM 的 max_num_batched_tokens 或 SGLang 的 chunked_prefill_size) 本质上是在线流式平滑度 (TBT) 与新请求首字响应 (TTFT) 之间的权衡旋钮。',
     }"
   >
     <template #controls>
@@ -76,7 +71,8 @@
       <div class="kv"><span>第 {{ stepper.step.value }} 步耗时</span><b>{{ now.ms.toFixed(1) }} ms</b></div>
       <div class="lab-note">
         <p>这一步算了 {{ now.dec }} 个 decode token 和 {{ now.pre }} 个 prefill token, 耗时 20 + 0.25 × {{ now.dec + now.pre }} = {{ now.ms.toFixed(2) }} ms。</p>
-        <p>分块预填充在数学上等价于整段计算: 在因果掩码约束下, 任意位置的 token 仅关注自身及前序上下文, 前序位置的 KV 表示完全不依赖后续未到达的 token, 因此将长序列拆分为多步递推计算与单步完整前向所得结果严格一致 (demo 脚本实测最大数值差异为 0 或 1e-6 浮点舍入量级)。</p>
+        <p>分块 prefill 在数学上与整段一次计算完全等价: 因果掩码下每个位置的 token 只关注自身及前文, 前序位置的 K/V 完全不依赖后续尚未送入的 token。</p>
+        <p>因此把长输入拆成多步递推前向, 得到的 K/V 与末尾 logits 和单步整段前向一致 (m06 demo 实测最大差异为 0 或 1e-6 浮点舍入量级)。</p>
       </div>
     </template>
   </LabFrame>

@@ -4,27 +4,23 @@
 -->
 <template>
   <LabFrame
-    title="初始化 — 刚建好的模型, 第一步 loss 该是多少?"
-    sub="- 模拟什么: 训练第 1 步时权重均为随机数, 模型尚未学到任何分布规律, 理想状态下应对词表中的 V 个 token 给出近似均匀的概率预测, 此时交叉熵损失 (CE) 恰好等于 $\ln V$。若首步 CE 远大于 $\ln V$, 说明模型在初始阶段就对随机 token 给出了过高置信度, 根源通常在于权重初始化的标准差 $\sigma$。本实验模拟前向的最后一步: 最后一层归一化后的 hidden 向量 h 与输出头 lm_head 各行做点积得到 logits, 再计算 CE。若进一步将 lm_head 与输入 embedding 共享同一权重矩阵 (weight tying), 残差连接会使 h 仍与输入 token 自身的 embedding 高度同向, 导致模型给输入 token 自身打出高达 $\sigma \cdot d$ 的 logit, 而预测目标通常并非输入 token 本身。对应实现见 llm_models/utils/init.py。
+    title="初始化 — 刚建好的模型, 第 1 步 loss 该是多少?"
+    sub="- 模拟什么: 模拟顶层归一化隐状态与输出头 lm_head 做点积算出首步 logits 的过程, 绘制首步交叉熵损失 (CE) 随嵌入初始化标准差 $\sigma$ 变化的双对数曲线, 并对比开启与关闭权重绑定的差异。
+  对应 llm_models/utils/init.py 中的统一初始化约定 ($\sigma = 0.02$)。
 - 图上是什么: 一张双对数坐标曲线图:
-  - 坐标轴: 横轴为初始化标准差 $\sigma$ (对数刻度), 纵轴为第 1 步的 CE (对数刻度)。
-  - 曲线: 各 $\sigma$ 取值下的首步 CE 蒙特卡洛估计值 (随机采样 24 组 logits 取平均)。
-  - 虚线: 均匀预测的理论参考线 $\ln V$。
-  - 圆点: 当前选定的 $\sigma$ 位置, 支持直接拖动。
-- 可以做什么: 按界面控件顺序操作:
-  - 「绑权重」: 切换 lm_head 与输入 embedding 是否共享权重矩阵。
-  - 两个快捷按钮: 分别跳转至 $\sigma = 0.02$ (本仓库 init_weights 采用的默认值) 与 $\sigma = 1$ (PyTorch nn.Embedding 的默认值)。
-  - 「换一组随机权重」: 重新采样随机权重。
-  - 三根滑杆: 拖动「嵌入初始化 $\sigma$」「模型宽度 d」「词表大小 V」, 观察首步 CE 曲线的变化。
-- 应该看到: 在默认配置 ($\sigma = 1$、$d = 256$、$V = 1000$、开启「绑权重」) 下, 首步 CE 约为 250, 远高于理论参考值 $\ln V = 6.91$; 将 $\sigma$ 调至 0.02 后, 首步 CE 降至约 7.1, 贴近参考线。右侧读数含义如下:
-  - 「首步 CE」: 与 $\ln V$ 之差小于 0.5 时视为正常 (与 train 脚本中的断言阈值一致)。
-  - 「自己的 logit ≈ $\sigma \cdot d$」: 开启权重绑定时输入 token 自身获得的 logit 幅度。
-  - 「其余 logit 的标准差 $\sigma \sqrt{d}$」: 其余候选 token 分数的标准差; 当该值远大于 1 时 softmax 分布已高度尖锐, 即使关闭权重绑定, 首步 CE 仍会远高于 $\ln V$。"
+  - 横纵轴与曲线: 横轴为初始化标准差 $\sigma$, 纵轴为第 1 步 CE (均为对数刻度); 实线是各 $\sigma$ 下随机抽样 24 组 logits 算出的平均首步 CE。
+  - 绿色虚线与可拖圆点: 绿色虚线标出均匀随机预测的理论基准 $\ln V$; 曲线上的圆点对应当前 $\sigma$, 支持直接拖动。
+- 可以做什么: 动手试三件事:
+  - 点击两个快捷按钮在 $\sigma = 1$ (PyTorch nn.Embedding 默认值) 与 $\sigma = 0.02$ (本仓库 init_weights 默认值) 之间切换, 或直接拖动曲线上的圆点。
+  - 点击「绑权重」按钮切换 lm_head 与输入 embedding 是否共享权重矩阵。
+  - 拖动「模型宽度 d」与「词表大小 V」滑杆, 观察异常初始化下的首步 CE 怎样随宽度放大。
+- 应该看到: 默认配置 ($\sigma = 1$、$d = 256$、$V = 1000$、开启绑权重) 下, 首步 CE 高达约 250, 远超理论基准 $\ln V = 6.91$。
+  即使关掉绑权重, $\sigma = 1$ 时的其余 logit 标准差 $\sigma \sqrt{d}$ 仍高达 16, 首步 CE 依然在数十量级; 只有把 $\sigma$ 降到 0.02, 首步 CE 才会回落到约 7.1, 贴近 $\ln V$ 参考线。"
     module="llm_models/utils/init.py"
     run="python -m llm_models.run_models.language_models.llama.train_llama"
     :challenge="{
-      ask: '保持 $\\sigma = 1$ 不变, 仅关闭「绑权重」, 首步 CE 会回到 $\\ln V$ 吗? 为什么真实的 LLaMA 模型既不绑定权重、也不乘 $\\sqrt{d}$, 却不会出现首步损失异常偏高的问题?',
-      answer: '不会回到 $\\ln V$。\n- 关闭「绑权重」后, 给输入 token 自身打高分的偏置项消失, 但其余候选 logit 的标准差仍为 $\\sigma \\cdot \\sqrt{d} = 1 \\times 16 = 16$。不同 token 的 logit 差距可达十几分, softmax 输出依然高度尖锐, 模型仍会对某个随机 token 给出极高概率, 首步 CE 仍高达数十。\n- 问题的根源在于 logit 整体尺度过大, 权重绑定只是进一步放大了偏差。将 $\\sigma$ 降至 0.02 才能从根本上解决: 此时 logit 标准差降至 $0.02 \\times 16 \\approx 0.3$, 各候选 token 得分接近, softmax 分布近似均匀, 首步 CE 随之回到 $\\ln V$ 附近。\n真实 LLaMA 直接采用 $\\sigma = 0.02$ 初始化 (即 init_weights 的默认值), 从源头消除了 logit 尺度过大与自内积偏置两个问题, 因此既无需针对权重绑定做特殊修正, 也无需额外乘以 $\\sqrt{d}$ 缩放。',
+      ask: '保持 $\\sigma = 1$ 不变, 只关掉「绑权重」, 首步 CE 会回到 $\\ln V$ 吗?\n为什么官方 LLaMA 既不绑权重、也不乘 $\\sqrt{d}$, 却不会出现首步 loss 异常偏高的问题?',
+      answer: '结论: 不会回到 $\\ln V$, 关掉绑权重后首步 CE 仍高达十几到二十几。\n两层原因如下:\n- 其余候选 logit 方差仍然过大: 关掉绑权重虽然消除了给输入 token 自身打出 $\\sigma \\cdot d$ 高分的自内积偏置, 但其余候选词 logit 的标准差仍为 $\\sigma \\cdot \\sqrt{d} = 1 \\times 16 = 16$。随机词之间的分差高达十几分, softmax 输出依然高度尖锐, 对真实目标词的交叉熵远高于 $\\ln V$。\n- 缩小初始化标准差才是根本解法: 把 $\\sigma$ 从 1 降到 0.02 后, 候选 logit 标准差降到 $0.02 \\times 16 \\approx 0.32$, 就算绑了权重自内积也只有 $0.02 \\times 256 \\approx 5.1$, 初始预测分布回到近似均匀状态, 首步 CE 落回 $\\ln V$ 附近。\n官方与本仓库的 LLaMA 都采用 $\\sigma = 0.02$ 初始化 (见 utils/init.py), 从源头压住了初始 logit 尺度, 因此无论是否绑定权重都不会在起步阶段浪费训练步去纠正过度自信的随机预测。',
     }"
   >
     <template #controls>
@@ -41,7 +37,7 @@
 
     <svg :viewBox="`0 0 ${W} ${H}`" role="group" aria-label="首步交叉熵随初始化标准差的变化曲线, 曲线上的圆点可拖">
       <line :x1="PAD" :x2="W - 8" :y1="yOf(lnV)" :y2="yOf(lnV)" class="ref" />
-      <text :x="W - 10" :y="yOf(lnV) - 5" class="lbl" text-anchor="end">ln V = {{ lnV.toFixed(2) }} (均匀瞎猜)</text>
+      <text :x="W - 10" :y="yOf(lnV) - 5" class="lbl" text-anchor="end">ln V = {{ lnV.toFixed(2) }} (均匀随机预测)</text>
       <polyline :points="curve" class="curve" />
       <!-- ★ 直接拖这个点改 σ: 手放在被解释的那个量上 -->
       <circle
@@ -57,12 +53,12 @@
 
     <template #stats>
       <div class="kv"><span>首步 CE (随机抽 24 组取平均)</span><b :class="ok ? 'good' : 'bad'">{{ ce.toFixed(2) }}</b></div>
-      <div class="kv"><span><Tex text="$\ln V$ (均匀瞎猜时的 CE)" /></span><b>{{ lnV.toFixed(2) }}</b></div>
+      <div class="kv"><span><Tex text="$\ln V$ (均匀随机预测时的 CE)" /></span><b>{{ lnV.toFixed(2) }}</b></div>
       <div class="kv"><span><Tex text="绑权重时「自己」的 logit $\approx \sigma \cdot d$" /></span><b>{{ tied ? (sigma * d).toFixed(1) : '— (没绑, 这一项不存在)' }}</b></div>
       <div class="kv"><span><Tex text="其余 logit 的标准差 $\sigma \cdot \sqrt{d}$" /></span><b>{{ (sigma * Math.sqrt(d)).toFixed(2) }}</b></div>
       <p class="lab-note">
-        <Tex :text="ok ? '✓ 接近 $\\ln V$: 模型从「均匀瞎猜」出发, 之后 loss 下降才说明它学到了东西。'
-              : '✗ 远高于 $\\ln V$: 模型一上来就极度自信地猜错。这时「loss 在下降」只是在纠正初始化, 不代表学会了任务。'" />
+        <Tex :text="ok ? '✓ 接近 $\\ln V$: 模型从近似均匀分布起步, 后续 loss 下降真实反映学到了语料规律。'
+              : '✗ 远高于 $\\ln V$: 模型在初始步就对错误 token 给出极高置信度, 前期 loss 下降只是在纠正初始化偏置。'" />
       </p>
       <div class="lab-note">
         <p><Tex text="简化假设: 最后一层归一化输出的 hidden 向量范数约为 $\sqrt{d}$, 且受残差连接传递影响, 其方向仍与输入 token 的 embedding 保持接近。该近似模型复现了本仓库的实测读数:" /></p>

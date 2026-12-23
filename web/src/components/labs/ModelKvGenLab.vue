@@ -5,29 +5,23 @@
 -->
 <template>
   <LabFrame
-    title="KV cache 与上下文上限 — 窗口一满, cache 作废, 之后每一步都整段重算"
-    sub="- 模拟什么: 语言模型自回归逐 token 生成过程分为两阶段: 首先一次性处理全部 P 个 prompt token (prefill 阶段), 随后每步生成 1 个新 token (decode 阶段), 共执行 N 步。KV cache 将历史 token 在各层计算出的 K 与 V 缓存起来, decode 阶段新 token 只需计算自身的 Q、K、V 并读取历史缓存, 无需重复计算前缀。但模型受上下文窗口上限 max_len 限制: 一旦序列总长度超过 max_len, 模型只能截取最近 max_len 个 token, 窗口整体左移导致各 token 的绝对位置发生变化, 原有 K/V 缓存因位置错位而失效, 只能丢弃缓存并重新执行 prefill。本实验逐步复现 generate() 中的三条执行路径: 禁用 cache、prefill (含重跑 prefill) 与常规 decode。
-- 图上是什么: 上排展示序列 token 状态格, 下排展示各生成步的计算量柱状图:
-  - 上排格子: 每格代表一个 token, p0 至 p5 为 prompt token, g0 起为新生成的 token; 鼠标悬停可查看详细状态。
-  - 格子颜色 (对应下方图例): 黄色表示本步需重新计算 K/V 的 token, 绿色表示直接从 KV cache 读取的 token, 紫色高亮表示本步刚采样出的新 token, 灰色表示尚未生成或已滑出上下文窗口的 token。
-  - 下排柱子: 每根柱子对应一个生成步, 柱高代表该步送入模型前向计算的 token 数量 (即每层执行的 K/V 投影次数); 绿柱表示仅计算 1 个新 token, 黄柱表示整段窗口重算。
-- 可以做什么: 按界面控件顺序操作:
-  - 「use_cache = True / False」: 切换是否启用 KV cache。
-  - 三根滑杆: 分别调节「prompt 长度 P」「生成 token 数 N」「上下文上限 max_len」; 修改参数后视图会自动定位至缓存首次失效的步数。
-  - 播放控件: 单步回放生成过程, 或直接点击某根柱子跳转至对应步。
-- 应该看到: 默认配置下 max_len 为 12, 而 prompt 加生成总长度为 22 个 token。结合柱状图与右侧读数可观察到:
-  - 第 1 步: 执行 prefill, 一次计算 6 个 token。
-  - 第 2 至第 7 步: 缓存命中, 每步仅计算 1 个新 token。
-  - 第 8 步起: 序列长度超过 12, 窗口每步左移并重新 prefill 全部 12 个 token, 柱高跃升至 12 并一直维持在该水平。
-  - 「本步重算 token 数」: 当前步柱子的高度。
-  - 「cache 从第几步起作废」: 除第 1 步初始 prefill 外, 第一根黄柱出现的步数。
-  - 「累计 token 前向」: 所有生成步柱高之和。
-  - 「是『cache 全程有效』的几倍」: 累计前向 token 数与理想下界 $P + N - 1$ 的比值 (后者对应 prefill 计算 P 个、后续每步仅算 1 个的全程命中情形), 1.0× 表示无额外重算开销。"
+    title="KV cache 与上下文上限 — 窗口一满, cache 作废, 后续每步都要整段重算"
+    sub="- 模拟什么: 逐步回放 generate() 在「关闭缓存」「首次与窗口溢出重跑 prefill」「常规单步 decode」三条分支下的每步前向 token 数, 观察序列总长超过上下文上限 max_len 时缓存为何失效重算。
+  对应 llm_models/utils/generation.py 中的 GenerationMixin.generate。
+- 图上是什么: 上排展示整条序列每个 token 的状态方格, 下排展示每个生成步的前向计算量柱状图:
+  - 上排 token 状态格: p0 起是输入 prompt, g0 起是新生成的 token; 黄色表示本步重新计算 K/V, 绿色表示直接读取缓存, 紫色表示本步刚采样出的新 token, 灰色表示尚未生成或已滑出窗口。
+  - 下排步进柱状图: 每根柱子对应一个生成步, 柱高是这一步送入模型前向计算的 token 数; 绿色柱子代表单步只算 1 个新 token, 黄色柱子代表整段窗口重跑 prefill。
+- 可以做什么: 动手试三件事:
+  - 点击顶部按钮切换「use_cache = True / False」, 对比开启与关闭缓存时的柱高形态与累计前向次数。
+  - 拖动「prompt 长度 P」「生成 token 数」与「上下文上限 max_len」三根滑杆 (参数改动后会自动停在缓存首次失效的那一步)。
+  - 用播放条单步回放生成过程, 或直接点击任意一根柱子跳到对应步查看上方 token 状态。
+- 应该看到: 默认配置 ($P = 6$、生成 16 个 token、$\text{max\_len} = 12$) 下, 第 1 步 prefill 计算 6 个 token, 第 2 至第 7 步命中缓存每步只算 1 个 token。
+  从第 8 步起序列超过 12, 窗口每左移一格都会让保留 token 的位置坐标整体平移, 旧缓存作废并触发 12 个 token 的整段重算, 右侧「累计 token 前向」从理想下界 21 次涨到 120 次。"
     module="llm_models/utils/generation.py"
     run="python -m llm_models.run_models.language_models.llama.infer_llama"
     :challenge="{
-      ask: '当 $P = 6$、生成 token 数为 16、$\\text{max\\_len} = 12$ 时, 累计需要 120 次 token 前向计算。请先思考: max_len 至少需要调至多少, 后续 decode 步的柱高才能全部保持为 1? 此时的累计 token 前向次数是多少?',
-      answer: '答案: max_len 至少需要设为 21, 此时累计 token 前向次数为 21。\n- 为什么临界值是 21: 到最后一步 (第 16 步) 开始时, 序列中已有 6 个 prompt token 与 15 个已生成 token, 合计 21 个 token; 此时缓存中存有前 20 个位置的 K/V, 再送入第 21 个位置的 token 恰好占满 21 个位置。只要 max_len 不小于 21, 上下文窗口就无需左移裁剪。\n- 窗口充足且启用 cache: 仅在第 1 步 prefill 6 个 token, 后续 15 步每步计算 1 个 token, 累计 $6 + 15 = 21$ 次。\n- 窗口充足但禁用 cache (切换「use_cache = False」观察): 每步均需重算完整前缀, 从第 1 步的 6 个递增至第 16 步的 21 个, 累计 $6 + 7 + \\dots + 21 = 216$ 次, 约为启用 cache 的 10 倍, 且差距随生成长度呈平方级扩大。\n- $\\text{max\\_len} = 12$ 且启用 cache (默认配置): 累计 120 次。\n  - 前 7 步: 第 1 步 prefill 6 个加 6 次 decode 各 1 个, 小计 12 次。\n  - 第 8 步起: 序列长度超过 12, 后续 9 步每步均需对最近 12 个 token 重新执行 prefill, 小计 108 次。\n窗口满载后 cache 失效的原因如下:\n1. 序列长度一旦超过 12, 模型仅保留最近 12 个 token, 窗口整体左移一格。\n2. 窗口内各 token 的绝对位置索引随之改变, RoPE 旋转角度与位置强绑定而全部错位, 原有 K/V 缓存无法直接复用。\n3. generate() 只能丢弃旧缓存并重新执行 prefill, 计算复杂度退化回无缓存状态。\n因此生产推理系统要么严格限制序列不超出上下文窗口, 要么采用滑动窗口注意力 (SWA) 配合滚动缓存机制。',
+      ask: '保持 $P = 6$、生成 token 数为 16: 默认 $\\text{max\\_len} = 12$ 时累计需要 120 次 token 前向计算。\nmax_len 至少要调到多少, 后续 decode 步的柱高才能全程保持为 1? 此时的累计 token 前向次数是多少?',
+      answer: '结论: max_len 至少要调到 21, 此时后续 decode 步全程只算 1 个 token, 累计 token 前向次数降为 21。\n三种情形的计算量对比如下:\n- 为什么临界值是 21: 到最后一步 (第 16 步) 开始时, 序列里共有 6 个 prompt token 加前 15 步已生成的 token, 合计 21 个位置 (缓存中已有 20 条历史 K/V, 本步再送入第 21 个 token)。只要 $\\text{max\\_len} \\ge 21$, 全程都不会触发窗口截断左移。\n- 窗口充足且开启 cache ($\\text{max\\_len} \\ge 21$): 第 1 步 prefill 算 6 个, 后续 15 步每步算 1 个, 累计 $6 + 15 = 21$ 次。\n- 窗口充足但关闭 cache (切到 use_cache = False): 每步都要把当前完整前缀重算一遍, 从 6 一直递增到 21, 累计 $6 + 7 + \\dots + 21 = 216$ 次, 差距随生成长度呈平方级拉大。\n- 窗口不足 ($\\text{max\\_len} = 12$, 开启 cache): 前 7 步累计 $6 + 6 \\times 1 = 12$ 次; 第 8 步起窗口每步左移一格, 窗口内保留 token 的绝对位置与 RoPE 旋转角全部错位、深层特征也耦合了被移出的首词, 后续 9 步每步都要重跑 12 个 token 的 prefill, 合计 $12 + 9 \\times 12 = 120$ 次。',
     }"
   >
     <template #controls>
@@ -60,7 +54,7 @@
         @click="stepper.step.value = s"
       ><i>{{ f.computed }}</i></button>
     </div>
-    <p class="axis-cap">每根柱子 = 一步; 高度 = 这一步喂进模型的 token 数 (= 每层 K/V 投影次数) · 绿柱只喂 1 个, 黄柱整段重算 · 点柱子跳转</p>
+    <p class="axis-cap">每根柱子 = 一步; 高度 = 这一步送入模型的 token 数 (= 每层 K/V 投影次数) · 绿色柱子只送 1 个, 黄色柱子整段重算 · 点击柱子可跳转</p>
 
     <template #stats>
       <div class="kv"><span>本步重算 token 数 (有 cache 时理想是 1)</span><b :class="now.computed === 1 ? 'good' : stepper.step.value > 0 ? 'bad' : ''">{{ now.computed }}</b></div>

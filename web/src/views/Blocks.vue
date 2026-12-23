@@ -3,22 +3,27 @@
     <h1 class="page-title">Block 组装器</h1>
     <div class="page-subtitle lead-group">
       <p>
-        现代 Transformer 模型由几十个结构相同的编码或解码 block 堆叠而成。每个 block 包含注意力 (attn) 与前馈网络 (ffn) 两个子层, 各自搭配归一化层 (norm), 并由位置编码 (pos) 为注意力机制注入 token 的序列位置信息。
-        本仓库在架构设计上的核心抽象在于: <strong>不同主流模型之间的架构差异几乎全部收敛在构造参数 (即实例化 block 时传入的子模块组件) 上, 极少需要重写底层骨架类</strong>。
+        现代 Transformer 模型由几十个结构相同的 block 堆叠而成。每个 block 包含注意力 (attn) 与前馈网络 (ffn) 两个子层, 各自搭配归一化层 (norm), 并由位置编码 (pos) 为注意力注入序列位置关系。
       </p>
       <p>
-        在下方零件库的四个槽位中各选一项, 即可查看对应的主流模型架构。底层通用骨架仅有一份实现:
+        本仓库在代码组织上的核心设计是: <strong>不同主流模型的架构差异几乎都收敛在构造参数 (实例化 block 时传入的子模块组件) 上, 很少需要重写底层骨架类</strong>。
+      </p>
+      <p>
+        在下方零件库的四个槽位中各选一项, 就能拼出对应的主流模型架构。底层通用骨架只有一份实现:
         <RepoLink path="llm_models/layers/core/blocks.py:PreLNBlock" label="llm_models/layers/core/blocks.py::PreLNBlock(attn, ffn, norm_cls)" tiny />。
       </p>
     </div>
 
     <ChapterIntro
-      tldr="现代大语言模型由几十层结构相同的 Pre-LN Block 堆叠而成: 残差主干一路只做加法, 让梯度无损传回底层; 注意力与前馈网络作为旁路分支接在归一化之后。本仓库只写了一份通用的 PreLNBlock 骨架, 把注意力、前馈网络和归一化做成可插拔的构造参数——从 GPT-3、LLaMA 到 DeepSeek-V3, 本质上都是同一副骨架换上了不同代的零件组合。"
-      question="既然主流模型之间的核心差异仅在于 4 个构造参数, 阅读 N 个模型的架构源码是否就可以简化为对照 N 张零件配置表?"
+      tldr="- Pre-LN 残差主干: 现代大模型由几十层结构相同的 Pre-LN Block 堆叠而成。
+  残差主干全程只做加法, 让反向梯度无损传回底层; 注意力与前馈网络作为旁路分支接在归一化之后。
+- 统一可插拔骨架: 本仓库只写了一份通用的 PreLNBlock, 把注意力、前馈网络和归一化做成可插拔构造参数。
+  从 GPT-3、LLaMA 到 DeepSeek-V3, 都是同一副残差骨架换上不同代的零件组合。"
+      question="既然主流模型之间的核心差异只在这 4 个构造参数上, 阅读 N 个模型的架构源码能不能简化成对照 N 张零件配置表?"
       :goals="[
-        '将主流 Transformer 模型拆解并映射为 PreLNBlock 的四个槽位配置',
-        '阐明 Pre-LN 为何能让深层网络无需依赖精细的学习率 warmup 即可稳定训练',
-        '在 LLaMA、Mixtral 与 DeepSeek 的源码中快速定位组件替换对应的构造逻辑',
+        '把主流 Transformer 模型拆解为 PreLNBlock 的四个槽位配置',
+        '说清 Pre-LN 为什么能让几十层深网络不必依赖苛刻的学习率 warmup 就能稳定训练',
+        '在 LLaMA、Mixtral 与 DeepSeek 的源码里快速定位组件替换对应的构造逻辑',
       ]"
       :codes="[
         { path: 'llm_models/layers/core/blocks.py', label: 'blocks.py · PreLNBlock' },
@@ -54,27 +59,29 @@
       <div class="card">
         <h3>数据流 · {{ isPostLn ? 'Post-LN' : 'Pre-LN' }} Block <span class="tag">{{ modelMatch.name }}</span></h3>
         <p class="desc">
-          图上是什么: 自上而下展示隐状态张量流经单个 block 的计算路径, 入口为 x (in), 出口为 y (out); 张量形状 [B, T, D] 对应 batch 大小 B、序列长度 T 与隐藏维 D。
-          高亮竖线表示残差主干, 主干上仅包含逐元素加法节点「+」; 两个子层作为旁路分支从主干引出, 计算完成后加回主干。
+          图上是什么: 自上而下展示隐状态流经单个 block 的计算路径, 入口为 x (in), 出口为 y (out); 形状 [B, T, D] 对应 batch 大小 B、序列长度 T 与隐藏维 D。
+        </p>
+        <p class="desc" style="margin-top: 6px;">
+          高亮竖线是残差主干, 主干上只有逐元素加法节点「+」; 两个子层作为旁路分支从主干引出, 算完后再加回主干。
         </p>
         <ul class="desc pts">
           <li>
-            <b>Pre-LN:</b> 归一化层仅作用于送入旁路分支的输入副本, 残差流从入口直通出口且仅经过加法运算。
-            反向传播时加法算子将梯度原样回传, 从而形成一条不受归一化重缩放影响的恒等梯度通路直达模型底层 (Xiong et al., 2020)。
+            <b>Pre-LN:</b> 归一化只作用在送入旁路分支的输入副本上, 残差主干从入口直通出口且只做加法。
+            反向传播时加法算子把梯度原样传回, 形成一条不受归一化重缩放影响的恒等梯度通路直达底层 (Xiong et al., 2020)。
           </li>
           <li>
-            <b>分支:</b> attention 与 FFN 均位于旁路分支, 计算结果以残差增量形式累加回主干; 归一化不会原地覆盖主干上的隐状态 x。
+            <b>旁路分支:</b> attention 与 FFN 都在旁路分支上, 输出作为增量加回主干; 归一化不会原地改写主干上的隐状态 x。
           </li>
           <li>
-            <b>Post-LN:</b> 将 norm 槽位切换为 Post-LN 后, 拓扑连线随之改变: 子层输出先与残差相加, 再在主干上执行归一化。反向梯度每经过一个主干 norm 节点都会被重缩放一次, 数十层累积后容易引发梯度失衡甚至训练发散,
-            因此必须配合精细的学习率 warmup 才能稳定启动训练。
+            <b>Post-LN:</b> 把 norm 槽位切成 Post-LN 后, 接线方式随之改变: 子层输出先加回主干, 再在主干上做归一化。
+            反向梯度每穿过一个主干 norm 都会被重缩放一次, 几十层累积后容易造成层间梯度失衡, 必须配合精细的学习率 warmup 才能稳定起步。
           </li>
         </ul>
         <p class="desc" style="margin-top: 6px;">可以做什么:</p>
         <ul class="desc pts" style="margin-bottom: 16px;">
-          <li>在左侧切换不同槽位的组件, 观察图中对应子层节点的名称与注释同步更新。</li>
-          <li>将归一化切换为 Post-LN, 对比残差主干上新增的两个归一化节点及其拓扑变化。</li>
-          <li>拖拽画布平移视图, 或点击子层分组框折叠与展开内部节点。</li>
+          <li>在左侧切换四个槽位的零件, 观察图中子层节点的名称与注释同步变化。</li>
+          <li>把归一化切成 Post-LN, 对比残差主干上多出的两个归一化节点与接线变化。</li>
+          <li>拖拽画布平移视图, 或点击子层外框折叠和展开内部节点。</li>
         </ul>
 
         <DagView v-bind="blockDag" />
@@ -139,10 +146,8 @@
     <section class="section">
       <h2>内部矩阵变换</h2>
       <div class="lead-group">
-        <p>
-          展开当前所选组件的内部计算图与权重矩阵维度。每个计算步骤均同时标注符号张量形状 (如 [B, T, D] 分别代表 batch 大小 B、序列长度 T 与隐藏维 D) 以及当前超参数下的具体维度数值。
-          拖动面板中的维度滑杆, 所有张量尺寸与参数统计将实时同步更新。
-        </p>
+        <p>展开当前所选组件的内部计算图与权重矩阵尺寸。每一步都同时标出符号形状 (如 [B, T, D]) 和当前超参数下的具体维度数值。</p>
+        <p>拖动面板里的维度滑杆, 所有张量尺寸与参数量统计都会实时更新。</p>
         <p>
           源码:
           <RepoLink path="llm_models/layers/core/{attention,feedforward,normalization,position_encoding}.py" label="llm_models/layers/core/{attention,feedforward,normalization,position_encoding}.py" tiny />。
@@ -156,25 +161,28 @@
       <h2>组件之外的关键细节: 权重初始化</h2>
       <div class="lead-group">
         <p>
-          未经训练的初始语言模型应当在词表上呈近似均匀分布预测, 即每个词的预测概率约为 1/V (V 为词表大小)。
-          此时交叉熵损失 CE 的理论基准等于 <Tex text="$\ln V$" />; 当词表大小 V 为 1000 时约为 6.91, 正常初始化模型的首步 loss 应当落在该数值附近。
+          刚建好、未经训练的语言模型应当在词表上给出近似均匀的概率预测, 每个词的概率约为 1/V (V 为词表大小)。
         </p>
         <p>
-          一个典型的工程隐患出现在权重绑定场景中: LLaMA 将输出投影层 lm_head 与输入词嵌入共享同一权重矩阵以节省参数, 若输入嵌入直接沿用 <span class="mono">nn.Embedding</span> 默认的
-          <Tex text="$\mathcal{N}(0, 1)$" /> 初始化 (<Tex text="$\sigma = 1$" />), 首步损失便会严重异常。
+          此时交叉熵损失 CE 的理论基准为 <Tex text="$\ln V$" />; 词表大小 V 为 1000 时约为 6.91, 正常初始化模型的第 1 步 loss 应该落在这个数值附近。
         </p>
-        <p>具体成因如下:</p>
+        <p>
+          一个常见的工程隐患出现在权重绑定场景中: 本仓库的 LLaMA 实现让输出头 lm_head 与输入词嵌入共享同一权重矩阵以节省参数, 若输入嵌入直接沿用 <span class="mono">nn.Embedding</span> 默认的 <Tex text="$\mathcal{N}(0, 1)$" /> 初始化 (<Tex text="$\sigma = 1$" />), 第 1 步 loss 就会严重异常:
+        </p>
         <ol class="pts">
-          <li>残差主干全程执行加法累加, 初始阶段顶层输出的隐状态方向仍由输入 token 自身的嵌入向量主导。</li>
-          <li>lm_head 通过计算顶层归一化隐状态与词表各词嵌入的内积生成 logits: 与输入 token 自身嵌入的内积高达约 <Tex text="$\sigma\cdot d$" /> (d 为隐藏维宽度), 而与其他词嵌入的内积仅为 <Tex text="$\sigma\sqrt{d}$" /> 量级。</li>
-          <li>这导致模型在初始步便以极高置信度预测「下一个词等于当前输入词本身」, 而真实目标标签几乎不会是当前词自身。</li>
+          <li>残差主干全程做加法累加, 初始阶段顶层输出的隐状态方向仍由输入 token 自身的嵌入向量主导。</li>
+          <li>lm_head 用顶层归一化隐状态与词表各词嵌入做内积算 logits: 与输入 token 自身嵌入的内积高达约 <Tex text="$\sigma\cdot d$" /> (d 为隐藏维宽度), 与其他词的内积只有 <Tex text="$\sigma\sqrt{d}$" /> 量级。</li>
+          <li>模型在第 1 步就会以极高置信度预测「下一个词等于当前输入词本身」, 而真实目标几乎不会是当前词自己。</li>
         </ol>
         <ul class="pts">
           <li><b><Tex text="$\sigma = 1$" />:</b> 当 d 为 256、V 为 1000 时, 首步 CE 高达 <strong class="mono">258</strong>, 约为理论值 <Tex text="$\ln 1000 = 6.91$" /> 的 37 倍。</li>
-          <li><b><Tex text="$\sigma = 0.02$" />:</b> 本仓库在 utils/init.py 中统一将所有 Linear 与 Embedding 初始化为 <Tex text="$\mathcal{N}(0, 0.02^2)$" />, 修正后 LLaMA 首步 CE 回归至 <strong class="mono">7.07</strong> (llama 目录 README 实测值为 7.073, 与理论值 <Tex text="$\ln V = 6.908$" /> 仅相差 0.17)。</li>
+          <li><b><Tex text="$\sigma = 0.02$" />:</b> 本仓库在 utils/init.py 中把所有 Linear 与 Embedding 统一初始化为 <Tex text="$\mathcal{N}(0, 0.02^2)$" />, 修正后 LLaMA 首步 CE 回到 <strong class="mono">7.07</strong> (llama 目录 README 实测为 7.073, 与 <Tex text="$\ln V = 6.908$" /> 只差 0.17)。</li>
         </ul>
         <p>
-          此类初始化缺陷在训练初期极具隐蔽性, 因为损失曲线依然会快速下降; 但前期的优化步主要消耗在纠正「对自身打高分」的初始偏置上, 而非学习真实的语言规律。可在下方实验台中调节 <Tex text="$\sigma$" /> 验证这一现象。
+          这类初始化问题在训练初期很隐蔽, 因为 loss 曲线看起来仍在快速下降。
+        </p>
+        <p>
+          但前期的更新步其实都花在纠正「给自己打高分」的初始偏置上, 而不是在学语言规律。可以在下方初始化实验台中拖动 <Tex text="$\sigma$" /> 验证这一现象。
         </p>
       </div>
     </section>
@@ -216,17 +224,17 @@ const nextChapter = { name: learningPath[at + 1].route, label: `下一章 · ${l
 // 演进逻辑链: 每步的 pain 是上一步 fix 留下的窟窿
 const evoSteps = [
   { name: 'Post-LN', year: 2017, color: 'var(--text-muted)',
-    pain: '(原点) 数十层网络堆叠时, 反向传播梯度需从顶层传回底层, 逐层连乘极易引发梯度爆炸或消失',
-    fix: '子层输出与残差相加后再执行 LayerNorm。由于归一化层位于残差主干上, 梯度每经一层都会被重缩放一次, 必须依赖精细的学习率 warmup 才能避免训练初期发散' },
+    pain: '(原点) 几十层网络堆叠后, 反向梯度要从顶层传回底层, 逐层连乘很容易引发梯度爆炸或消失',
+    fix: '子层输出加回残差后再做 LayerNorm; 但归一化层在残差主干上, 梯度每过一层就被重缩放一次, 必须依赖精细的学习率 warmup' },
   { name: 'Pre-LN', color: 'var(--accent)',
-    pain: 'Post-LN 一旦缺乏精细 warmup 极易训练发散, 网络越深超参数越难调优',
-    fix: '将归一化移入旁路分支, 仅对送入 attn 与 FFN 的副本做归一化, 残差主干只保留加法运算, 使反向梯度沿恒等通路无损直达底层' },
+    pain: 'Post-LN 缺少精细 warmup 就容易训练发散, 层数越深超参数越难调',
+    fix: '把归一化移进旁路分支, 只对送入 attn 和 FFN 的副本做归一化; 残差主干只保留加法, 让反向梯度沿恒等通路无损传回底层' },
   { name: 'LLaMA 换零件', year: 2023, color: 'var(--left)',
-    pain: 'Pre-LN 残差骨架定型后, 进一步提升参数效率与训练稳定性的空间转向内部子层',
-    fix: '用 RMSNorm 替代 LayerNorm (省去均值中心化与偏置参数, 仅按均方根缩放), 用带门控分支的 SwiGLU 替代传统 FFN, 底层残差骨架保持不变' },
+    pain: 'Pre-LN 残差骨架定型后, 继续提升参数效率与训练稳定性的空间转向内部子层',
+    fix: '用 RMSNorm 替代 LayerNorm (省去均值中心化与偏置), 用带门控分支的 SwiGLU 替代传统 FFN, 底层残差骨架保持不变' },
   { name: 'PreLNBlock', color: 'var(--right)',
-    pain: '每替换一个子层组件就复制整套模型代码, 导致大量冗余且掩盖了真实的架构差异',
-    fix: '将 Pre-LN 残差骨架固定为通用类, 把 attn、ffn、norm 与 pos 抽象为可插拔构造参数, 定义新模型即声明一张组件配置表' },
+    pain: '每换一个子层组件就复制整套模型代码, 既产生大量冗余, 也掩盖了真实的架构差异',
+    fix: '把 Pre-LN 残差骨架写成通用类, 把 attn、ffn、norm 与 pos 作为可插拔构造参数, 定义新模型只需传入一组零件实例' },
 ]
 
 const inspectorTab = ref('attn')

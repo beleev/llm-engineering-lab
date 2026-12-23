@@ -6,7 +6,10 @@
         把大模型接成可靠运行的 Agent, 核心工程不在那十几行循环, 而在外围的控制面: 工具参数怎么校验、高危命令怎么拦截、长对话怎么压缩、中断后怎么恢复。
       </p>
       <p>
-        为了把这些控制机制单独拆出来验证, <RepoLink path="llm_agent/" label="llm_agent/" tiny /> 默认使用确定性的 <code class="inline">RuleBasedLLM</code> 代替真实 API, 让每个模块都能用 <code class="inline">assert</code> 精确检验行为; 权限模式、hook 事件、<code class="inline">mcp__server__tool</code> 命名与消息结构均对齐 Claude Code。
+        为了把这些控制机制单独拆出来验证, <RepoLink path="llm_agent/" label="llm_agent/" tiny /> 默认使用确定性的 <code class="inline">RuleBasedLLM</code> 代替真实 API, 让每个模块都能用 <code class="inline">assert</code> 精确检验行为。
+      </p>
+      <p>
+        权限模式、hook 事件、<code class="inline">mcp__server__tool</code> 命名与消息结构均对齐 Claude Code。
       </p>
     </div>
 
@@ -33,7 +36,8 @@
     <section class="section">
       <h2>1. 应用层依赖链</h2>
       <div class="lead-group">
-        <p>从「单轮生成文本」到「稳定把长任务做完」, 中间多出来的全是确定性的控制层: 先跑通最小循环, 再逐层叠上工具、权限、上下文管理、扩展接口、状态持久化与子智能体隔离。</p>
+        <p>从「单轮生成文本」到「稳定把长任务做完」, 中间多出来的全是确定性的外围控制层。</p>
+        <p>先跑通最小循环, 再逐层叠上工具注册、权限门、上下文预算、扩展接口、状态持久化与子智能体隔离。</p>
       </div>
       <EvolutionChain
         title="从 completion 到 mini Agent harness"
@@ -43,9 +47,9 @@
     </section>
 
     <section class="section">
-      <h2>2. Agent harness 的六个核心状态账本</h2>
+      <h2>2. Agent harness 的六个核心控制组件</h2>
       <p class="lead">
-        阅读 Agent 工程源码时, 核心不在于单次模型推理调用, 而在于定位以下六个状态与策略账本的维护位置及其交互顺序。
+        阅读 Agent 工程源码时, 重点不在单次模型推理调用, 而在看清以下六个状态与策略组件的维护位置和调用顺序。
       </p>
       <div class="grid grid-3">
         <div v-for="p in primitives" :key="p.name" class="card primitive-card">
@@ -63,7 +67,7 @@
         <p>本代码库用极简的确定性替身 <code class="inline">RuleBasedLLM</code> 隔离外部 API 波动, 以凸显系统内部的职责切分:</p>
         <ul class="pts">
           <li><b>模型层:</b> 负责根据当前对话上下文决策「下一步请求哪个动作或给出最终回复」, 本质上是概率性推理。</li>
-          <li><b>harness 层:</b> 负责裁决「该动作是否允许执行、参数是否合法、执行结果如何记入状态账本」, 全程由确定性代码保障。</li>
+          <li><b>harness 层:</b> 负责裁决「该动作是否允许执行、参数是否合法、执行结果如何写入会话记录」, 全程由确定性代码保障。</li>
         </ul>
         <p>任何涉及权限控制、命令拦截与密钥保护的安全边界, 都必须落实在确定性的 harness 层, 绝不能依赖模型自觉遵守提示词约束。</p>
       </div>
@@ -72,14 +76,14 @@
           <h3>模型负责选择动作 <span class="tag">概率性决策</span></h3>
           <pre class="code">{{ modelSide }}</pre>
           <p class="hint">
-            替换为真实大模型 API 时, 此处即对应原生 tool calling 返回的结构化调用请求。下游的工具参数校验、权限门评估与结果落盘代码无需任何改动, 因为主循环对模型接口的唯一契约就是 <code class="inline">next()</code>。
+            替换为真实大模型 API 时, 此处对应原生 tool calling 返回的结构化调用请求。主循环对模型接口的唯一要求是实现 <code class="inline">next()</code>, 下游的参数校验、权限门与持久化代码无需改动。
           </p>
         </div>
         <div class="card">
           <h3>harness 负责执行边界 <span class="tag">确定性控制</span></h3>
           <pre class="code">{{ harnessSide }}</pre>
           <p class="hint">
-            系统能否可靠拦截高危动作、控制上下文长度、在中断后精确恢复会话以及在事后逐行审计复盘, 完全取决于这段外围控制流。
+            系统能否可靠拦截高危命令、控制上下文长度、在中断后恢复会话并在事后逐行审计, 完全取决于这段确定性的外围控制流。
           </p>
         </div>
       </div>
@@ -121,10 +125,14 @@
 
     <section class="section">
       <h2>5. full_loop · 对齐 Claude Code 架构的最小集成闭环</h2>
-      <p class="lead">
-        <RepoLink path="llm_agent/full_loop/demo.py" label="full_loop/demo.py" tiny /> 将本阶段全部控制机制组装进同一个 <code class="inline">Agent</code> 实例:
-        向量检索、笔记写入、按需加载的 Skill、文档抓取、Shell 命令、子智能体委托 (<code class="inline">delegate</code>) 与外部 MCP 工具统一接入同一条权限、审计与安全护栏执行流水线。
-      </p>
+      <div class="lead-group">
+        <p>
+          <RepoLink path="llm_agent/full_loop/demo.py" label="full_loop/demo.py" tiny /> 将本阶段的核心控制机制组装进同一个 <code class="inline">Agent</code> 实例。
+        </p>
+        <p>
+          向量检索、笔记写入、按需加载的 Skill、文档抓取、模拟 Shell、子智能体委托 (<code class="inline">delegate</code>) 与外部 MCP 工具统一接入同一条权限、审计与安全护栏流水线。
+        </p>
+      </div>
       <div class="grid grid-2" style="gap: 16px;">
         <div class="card">
           <h3>系统组装入口 <span class="tag">main</span></h3>
@@ -185,14 +193,15 @@ const lastModule = agentModules.filter((m) => /^m\d+$/.test(m.id)).at(-1).id
 const tldr = `Agent 系统的运行核心是一个多轮交互主循环:
 1. 模型读取当前对话历史 messages 与可用工具 Schema, 决定发起工具调用或输出最终回复。
 2. 宿主程序校验并执行工具调用, 将结构化的执行结果追加回对话历史。
-3. 再次将更新后的历史交由模型推理, 循环往复直至任务收敛。
-这一核心循环本身仅有十余行代码, 从 m01 到 ${lastModule} 主干结构保持不变; 系统的安全性与工程可靠性取决于环绕在主循环外围的六道确定性边界:
-- 工具注册表: 限定模型可选择的合法动作集合并校验入参结构。
-- 权限门: 在工具实际执行前按规则优先级与权限模式完成放行或拦截裁决。
-- 上下文与记忆管理: 按需检索外部记忆文件, 并在历史逼近窗口上限时清理陈旧结果或生成摘要压缩。
-- 生命周期 hooks: 在工具调用前后等固定事件点注入确定性的审计、拦截与参数改写逻辑。
-- JSONL 会话持久化: 以仅追加方式记录完整对话轨迹, 支持进程中断后恢复上下文。
-- 子智能体隔离: 将高噪声子任务委托给拥有独立上下文的子 Agent 执行, 仅向父级返回精简摘要。`
+3. 再次将更新后的历史交由模型推理, 循环往复直至任务结束。
+这一核心循环本身只有十几行代码, 从 m01 到 ${lastModule} 主干结构保持不变。
+系统的安全性与工程可靠性, 取决于环绕在主循环外围的六道确定性边界:
+- 工具注册表: 限定模型可调用的合法动作集合, 并在执行前校验入参结构。
+- 权限门: 在工具实际执行前, 按规则优先级与权限模式裁决放行、询问或拒绝。
+- 上下文与记忆管理: 按需检索外部记忆文件; 历史逼近窗口预算时先清理旧工具输出, 再做摘要压缩。
+- 生命周期 hooks: 在工具调用前后等固定节点挂载确定性函数, 执行审计、拦截或参数改写。
+- JSONL 会话持久化: 以仅追加方式落盘对话消息, 支持进程中断后恢复历史上下文。
+- 子智能体隔离: 将高噪声子任务委托给独立上下文的子 Agent 执行, 父级只接收简短摘要。`
 
 const agentChain = [
   {
@@ -243,7 +252,7 @@ const primitives = [
   {
     name: 'Transcript',
     tag: 'messages',
-    desc: '采用与 Messages API 一致的 content block 消息结构: assistant 消息发出带唯一 id 的 tool_use 请求, 执行结果封装为携带相同 tool_use_id 的 tool_result 放入下一条 user 消息完成配对。',
+    desc: '采用与 Messages API 一致的 content block 结构。assistant 发出带唯一 id 的 tool_use, 执行结果封装为同 id 的 tool_result 放入下一条 user 消息配对。',
     file: 'llm_agent/core/schema.py',
     code: `Message("user", prompt)
 Message("assistant", [{"type": "tool_use", "id": "toolu_0001", ...}])
@@ -252,7 +261,7 @@ Message("user", [{"type": "tool_result", "tool_use_id": "toolu_0001", ...}])`,
   {
     name: 'Tool Pool',
     tag: 'actions',
-    desc: '工具注册表维护模型可调用的全部合法动作集合, 统一导出参数 Schema 并作为工具参数校验与分发执行的唯一入口。',
+    desc: '维护模型可调用的合法动作集合, 统一导出参数 JSON Schema, 并作为入参校验与分发执行的唯一入口。',
     file: 'llm_agent/core/tools.py',
     code: `tools = ToolRegistry([
     CalculatorTool(),
@@ -263,7 +272,7 @@ Message("user", [{"type": "tool_result", "tool_use_id": "toolu_0001", ...}])`,
   {
     name: 'Permission',
     tag: 'guard',
-    desc: '权限门在工具实际执行前按 deny、ask、allow 规则优先级及权限模式兜底策略完成裁决, 且评估对象为经 pre_tool_use 钩子改写后的最终调用参数。',
+    desc: '在工具执行前按 deny、ask、allow 优先级及权限模式完成裁决, 评估对象是经 pre_tool_use 改写后的最终调用。',
     file: 'llm_agent/core/permissions.py',
     code: `final = pre_hook.updated_call or call
 outcome = permissions.evaluate(final, tool)  # 评估改写后的调用
@@ -273,7 +282,7 @@ if not outcome.allowed:
   {
     name: 'Memory',
     tag: 'context',
-    desc: '长期记忆以普通 .md 文件形式存储并按当前查询相关性动态检索注入上下文; 当字符总量超出预算时, 先清理早期轮次的工具返回内容, 仍超限时再调用模型生成对话摘要。',
+    desc: '长期记忆存为普通 .md 文件并按当前查询动态检索注入。超出字符预算时先清理早期工具输出, 仍超限时再调用模型生成摘要。',
     file: 'llm_agent/core/memory.py',
     code: `base += memory_messages(memory, prompt)
 view = clear_tool_results(messages, keep_last=1)
@@ -282,7 +291,7 @@ if total_chars(view) > budget: compact()   # 模型写摘要`,
   {
     name: 'Hooks',
     tag: 'policy',
-    desc: '通过在 pre_tool_use、post_tool_use 等固定生命周期节点挂载确定性回调函数, 将安全拦截、参数改写与日志审计从模型 prompt 中彻底剥离。',
+    desc: '在 pre_tool_use、post_tool_use 等固定生命周期节点运行确定性回调函数, 把安全拦截、参数改写与日志审计从模型 prompt 中剥离。',
     file: 'llm_agent/core/hooks.py',
     code: `hooks.register("pre_tool_use", block_secret_shell)
 hooks.register("post_tool_use", audit_tool_result)`,
@@ -290,7 +299,7 @@ hooks.register("post_tool_use", audit_tool_result)`,
   {
     name: 'Persistence',
     tag: 'resume',
-    desc: '采用仅追加写入的 JSONL 文件持久化每一条会话消息; 重启恢复时仅加载历史对话记录, 不自动继承上一会话临时授予的高风险权限。',
+    desc: '用仅追加的 JSONL 文件记录每条会话消息。重启恢复时只读回历史对话消息, 不继承上一会话的临时高风险授权。',
     file: 'llm_agent/core/persistence.py',
     code: `store.append(message)
 messages = store.load()   # load_history=True`,

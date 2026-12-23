@@ -3,25 +3,26 @@
     <h1 class="page-title">规模化训练 · 把单机训练循环拆解为分布式系统</h1>
     <div class="page-subtitle lead-group">
       <p>
-        <RepoLink path="llm_train/" label="llm_train/" tiny /> 使用 numpy 小张量复现分布式训练框架中的核心机制。这里用 Python 列表中的单个元素模拟一个 rank (分布式训练中的单个计算进程与设备), 使跨卡通信与数据分片的每一步都在内存中直接可见。
+        <RepoLink path="llm_train/" label="llm_train/" tiny /> 用 numpy 小张量复现分布式训练框架的核心机制。
+        代码里用 Python 列表的每个元素模拟一个 rank (即分布式训练中的单个计算进程与设备), 让跨卡通信与张量分片的每一步都在内存里直接可见。
       </p>
       <p>
-        每个演示脚本末尾都通过 <code class="inline">assert</code> 做数值对齐校验: 无论如何切分 batch、模型层、优化器状态或降低计算精度, 从 <code class="inline">loss</code>、<code class="inline">grad</code> 到 <code class="inline">update</code> 的计算结果都必须与单卡基线严格一致。
+        每个演示脚本末尾都用 <code class="inline">assert</code> 做数值对齐校验: 无论怎样切分 batch、网络层、模型状态或降低计算精度, 算出的 <code class="inline">loss</code>、<code class="inline">grad</code> 和参数更新都必须与单卡基线一致。
       </p>
     </div>
 
     <ChapterIntro
-      tldr="单张显卡的显存容量与算力吞吐都不足以独立完成大模型训练, 规模化训练的核心是将单次训练任务沿四个维度拆分到多张设备上协同执行:
-        - 切分 batch: 各卡并行处理不同样本子集, 同步聚合梯度。
-        - 切分模型参数: 按层内矩阵维度或层间阶段拆分权重, 分摊模型本体与激活显存。
-        - 切分优化器状态: 将参数、梯度与动量分片存储在不同设备上, 消除冗余副本。
-        - 切分序列长度: 将长上下文沿序列维拆分到多卡协同计算。
-        本阶段对每一种切分策略均通过 assert 校验其计算得到的梯度与参数更新同单卡基线严格等价。"
-      question="面对显存溢出或吞吐不足时, 应当如何选择切分 batch、切分权重矩阵、切分模型层或切分优化器状态?"
+      tldr="单张显卡的显存容量和算力吞吐都不足以独立训完大模型, 规模化训练把单步任务沿四个维度拆到多张卡上协同执行:
+        - 切分 batch: 多卡并行处理不同样本分片, 同步归约平均梯度。
+        - 切分模型参数: 按层内矩阵行列 (TP) 或层间阶段 (PP) 拆分权重, 分摊模型与激活显存。
+        - 切分模型状态: 把参数、梯度和优化器状态分片存到不同卡上 (ZeRO), 消除重复副本。
+        - 切分序列长度: 把长上下文沿序列维拆到多张卡上协同计算注意力。
+        本阶段每种切分方案都通过 assert 校验, 确保算出的梯度与参数更新同单卡基线严格等价。"
+      question="遇到显存不足或训练吞吐太慢时, 该怎么选切分 batch、切分权重矩阵、切分模型层还是切分模型状态?"
       :goals="[
-        '理清数据并行 (DDP) 切分 batch、张量并行 (TP) 切分矩阵、流水线并行 (PP) 切分层与 ZeRO 切分优化器状态各自解决的显存或吞吐瓶颈',
-        '阐明混合精度训练为何必须配合 loss scaling、fp32 主权重 (master weights) 与梯度裁剪 (grad clip)',
-        `将 ${moduleSpan} 各子模块定位到 full_loop 单步训练流程中的具体环节`,
+        '理清数据并行 (DDP) 切 batch、张量并行 (TP) 切矩阵、流水线并行 (PP) 切层与 ZeRO 切模型状态各自解决的硬件瓶颈',
+        '说明混合精度训练为什么需要配合 loss scaling、fp32 主权重 (master weights) 与梯度裁剪 (grad clip)',
+        `把 ${moduleSpan} 各子模块定位到 full_loop 单步训练流程的具体环节`,
       ]"
       :codes="[
         { path: 'llm_train/core/' },
@@ -38,26 +39,27 @@
     <section class="section">
       <h2>1. 训练技术的依赖链</h2>
       <div class="lead-group">
-        <p>分布式训练技术按硬件瓶颈出现的先后次序逐层叠加, 只有当前一层的手段触及上限时才引入下一层切分:</p>
+        <p>分布式训练技术按硬件瓶颈出现的先后顺序逐层叠加, 前一层的手段不够用时才引入下一层切分:</p>
         <ul class="pts">
-          <li>单卡显存受限于大 batch 激活值时, 先通过梯度累积拆分为多个 micro-batch, 再通过数据并行扩展到多卡提升吞吐。</li>
-          <li>单卡显存无法容纳完整模型权重时, 再沿层内矩阵宽度做张量并行或沿层间深度做流水线并行。</li>
-          <li>多卡数据并行下参数、梯度与优化器状态的冗余副本占满显存时, 引入 ZeRO 分片消除重复存储。</li>
+          <li>大 batch 的中间激活撑满单卡显存时, 先用梯度累积拆成多个 micro-batch 串行累加, 再用数据并行 (DDP) 扩到多张卡提升吞吐。</li>
+          <li>单张卡连模型权重本身都放不下时, 再沿层内矩阵宽度做张量并行 (TP), 或沿层间深度做流水线并行 (PP)。</li>
+          <li>数据并行下每张卡重复保存的参数、梯度和优化器状态占满显存时, 引入 ZeRO 按卡分片存储。</li>
         </ul>
-        <p>混合精度计算、激活重计算、断点续训 (checkpoint) 与数值稳定性保护则正交作用于上述所有并行维度。</p>
+        <p>混合精度计算、激活重算、断点续训 (checkpoint) 与数值稳定性防护则正交叠加在上述并行维度之上。</p>
       </div>
       <EvolutionChain
         title="从单机循环到 full_loop"
-        subtitle="根问题: 单卡显存装不下模型与激活、单机算力跑不完海量数据, 如何在多卡切分与低精度加速下严格保持单机训练的数学等价性。"
+        subtitle="根问题: 单卡显存装不下模型与激活、单机算力跑不完海量语料, 如何在多卡切分与低精度加速下保持与单机训练相同的数学结果。"
         :steps="trainChain"
       />
     </section>
 
     <section class="section">
       <h2>2. {{ axes.length }} 个切分维度</h2>
-      <p class="lead">
-        阅读分布式训练框架源码时, 核心线索是确认每个模块切分的对象与对应的集合通信原语 (如 all-reduce、reduce-scatter 与 all-gather)。下表汇总了八个维度各自解决的工程瓶颈与数值等价关系。
-      </p>
+      <div class="lead-group">
+        <p>阅读分布式训练代码时, 最快的方法是先确认每个模块「切分了什么张量」以及「调用了哪个集合通信原语」(如 all-reduce、reduce-scatter、all-gather)。</p>
+        <p>下表汇总了八个维度各自解决的工程瓶颈与数值等价关系。</p>
+      </div>
       <div class="card" style="padding: 0; overflow-x: auto;">
         <table class="train-table">
           <thead>
@@ -83,13 +85,13 @@
     <section class="section">
       <h2>3. 四个关键等价 · 对照原始代码</h2>
       <div class="lead-group">
-        <p>本阶段所有并行演示脚本均遵循统一的三步验证结构:</p>
+        <p>本阶段的并行演示脚本都采用统一的三步验证结构:</p>
         <ol class="pts">
-          <li>在单卡稠密张量上运行前向与反向传播, 记录参考基线。</li>
-          <li>按目标并行策略切分数据、权重或优化器状态, 执行带集合通信的分布式版本。</li>
-          <li>通过 <code class="inline">assert</code> 逐元素比对两者的输出、梯度与更新后权重。</li>
+          <li>先在单卡完整张量上跑一遍前向和反向传播, 记录参考基线。</li>
+          <li>再按目标并行方案切分数据、权重或模型状态, 运行带集合通信的分布式版本。</li>
+          <li>最后用 <code class="inline">assert</code> 逐元素比对两者的输出、梯度与更新后的权重。</li>
         </ol>
-        <p>数学等价性是分布式并行策略的首要验收标准; 若切分或通信缩放引入偏差, 模型收敛轨迹将偏离单机基线。</p>
+        <p>数值等价是分布式并行实现的首要验收标准。只要切分或缩放引入了偏差, 后续的训练轨迹就会偏离单机基线。</p>
       </div>
 
       <div class="grid grid-2" style="gap: 16px;">
@@ -104,9 +106,14 @@
 
     <section class="section">
       <h2>4. 从 llm_basic 到 full_loop</h2>
-      <p class="lead">
-        <RepoLink path="llm_basic/train.py" label="llm_basic/train.py" tiny /> 的单机主循环仅包含 <code class="inline">get_batch</code>、<code class="inline">forward</code>、<code class="inline">loss</code>、<code class="inline">backward</code> 与 <code class="inline">adam_step</code> 五步。<RepoLink path="llm_train/full_loop/demo.py" label="llm_train/full_loop/demo.py" tiny /> 完整保留了这一优化语义, 只是将每个单机步骤展开为多卡切分、梯度缩放、集合通信与状态保护等工程操作。
-      </p>
+      <div class="lead-group">
+        <p>
+          <RepoLink path="llm_basic/train.py" label="llm_basic/train.py" tiny /> 的单机主循环只有 <code class="inline">get_batch</code>、<code class="inline">forward</code>、<code class="inline">loss</code>、<code class="inline">backward</code> 和 <code class="inline">adam_step</code> 五步。
+        </p>
+        <p>
+          <RepoLink path="llm_train/full_loop/demo.py" label="llm_train/full_loop/demo.py" tiny /> 保留了完全相同的优化语义, 只是把每个单机步骤展开成多卡数据切分、梯度缩放、集合通信和状态保存等工程环节。
+        </p>
+      </div>
       <div class="grid grid-2" style="gap: 16px;">
         <div class="card">
           <h3>单机最小循环 <span class="tag">llm_basic</span></h3>
@@ -210,63 +217,63 @@ const trainChain = [
   {
     name: 'Accum',
     year: 'm01',
-    pain: '增大全局 batch size 时, 前向传播为反向求导保存的中间激活值会率先耗尽单卡显存。',
-    fix: '将全局 batch 拆分为 K 个 micro-batch 串行执行前向与反向, 梯度按样本占比加权累加, 使激活显存峰值降至原来的 1/K 且累积梯度与整批计算严格一致。',
+    pain: '调大全局 batch size 时, 前向传播为反向求导保存的中间激活会率先占满单卡显存。',
+    fix: '把全局 batch 拆成 K 个 micro-batch 串行跑前向和反向, 按样本数占比加权累加梯度, 激活显存峰值降到 1/K 且梯度与整批计算一致。',
     color: 'var(--left)',
   },
   {
     name: 'DDP',
     year: 'm02',
-    pain: '单卡算力吞吐有限, 串行累加 micro-batch 无法缩短海量语料的总训练时长。',
-    fix: '各 rank 独立计算本地样本分片的梯度, 通过 all-reduce 求均值得到一致的全局梯度并同步更新权重, 各卡参数全程逐位对齐。',
+    pain: '单张卡算力吞吐有限, 串行累加多个 micro-batch 并不能缩短海量语料的总训练时间。',
+    fix: '各 rank 独立计算本地样本分片的梯度, 再经 all-reduce 求平均得到相同的全局梯度并同步更新, 各卡权重全程逐位对齐。',
     color: 'var(--accent)',
   },
   {
     name: 'TP / PP',
     year: 'm03-m04',
-    pain: '单层隐藏维过宽或网络层数过深时, 单张显卡无法容纳完整模型权重。',
-    fix: '张量并行 (TP) 沿矩阵行列切分单层权重并在层内集合通信, 流水线并行 (PP) 按层划分 stage 并仅在相邻边界传输激活与梯度。',
+    pain: '单层矩阵太宽或网络层数太深时, 单张显卡连完整的模型权重都放不下。',
+    fix: '张量并行 (TP) 沿矩阵行列切分单层权重并在层内同步, 流水线并行 (PP) 按连续层划分 stage、只在段边界收发激活与梯度。',
     color: 'var(--eye)',
   },
   {
     name: 'ZeRO',
     year: 'm05',
-    pain: '标准 DDP 在每张卡上完整复制参数、梯度与 Adam 状态, 混合精度下每参数仍需占用 16 字节显存。',
-    fix: '利用 reduce-scatter 聚合梯度分片, 每张卡仅维护并更新本地分片的优化器状态与参数, 将单卡状态显存从 $16\\Psi$ ($\\Psi$ 为参数量) 降至 $16\\Psi/N$。',
+    pain: '标准 DDP 让每张卡都保存完整的参数、梯度和 Adam 状态, 混合精度下每个参数要占 16 字节。',
+    fix: '用 reduce-scatter 归约并切分梯度, 每张卡只保存和更新自己负责的 $1/N$ 状态与参数, 单卡常驻状态显存从 $16\\Psi$ 降到 $16\\Psi/N$。',
     color: 'var(--right)',
   },
   {
     name: 'AMP + Guard',
     year: 'm06-m10',
-    pain: '低精度计算可提升吞吐并节省显存, 但易引发微小梯度下溢、大激活值上溢以及异常样本污染权重。',
-    fix: '组合使用 loss scaling、fp32 主权重副本、全局范数梯度裁剪、warmup 与 WSD 学习率调度及 NaN 检测跳过机制保障数值稳定。',
+    pain: '低精度计算能省显存提吞吐, 但容易出现小梯度下溢归零、大激活上溢以及异常步污染权重。',
+    fix: '结合 loss scaling、fp32 主权重、全局范数梯度裁剪、warmup 与 WSD 学习率调度以及 Inf/NaN 跳步机制守住数值稳定。',
     color: 'var(--warn)',
   },
   {
     name: 'Full Loop',
     year: 'full',
-    pain: '孤立的并行与数值技巧尚不能构成支持故障恢复的完整分布式训练闭环。',
-    fix: '将数据切分、梯度累积、跨卡同步、梯度裁剪、分片更新与分片 checkpoint 串联为统一训练步, 实现中断续训后轨迹逐位一致。',
+    pain: '单独验证的并行与精度模块还不能直接支持长周期训练中的异常拦截与断点恢复。',
+    fix: '把数据切分、梯度累积、跨卡同步、梯度裁剪、分片更新和分片 checkpoint 串成统一的训练步, 中断恢复后轨迹逐位一致。',
     color: 'var(--left)',
   },
 ]
 
 const axes = [
-  { name: 'batch', problem: '单卡激活显存受限下扩大有效 batch size', equiv: '各 micro-batch 梯度的样本数加权和等于完整 batch 梯度', file: 'm01_gradient_accumulation/demo.py' },
-  { name: 'replica', problem: '多卡并行处理不同样本分片以扩展训练吞吐', equiv: '各卡本地梯度经 all_reduce_mean 聚合后等于单机全量梯度', file: 'm02_data_parallel/demo.py' },
-  { name: 'matrix', problem: '单层参数矩阵过宽超出单卡显存容量', equiv: '按列切分 W1、按行切分 W2 后经 all-reduce 求和等价于稠密 MLP', file: 'm03_tensor_parallel/demo.py' },
-  { name: 'layers', problem: '网络层数过深且串行切分层导致设备空闲等待', equiv: '按层划分 stage 并通过 micro-batch 流水排程压缩空闲气泡 (bubble) 占比', file: 'm04_pipeline_parallel/demo.py' },
-  { name: 'states', problem: '多卡重复存储参数、梯度与优化器状态导致显存冗余', equiv: '各卡对本地分片执行更新后再经 all-gather 收集与全量更新结果一致', file: 'm05_zero_fsdp/demo.py' },
-  { name: 'precision', problem: '全精度计算占用显存与带宽高、难以利用低精度算力', equiv: '放大损失求导后再除以缩放因子 scale, 保护低精度微小梯度不下溢', file: 'm06_mixed_precision/demo.py' },
-  { name: 'activation', problem: '深层网络前向缓存的全部中间激活值占满显存', equiv: '前向仅保留边界输入、反向传播前重算局部前向, 所得梯度与全缓存严格一致', file: 'm07_activation_checkpointing/demo.py' },
-  { name: 'recovery', problem: '长周期训练遭遇硬件中断或异常更新步需要回滚', equiv: '完整恢复模型权重、优化器状态、数据游标与随机数生成器 (RNG) 状态后后续轨迹逐位一致', file: 'm08_checkpoint_resume/demo.py' },
+  { name: 'batch', problem: '单卡激活显存受限时扩大有效 batch size', equiv: '各 micro-batch 梯度按样本数占比加权求和, 等于整批样本的平均梯度', file: 'm01_gradient_accumulation/demo.py' },
+  { name: 'replica', problem: '多卡并行处理不同样本分片以提升训练吞吐', equiv: '各卡等分样本时, 本地梯度经 all_reduce_mean 平均后等于单机整批梯度', file: 'm02_data_parallel/demo.py' },
+  { name: 'matrix', problem: '单层权重矩阵太宽, 超出单卡显存容量', equiv: 'W1 按列切分、W2 按行切分, 末尾经 all-reduce 求和后等价于单卡稠密 MLP', file: 'm03_tensor_parallel/demo.py' },
+  { name: 'layers', problem: '网络层数太深放不进单卡, 且朴素串行切层会让设备大量空等', equiv: '按连续层划分 stage, 用多 micro-batch 流水排程压缩空闲气泡 (bubble) 占比', file: 'm04_pipeline_parallel/demo.py' },
+  { name: 'states', problem: '多卡重复保存参数、梯度和优化器状态造成显存浪费', equiv: '每张卡只更新自己负责的 $1/N$ 分片, 再经 all-gather 拼回, 与全量更新结果一致', file: 'm05_zero_fsdp/demo.py' },
+  { name: 'precision', problem: '全精度计算占显存和带宽高, 用不上低精度矩阵乘算力', equiv: '反向前放大 loss、更新前除以同一个 scale, 保护 fp16 小梯度不下溢归零', file: 'm06_mixed_precision/demo.py' },
+  { name: 'activation', problem: '深层网络保留每层的前向输入激活会占满显存', equiv: '前向只存段边界激活, 反向回退到该段时再临时重算段内前向, 梯度与全存一致', file: 'm07_activation_checkpointing/demo.py' },
+  { name: 'recovery', problem: '长周期训练遇到硬件故障或维护重启时需要无缝接续', equiv: '同时恢复模型权重、优化器状态、数据游标与随机数生成器 (RNG) 状态后轨迹逐位一致', file: 'm08_checkpoint_resume/demo.py' },
 ]
 
 const codeCards = [
   {
     title: '梯度累积',
     tag: 'mean reduction',
-    desc: '每个 micro-batch 的损失在本地已按自身样本数取均值, 累加梯度时需乘以 len(xb) / len(x) 的样本占比权重, 才能还原完整 batch 的均值梯度。',
+    desc: '每个 micro-batch 的 loss 在内部已经按自身样本数取过平均。累加梯度时必须乘上样本占比 len(xb) / len(x), 才能还原完整 batch 的平均梯度。',
     file: 'llm_train/m01_gradient_accumulation/demo.py',
     code: `accum_grads = zeros_like(full_grads)
 for xb, yb in micros:
@@ -278,7 +285,7 @@ assert max_abs_diff(full_grads, accum_grads) < 1e-6`,
   {
     title: 'DDP 梯度同步',
     tag: 'all-reduce',
-    desc: '每个 replica 仅使用分配到本地的样本分片计算梯度, 经 all_reduce_mean 跨卡同步取平均后, 所得全局梯度等价于在整批样本上直接反向求导。',
+    desc: '每个副本只用分到本地的样本分片算梯度。经 all_reduce_mean 跨卡求和取平均后, 拿到的全局梯度等价于单卡在整批样本上直接求导。',
     file: 'llm_train/m02_data_parallel/demo.py',
     code: `local_grads = []
 for rank, replica in enumerate(replicas):
@@ -292,7 +299,7 @@ replica.apply_grads(synced, lr=0.1)`,
   {
     title: '张量并行',
     tag: 'Megatron pattern',
-    desc: 'MLP 第一层权重 W1 按列切分、激活函数在各卡本地独立执行, 第二层权重 W2 按行切分; 前向通过 all_reduce_sum 汇总各卡部分和并加上偏置 b2, 反向则将各分片梯度还原对齐至稠密权重形状。',
+    desc: '第一层权重 W1 按列切分, 激活函数在各卡本地独立完成; 第二层权重 W2 按行切分产出部分和。前向末尾通过一次 all_reduce_sum 汇总并加上偏置 b2。',
     file: 'llm_train/m03_tensor_parallel/demo.py',
     code: `W1_shards = split(W1, world, axis=1)
 W2_shards = split(W2, world, axis=0)
@@ -304,7 +311,7 @@ tp_out   = all_reduce_sum(partial)[0] + b2`,
   {
     title: 'ZeRO / FSDP',
     tag: 'state sharding',
-    desc: '各卡梯度经 reduce_scatter_sum 聚合切分后, 每个 rank 仅对自身负责的参数分片执行更新, 需要完整权重时再通过 all_gather 收集拼接, 结果与单机稠密更新一致。',
+    desc: '各卡梯度经 reduce_scatter_sum 求和并切分后, 每个 rank 只更新自己负责的参数分片。需要完整权重时再通过 all_gather 拼接, 结果与单卡更新一致。',
     file: 'llm_train/m05_zero_fsdp/demo.py',
     code: `grad_shards  = reduce_scatter_sum(grad_per_rank, axis=0)
 param_shards = split(param, world, axis=0)

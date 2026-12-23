@@ -5,30 +5,24 @@
 <template>
   <LabFrame
     title="Block scaling — 低位宽量化时, 一个 outlier 会连累多少邻居?"
-    sub="- 模拟什么: 低位宽浮点格式 (如 8 位的 FP8 与 4 位的 FP4) 可表示的动态范围很窄, 张量元素需先除以缩放因子 scale 映射至可表示区间内再舍入, 反量化时再乘回 scale。scale 由一组元素中的最大绝对值 (amax) 决定, 约为 amax 除以目标格式的最大可表示值。当整张量共用单一 scale 时, 单个幅值极大的 outlier (离群值) 会拉高 scale, 导致共享该 scale 的常规小元素在缩放后趋近于 0, 舍入后直接下溢归零。block scaling 将张量按固定 block 大小切分为若干小组, 每组独立计算 scale, 使 outlier 仅影响同组内的相邻元素。本实验台使用一行 64 个元素的张量演示该过程, 常规元素典型量级为 0.02, 其中包含一个可调节倍数的 outlier。
-- 图上是什么: 上方为柱状图, 下方为两行误差色块:
-  - 上方 64 根柱子表示各元素的绝对值 (纵轴为对数刻度), 柱顶带圆形拖拽手柄的柱子即为 outlier。
-  - 交替变换的背景底色将柱子划分为一个个独立的 block。
-  - 每个 block 内的红色虚线标示该组 scale 下最小非零可表示值的一半, 柱高低于该虚线的元素在量化舍入后会归零。
-  - 下方两行色块展示各元素量化后的相对误差: 第一行「整张量」为 64 个元素共用单一 scale 的结果, 第二行「block」为按当前 block 大小分组量化的结果。
-  - 色块颜色编码误差幅度: 红色代表下溢归零 (相对误差为 100%), 黄色越深代表相对误差越大; 悬停色块可查看具体数值与相对误差。
-- 可以做什么: 控件从上到下依次为:
-  - 点击「FP8 E4M3 / MXFP4 / NVFP4」切换量化格式。
-  - FP8 E4M3: 含 4 位指数与 3 位尾数, 最大可表示值为 448。
-  - MXFP4 与 NVFP4: 元素本体均为 4 位 E2M1 格式 (仅能表示 0 以及 ±0.5、1、1.5、2、3、4、6), 区别在于 scale 本身的编码格式: MXFP4 的 scale 仅能取 2 的整数次幂, 而 NVFP4 的 scale 采用带 3 位尾数的浮点格式以紧贴 amax。
-  - 拖动「block 大小」(范围为 4 至 64, 取 64 时等价于整张量共用 scale)。
-  - 拖动「outlier 倍数」滑杆或上下拖动柱顶手柄, 调整 outlier 相对典型值的放大倍数。
-  - 点击其他柱子可将 outlier 移至对应位置。
-  - 点击「换一组数」重新生成随机样本。
-- 应该看到: outlier 倍数越大, 「整张量」行的红色色块越多, 而「block」行仅有 outlier 所在的单个 block 出现红格。FP8 需在 outlier 达到十万倍量级时才出现大面积归零; FP4 在 outlier 仅十几倍时即发生归零, 因此 FP4 的 block 大小必须缩小至 16 至 32。右侧读数含义如下:
-  - 两行「归零元素」: 分别统计整张量缩放与 block 缩放下被量化为 0 的元素个数。
-  - 「平均相对误差」: 两种方案下全部元素相对误差的均值, 当 block 方案显著低于整张量方案时显示为绿色。
-  - 「每元素位宽」: 将 scale 本身的存储开销分摊至每个元素后的等效位宽, block 越小分摊开销越高 (MXFP4 在 block 32 下为 4.25 bit, NVFP4 在 block 16 下为 4.5 bit)。"
+    sub="- 模拟什么: 用一行 64 个元素的张量 (常规幅值约 0.02, 含 1 个可调倍数的离群值 outlier), 对比「整张量共用一个 scale」与「按小块独立算 scale」在 FP8 / FP4 下的量化误差。
+  直观观察单个离群值拉高 scale 后, 会让多少同组元素掉到最小可表示线以下归零。
+- 图上是什么: 上半部分是对数柱状图, 下半部分是两行误差热力色块:
+  - 64 根柱子与分块底色: 柱高表示元素绝对值, 带圆形手柄的高柱是 outlier; 交替变换的底色标出当前切分的每个 block。
+  - 红色虚线: 当前 block 的 scale 下最小非零可表示值的一半; 柱顶低于这条线的元素在量化舍入后会直接归零。
+  - 底部两行色块: 对比「整张量」与「block」两种缩放的逐元素相对误差; 红色色块表示下溢归零 (误差 100%), 黄色越深表示相对误差越大。
+- 可以做什么: 动手试三件事:
+  - 在「FP8 E4M3」、「MXFP4」与「NVFP4」三种格式间切换, 对比红色虚线的高度差异。
+  - 拖动「outlier 倍数」滑杆 (或直接上下拖动柱顶圆形手柄), 点击任意柱子还能把 outlier 挪到别的分块。
+  - 拖动「block 大小」(4~64), 观察「block」行的红色色块被限制在多大范围内, 同时留意右侧「每元素位宽」的变化。
+- 应该看到: outlier 越突出, 「整张量」行的红色色块越多, 而「block」行只有含 outlier 的那一个分块受影响。
+  FP8 E4M3 要等 outlier 放大到 $10^5$ 倍量级才开始大面积归零。
+  FP4 (MXFP4 / NVFP4) 在 outlier 只有十几倍时就会成片归零, 因此必须把 block 缩小到 16~32, 代价是分摊进每个元素的等效位宽升至 4.25~4.50 bit。"
     module="llm_train/m13 · m15"
     run="python -m llm_train.m15_fp4_microscaling.demo"
     :challenge="{
-      ask: '先选择 FP8 E4M3 格式: outlier 需要放大到多少倍, 整张量共用 scale 才会导致其余元素开始下溢归零? 再切换至 MXFP4 格式: 为什么 FP4 的 block 大小必须缩小至 16~32?',
-      answer: '结论:\n- FP8 E4M3 需在 outlier 达到十万倍量级时才会使其他元素开始归零。\n- FP4 在 outlier 达到十几倍时即出现归零, 因此必须使用很小的 block。\n机制解析:\n- FP8 E4M3 的动态范围较宽: 最大可表示值为 448, 最小非零 subnormal 数为 $2^{-9}$, 两者相差 20 多万倍 (约为 $2^{17.8}$)。因此一旦由 amax 确定 scale, 比 amax 小十几万倍的元素仍可表示。block scaling 在 FP8 上主要是防范极端离群值的保护机制, 而非常规数值下的刚需, DeepSeek-V3 采用 128 的 block 大小即已足够。拖动 outlier 倍数观察「整张量」行可见:\n  - 1 万倍以内几乎不出现红格 (在 m13 的训练消融实验中, 全程采用 E4M3 时整张量 scale 与 block scale 的验证集 loss 分别为 4.64e-4 与 4.61e-4, 基本持平)。\n  - 10 万倍时约有 18% 的元素下溢归零。\n  - 100 万倍时几乎全部元素归零。\n- FP4 E2M1 仅有 $\\pm\\{0.5, 1, 1.5, 2, 3, 4, 6\\}$ 共 7 个非零幅值, 最大值与最小值仅相差 12 倍。由 amax 确定 scale 后, 比 amax 小 12 倍以上的元素均无法表示 (低于图中红色虚线) 并被舍入为 0。常规元素本身存在幅值波动, 只要 outlier 比邻近元素大十几倍, 共享同一 scale 的元素便会大面积归零。因此必须缩小 block 大小, 使组内元素幅值相近并独立确定 scale。其代价是每个 block 需额外存储一个 8 bit 的 scale: block 为 32 时摊至每元素增加 0.25 bit, block 为 16 时增加 0.5 bit, 可从右侧「每元素位宽」读数直接观察。\n- 两种 FP4 格式的差异在于 scale 自身的表示精度:\n  - NVFP4: scale 采用带 3 位尾数的 E4M3 格式, 可将 amax 精确映射至最大值 6。\n  - MXFP4: scale 仅能取 2 的整数次幂, amax/scale 会落在 [4, 8) 区间内; 一旦落入 (6, 8) 子区间, 连 amax 自身也会被截断饱和至 6 (m15 实测中有 42% 的 block 发生了此类饱和截断)。',
+      ask: '先选 FP8 E4M3: outlier 要放大到多少倍, 「整张量」行才会开始出现下溢归零的红色色块?\n再切到 MXFP4: 为什么 4-bit 量化必须把 block 缩小到 16~32, 而 NVFP4 又比同块大小的 MXFP4 更准?',
+      answer: '结论: FP8 E4M3 要等 outlier 达到约 $10^5$ 倍才开始连累正常元素归零; FP4 在 outlier 仅十几倍时就会让同块元素归零, 因此必须采用 16~32 的微缩放分块。\n原因拆解:\n- FP8 E4M3 动态范围较宽: 最大值 448 与最小非零值 $2^{-9}$ 相差超过 20 万倍 ($\\approx 2^{17.8}$)。\n  因此 outlier 在 $10^4$ 倍以内几乎不会把正常元素压到零点以下 (m13 无离群值时整张量与分块缩放验证 loss 都在 4.6e-4 左右), 到 $10^5$ 倍时约 18% 元素归零, DeepSeek-V3 用 128 元素分块做离群值隔离已足够。\n- FP4 E2M1 动态范围极窄: 非零幅值只有 $\\pm\\{0.5, 1, 1.5, 2, 3, 4, 6\\}$, 最大与最小非零值仅差 12 倍。\n  只要块内最大元素比最小元素大 12 倍以上, 较小的元素就会落到红色虚线以下归零, 必须把 block 缩到 16~32 让同块元素幅值接近; 代价是每块多存一个 8-bit scale (block 32 摊到每元素为 4.25 bit, block 16 为 4.50 bit)。\n- NVFP4 为什么比 MXFP4 更准: MXFP4 的块 scale 用纯指数 E8M0 (只能取 $2^k$), $\\text{amax}/\\text{scale}$ 落在 $[4, 8)$ 内, 一旦大于 6 连块内最大值自己也会被截断 (m15 中占 42% 的分块); NVFP4 改用带 3 位尾数的 E4M3 存块 scale, 能把 $\\text{amax}$ 紧贴映射到上限 6。',
     }"
   >
     <template #controls>
@@ -69,12 +63,12 @@
       </g>
     </svg>
     <p class="lab-note">
-      下面两行色块的图例: <i class="sw z" /> 被冲成 0 (误差 100%) <i class="sw e" /> 有误差, 颜色越深误差越大 <i class="sw f" /> 上图的红色虚线 = 该 block 的 scale 下能表示的最小非零值的一半, 柱子低于它就归零。
+      底部两行色块图例: <i class="sw z" /> 下溢归零 (误差 100%) <i class="sw e" /> 舍入误差 (越深越大) <i class="sw f" /> 上图红色虚线 = 当前 block 的 scale 下最小非零可表示值的一半, 柱高低于它即归零。
     </p>
 
     <template #stats>
-      <div class="kv"><span>整张量共用一个 scale: 被冲成 0 的元素</span><b :class="tensorRes.zeros ? 'bad' : 'good'">{{ tensorRes.zeros }} / 64</b></div>
-      <div class="kv"><span>每 block 一个 scale: 被冲成 0 的元素</span><b :class="blockRes.zeros ? 'bad' : 'good'">{{ blockRes.zeros }} / 64</b></div>
+      <div class="kv"><span>整张量共用一个 scale: 下溢归零的元素</span><b :class="tensorRes.zeros ? 'bad' : 'good'">{{ tensorRes.zeros }} / 64</b></div>
+      <div class="kv"><span>每 block 一个 scale: 下溢归零的元素</span><b :class="blockRes.zeros ? 'bad' : 'good'">{{ blockRes.zeros }} / 64</b></div>
       <div class="kv"><span>64 个元素的平均相对误差 (整张量 → block)</span><b :class="{ good: blockRes.mean < tensorRes.mean * 0.7 }">{{ pct(tensorRes.mean) }} → {{ pct(blockRes.mean) }}</b></div>
       <div class="kv"><span>每元素位宽 (把每个 block 的 scale 摊进去)</span><b>{{ (R.bits + R.scaleBits / block).toFixed(2) }} bit</b></div>
       <p class="lab-note">★ 当前格式的 scale 怎么定: <Tex :text="R.note" /></p>
@@ -102,7 +96,7 @@ const fq = (v, fmt) => {
   return Math.sign(v) * q
 }
 const RECIPES = {
-  fp8: { name: 'FP8 E4M3', fmt: 'e4m3', bits: 8, scaleBits: 32, scale: (amax) => amax / 448, note: '$\\text{scale} = \\text{amax} / 448$ (高精度存)。E4M3 自带 $2^{15}$ 以上的动态范围: 没有极端 outlier 时整张量 scale 就够用, DeepSeek-V3 的 block 128 是为 outlier 买的保险。' },
+  fp8: { name: 'FP8 E4M3', fmt: 'e4m3', bits: 8, scaleBits: 32, scale: (amax) => amax / 448, note: '$\\text{scale} = \\text{amax} / 448$ (高精度存)。E4M3 自带 $2^{15}$ 以上的动态范围: 没有极端 outlier 时整张量 scale 就够用, DeepSeek-V3 的 block 128 是针对极端离群值的保护机制。' },
   mxfp4: { name: 'MXFP4 (E8M0 scale)', fmt: 'e2m1', bits: 4, scaleBits: 8, scale: (amax) => 2 ** (Math.floor(Math.log2(amax)) - 2), note: '$\\text{scale} = 2^{\\lfloor \\log_2 \\text{amax} \\rfloor - 2}$, 只能是 2 的幂: $\\text{amax}/\\text{scale}$ 落在 $[4, 8)$, 大于 6 的会被饱和。标准 block = 32。' },
   nvfp4: { name: 'NVFP4 (E4M3 scale)', fmt: 'e2m1', bits: 4, scaleBits: 8, scale: (amax, tmax) => { const ts = tmax / (448 * 6); return fq(amax / 6 / ts, 'e4m3') * ts }, note: 'block scale 本身是 E4M3 (带 3 位尾数), 再乘一个整张量的 FP32 scale: amax 几乎精确贴到 6。标准 block = 16。' },
 }

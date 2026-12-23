@@ -1,37 +1,29 @@
 <!--
   形状流水线实验台 (对应 llm_basic/model.py:transformer_forward)。
   只讲一件事: 一个张量从 ids [B,T] 走到 logits [B,T,V] 的路上, 每一步形状怎么变、
-  往 cache 里塞了什么、吃掉多少参数和激活。点任意一行看细节, 拖滑杆看总账跟着变。
+  往 cache 里存了什么、占用多少参数和激活。点任意一行看细节, 拖滑杆看总开销跟着变。
 -->
 <template>
   <LabFrame
     title="形状流水线 — 一批 token 从 ids [B,T] 走到 logits [B,T,V] 的每一步"
-    sub="- 模拟什么: 展示 llm_basic/model.py 中 transformer_forward 的一次完整前向计算: 输入一批文本的 token 编号张量 ids, 输出每个序列位置在词表 V 个候选上的 logits。方括号中的 [B,T,D] 表示张量形状:
-  - B: 单批次包含的文本序列条数 (batch 大小)。
-  - T: 每条序列包含的 token 数量 (序列长度)。
-  - D: 单个 token 的隐藏表示维度 (模型维度)。
-  - V: 词表大小。
-  - H: MLP 隐藏层宽度 (此处 $H = 2D$)。
-- 图上是什么: 每一行对应 model.py 中的一个算子步骤, 自上而下按实际执行顺序排列:
-  - 横条: 宽度表示该步输出张量最后一维 (D、T、H 或 V) 的相对大小, 颜色用于区分所属维度类型。
-  - 橙色三行: 输出形状为 [B,T,T], 对应注意力机制中两两序列位置之间的交互打分矩阵。
-  - 右侧两列: 分别列出当前步骤的输出张量形状与新增可训练参数量 (加号后的数字)。
-  - block: 从「for i in range(n_layer)」至「↑ 进出都是 [B,T,D]」之间构成单个 Transformer block, 实际前向计算将其循环堆叠 n_layer 次。
-- 可以做什么: 按界面自上而下可进行以下交互:
-  - 点击三个预设按钮可一键恢复 llm_basic 默认配置、将词表放大 10 倍, 或将序列长度放大 4 倍。
-  - 拖动五根滑杆分别调节 B、T、D、V 与层数。
-  - 点击任意算子行, 右侧详情面板会展示该步的数学运算、张量形状变换、写入 cache 的前向中间激活 (供下一章反向传播复用), 以及反向求导依赖该中间量的原因。
-  - 点击橙色三行还会渲染对应的 causal mask (因果掩码, 限制位置 i 仅能关注位置 i 及其之前的历史 token, 屏蔽未来位置)。
-- 应该看到: 仅增大 T 时总参数量基本不变 (仅位置编码表 pos_emb 随 T 线性增长), 而激活内存随 T 的平方快速增长, 橙色三行占比显著扩大; 仅增大 V 时 lm_head 行的参数量与激活占比均会超过模型主干。右侧读数含义如下:
-  - 「参数合计」在默认配置下为 45,568, 与运行 python train.py 时开头打印的参数统计完全一致。
-  - 「激活」统计单次前向所有中间输出张量的总内存占用 (按 float64 计, 每个元素占 8 字节)。
-  - 「激活 ÷ 参数」给出激活元素规模相对参数量的比值。
-  - 「[B,T,T] 占激活」显示橙色三行注意力矩阵在总激活内存中的占比。"
+    sub="- 模拟什么: 把 model.py:transformer_forward 的单步前向拆成 19 行算子流水线, 逐步展示从 ids [B, T] 走到 logits [B, T, V] 的张量形状、参数量与激活占用。
+  其中 B 为批大小、T 为序列长度、D 为隐藏维、H = 2D 为 MLP 中间维、V 为词表大小。
+- 图上是什么: 每一行对应 model.py 中的一个算子步骤, 自上而下按执行顺序排列:
+  - 彩色横条: 宽度表示该步输出张量最后一维 (D、T、H 或 V) 的相对大小, 颜色区分所属维度类型。
+  - 橙色三行: 输出形状为 [B, T, T], 对应自注意力中序列位置两两配对的打分与权重矩阵。
+  - 右侧两列与缩进区: 右侧列出输出形状和新增参数量; 左带竖线的 13 行构成单个 Transformer block, 循环重复 n_layer 次。
+- 可以做什么: 动手试三件事:
+  - 点击顶部三个预设按钮, 一键对比「默认配置」「词表 ×10」与「序列 ×4」下的参数与激活占比。
+  - 拖动 B、T、D、V、n_layer 五根滑杆, 观察右侧参数合计与 float64 激活内存如何变化。
+  - 点击任意算子行查看该步写入 cache 的中间激活及反向依赖原因; 点击橙色三行还会画出对应的 T×T 因果掩码。
+- 应该看到: 默认配置下参数合计严格等于 45,568 (与 train.py 启动打印一致)。
+  只增大 T 时, 总参数量基本不变 (仅 pos_emb 随 T 线性增长), 但橙色 [B, T, T] 注意力矩阵按 $T^2$ 增长并迅速推高激活内存。
+  只增大 V 时, 末尾 lm_head 的参数量与激活占比都会超过模型主干。"
     module="llm_basic/model.py"
     run="cd llm_basic && python train.py --max-iters 300 --out /tmp/c.npz"
     :challenge="{
-      ask: '保持其余配置不变, 仅将序列长度 T 从 64 拖至 256。模型参数量增长多少? 激活内存占用增长多少? 为什么长上下文的资源开销主要不体现在参数表上?',
-      answer: '总参数量仅增长 27%, 而激活内存增至原来的 5.7 倍。\n- 参数量: 仅位置编码表 pos_emb (每个位置对应一行 D 维向量, 共 T 行) 随 T 线性增长, 从 $64 \\times 64$ (4,096 个参数) 增至 $256 \\times 64$ (16,384 个参数), 模型总参数量由 45,568 增至 57,856。其余所有权重矩阵的形状仅取决于 D、H、V, 与序列长度 T 无关。\n- 激活内存: 总占用由 21.0 MiB 增至 120 MiB。scores、mask、attn 三张形状为 [B,T,T] 的注意力矩阵需要记录任意两个位置之间的交互项, 元素数量按 $T^2$ 增长, 三者在总激活中的占比由 14% 升至 40%。\n模型参数表中不存在 $T^2$ 阶项, 长上下文的显存与算力瓶颈集中在激活张量与自注意力的 $T^2$ 复杂度上。后续章节介绍的 KV cache、FlashAttention 与 activation checkpoint 均旨在缓解长序列带来的激活内存与计算开销。',
+      ask: '保持其余配置不变, 只把序列长度 T 从 64 拖到 256 (或直接点击「序列 ×4」)。\n模型参数量增长了多少? 激活内存增长了多少倍? 为什么长上下文的资源开销主要不在参数表上?',
+      answer: '结论: 总参数量仅增长 27% (从 45,568 到 57,856), 而激活内存增至原来的 5.7 倍 (从 21.0 MiB 到 120 MiB)。\n拆开看两部分的增长阶数:\n- 参数量: 全模型只有可学习位置编码表 pos_emb [T, D] 随 T 线性增长, 从 $64 \\times 64 = 4,096$ 增至 $256 \\times 64 = 16,384$。\n  其余所有权重矩阵的形状只取决于 D、H、V, 与序列长度 T 无关。\n- 激活内存: scores、mask、attn 三张形状为 [B, T, T] 的注意力矩阵需要记录任意两个位置之间的交互项, 元素数量按 $T^2$ 二次方增长, 在总激活中的占比从 14% 升至 40%。\n重点: 模型参数表中不存在 $T^2$ 阶项, 长上下文的显存与算力瓶颈集中在激活张量与自注意力的 $O(T^2)$ 复杂度上。\n后续章节介绍的激活重算、FlashAttention 与 KV cache, 解决的都是长序列带来的激活显存与计算开销。',
     }"
   >
     <template #controls>
@@ -89,15 +81,20 @@
           </template>
         </svg>
         <p class="lab-note">
-          <Tex text="矩阵每一行对应当前查询位置 query $i$, 每一列对应被关注位置 key $j$。右上角红色区域满足 $j \gt i$ (即未来位置), 在 scores 中填充 $-\infty$ 后经 softmax 归一化得到的注意力权重严格为 0。" />
-          <Tex text="该矩阵的元素总数按 $T^2$ 增长, 而因果掩码下实际参与有效计算的仅为左下三角区域 (略多于总数的一半):" /> {{ fmtNum(T * (T + 1) / 2) }} / {{ fmtNum(T * T) }}。
+          <Tex text="矩阵每一行对应当前查询位置 query $i$, 每一列对应被关注位置 key $j$。右上角红色区域满足 $j \gt i$ (未来位置), 在 scores 中填 $-\infty$ 后经 softmax 得到的权重严格为 0。" />
         </p>
         <p class="lab-note">
-          <strong>全模型只有这里会让不同位置之间交换信息。</strong>
-          embedding / RMSNorm / MLP / lm_head 都是对每个位置各算各的: 把 [B,T,D] 拍平成 [B·T, D] 再算, 结果一模一样。
+          <Tex text="矩阵元素总数按 $T^2$ 增长, 因果掩码下实际参与有效计算的只有左下三角区域:" /> {{ fmtNum(T * (T + 1) / 2) }} / {{ fmtNum(T * T) }}。
+        </p>
+        <p class="lab-note">
+          <strong>全模型只有这里会让不同序列位置之间交换信息。</strong>
+          embedding、RMSNorm、MLP 与 lm_head 都是对每个位置独立计算: 把 [B, T, D] 展平成 [B·T, D] 再算, 结果完全一致。
         </p>
       </div>
-      <p v-else class="lab-note">默认配置 (V=65, D=64, H=128, T=64, n_layer=1) 的参数合计必须是 45,568, 和 <code class="inline">python train.py</code> 开头打印的数字一致。上面的详情框是当前选中那一行的说明; 点橙色的行会在这里画出 causal mask。</p>
+      <div v-else class="lab-note">
+        <p>默认配置 (V=65, D=64, H=128, T=64, n_layer=1) 下参数合计为 45,568, 与运行 <code class="inline">python train.py</code> 开头打印的数字一致。</p>
+        <p>上方详情框显示当前选中算子行的说明; 点击橙色的 [B, T, T] 行会在此处画出因果掩码。</p>
+      </div>
     </template>
   </LabFrame>
 </template>
@@ -168,7 +165,7 @@ const rows = computed(() => {
       why: '反向 $ds = a \\odot (da - \\sum_j a_j\\, da_j)$ 只用到输出 $a$, 用不上输入 scores。所以 cache 存 attn, 不存 scores: forward 只存反向要用的值。',
       params: 0 },
     { id: 'ctx', name: 'attn @ V', full: 'ctx = attn @ V', shapeIn: `[${b},${t},${t}]`, shape: `[${b},${t},${d}]`, last: d, e: btd, tone: 'd', blk: 1,
-      one: '按注意力权重把 V 的各行加权平均。$T^2$ 在这里塌回 $D$。',
+      one: '按注意力权重把 V 的各行加权平均, 最后一维从 $T$ 收回到 $D$。',
       cache: 'attn, V',
       why: 'dV = attnᵀ@dctx 要 attn, dattn = dctx@Vᵀ 要 V。',
       params: 0 },
@@ -192,7 +189,7 @@ const rows = computed(() => {
     { id: 'relu', name: 'ReLU', full: 'a1 = relu_forward(h1)', shapeIn: `[${b},${t},${h}]`, shape: `[${b},${t},${h}]`, last: h, e: bth, tone: 'h', blk: 1,
       one: '负数截成 0。MLP 里的非线性只有这一处; 全模型另外两处是 attention 的 softmax 和 RMSNorm 的除以 rms。',
       cache: 'h1 (ReLU 的输入)',
-      why: '反向 dout * (x > 0) 必须知道哪些位置当初是负的。这份 cache 和输出一样大, 是 block 里最胖的两张之一。',
+      why: '反向 dout * (x > 0) 必须知道前向哪些位置为正。这份 cache 与输出同为 [B, T, H], 是单个 block 内占用较大的中间张量之一。',
       params: 0 },
     { id: 'mlp2', name: '@ W2 + b2', full: 'm = linear_forward(a1, mlp_W2, mlp_b2)', shapeIn: `[${b},${t},${h}]`, shape: `[${b},${t},${d}]`, last: d, e: btd, tone: 'd', blk: 1,
       one: '降维回 D, 准备加回主干。',

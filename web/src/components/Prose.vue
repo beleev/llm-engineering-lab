@@ -1,6 +1,6 @@
 <!--
   文案渲染: 一个字符串里, 换行 = 分段, "- " 开头的连续行 = 无序列表, "1. " "2. " 开头的连续行 = 有序列表 (步骤)。
-  列表项下面再缩进 2 格的 "- " / "1. " 行是子项 (只支持一层)。
+  列表项下面再缩进 2 格的 "- " / "1. " 行是子项 (只支持一层); 缩进 2 格的普通行是该列表项内的续段。
   要点以 "短关键词: " 开头时, 关键词加粗, 方便扫读。
   段落以 "结论: " "边界: " 这类 6 字以内的中文短标签开头时, 标签显示成小色块。
   lead: 第一段的第一句 (要点都是结论先行) 单独加粗, 扫一遍加粗句就能拿到主干。
@@ -13,7 +13,7 @@
     <template v-for="(b, i) in blocks" :key="i">
       <component :is="b.ordered ? 'ol' : 'ul'" v-if="b.items" :start="b.ordered && b.start !== 1 ? b.start : undefined">
         <!-- 正文包一层 span: 实验台说明把「标签 / 正文」排成两列网格时要两个元素 -->
-        <li v-for="(x, xi) in b.items" :key="xi" :class="{ labeled: x.label }"><b v-if="x.label"><Tex :text="x.label" /></b><span class="li-body"><Tex :text="x.body" :rich="rich" /><component :is="x.subOrdered ? 'ol' : 'ul'" v-if="x.sub" class="sub-list"><li v-for="(y, yi) in x.sub" :key="yi"><b v-if="y.label"><Tex :text="y.label" /></b><Tex :text="y.body" :rich="rich" /></li></component></span></li>
+        <li v-for="(x, xi) in b.items" :key="xi" :class="{ labeled: x.label }"><b v-if="x.label"><Tex :text="x.label" /></b><span class="li-body"><Tex :text="x.body" :rich="rich" /><template v-for="(c, ci) in x.children || []" :key="ci"><component :is="c.ordered ? 'ol' : 'ul'" v-if="c.items" class="sub-list"><li v-for="(y, yi) in c.items" :key="yi"><b v-if="y.label"><Tex :text="y.label" /></b><Tex :text="y.body" :rich="rich" /></li></component><p v-else class="li-para"><span v-if="c.label" class="p-label" :class="c.tone">{{ c.label }}</span><Tex :text="c.text" :rich="rich" /></p></template></span></li>
       </component>
       <div v-else-if="b.display" class="tex-row"><Tex :text="b.text" /></div>
       <p v-else :class="{ 'has-lead': b.lead }">
@@ -70,8 +70,19 @@ const blocks = computed(() => {
     const last = out[out.length - 1]
     if (item != null && indent >= 2 && last?.items) {
       const parent = last.items[last.items.length - 1]
-      ;(parent.sub ||= []).push(splitLabel(item))
-      parent.subOrdered = om != null
+      const ordered = om != null
+      const kids = (parent.children ||= [])
+      const tail = kids[kids.length - 1]
+      if (tail?.items && tail.ordered === ordered) tail.items.push(splitLabel(item))
+      else kids.push({ items: [splitLabel(item)], ordered })
+      continue
+    }
+    if (item == null && indent >= 2 && last?.items && !/^\$\$.*\$\$$/.test(line)) {
+      const parent = last.items[last.items.length - 1]
+      const lab = line.match(/^([\u4e00-\u9fff]{1,6})[:：] ?(.+)/)
+      ;(parent.children ||= []).push(
+        lab ? { label: lab[1], tone: KEY.has(lab[1]) ? 'key' : WARN.has(lab[1]) ? 'warn' : '', text: lab[2] } : { text: line },
+      )
       continue
     }
     if (item != null) {
@@ -103,6 +114,7 @@ const blocks = computed(() => {
 .prose ol { list-style: decimal; }
 .prose .sub-list { margin-top: 0.3em; padding-left: 1.2em; }
 .prose .sub-list li + li { margin-top: 0.2em; }
+.prose .li-para { margin-top: 0.38em; }
 .prose li + li { margin-top: 0.3em; }
 .prose .tex-row { overflow-x: auto; overflow-y: hidden; }
 .prose li b { color: var(--text); font-weight: 600; }

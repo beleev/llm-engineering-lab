@@ -13,11 +13,11 @@
           </div>
           <div v-if="step.pain" class="evo-pain">
             <span class="lbl">上一代痛点</span>
-            <span class="txt"><Tex :text="step.pain" /></span>
+            <span class="txt"><Tex :text="step.pain" :rich="true" /></span>
           </div>
           <div v-if="step.fix" class="evo-fix">
             <span class="lbl">本代解法</span>
-            <span class="txt"><Tex :text="step.fix" /></span>
+            <span class="txt"><Tex :text="step.fix" :rich="true" /></span>
           </div>
         </div>
         <div v-if="i < steps.length - 1" class="evo-arrow" aria-hidden="true">→</div>

@@ -6,30 +6,22 @@
 <template>
   <LabFrame
     title="只追加 — 改一次旧历史, 真实 API 上哪些 thinking 块会失效"
-    sub="- 模拟什么: Claude API 对 harness 的 history-editing check (历史编辑检查)。Opus 5.5、Sonnet 5.5、Fable 5.2 等当前代模型返回的每个 thinking 块都带签名, 签名绑定产生它时的 system、tools 集合和它之前的全部消息; 下一次请求发回这个块时, API 核对这段前缀是否逐字节不变, 变了就判失效。本台的 transcript 与 m15 demo [3] 相同: 规则替身跑两道算术题得到 8 条 API 消息, 4 条 assistant 消息各带一个 thinking 块。
-- 图上是什么: 每行是下一次请求里的一条消息, 从上到下按顺序排列:
-  - 左侧色条: 绿色表示这条消息落在原样保留的前缀里 (prompt cache 也能读到这里), 黄色表示内容被改过, 灰色表示在改动之后, 删除线表示这一次没有再发送。
-  - 行末的 thinking 标记: 有效、失效 (请求会被拒或块被丢弃)、没再发送三种状态。
-  - 顶部的 system 行: system 或 tools 一变, 后面所有消息的前缀都跟着变。
-- 可以做什么: 第一排按钮选择 harness 对历史做的改动:
-  - 「追加下一问」: 只在末尾加一条 user 消息。
-  - 「清旧工具结果」: m14 第 1 档, 把第一个工具结果换成占位符。
-  - 「重拼 system」: m04 按每个问题现拼记忆进顶层 system。
-  - 「摘要旧轮, 保留当前轮」: m14 第 2 档的本地摘要。
-  - 「整段换成摘要」: 只发一条摘要和新问题, 不带任何旧 thinking。
-  - 「服务端 compaction」: 回复里多一个 compaction 块, 客户端原样追加。
-  - 直接点击任意一条消息: 模拟改写这一条 (例如重写一段提醒文字)。
-  - 第二排切换不匹配时的处理: 默认 error (请求 400), 或 drop_block (丢弃失效块后继续)。
-- 应该看到: 只有追加类的改动让 4 个块全部有效。右侧读数:
-  - 「有效 thinking 块」: 前缀没变、下一次还能被模型读到的块数。
-  - 「失效 thinking 块」: 发回去会触发检查失败的块数; 清旧工具结果时为 3, 重拼 system 时为 4。
-  - 「没再发送」: 被摘要换掉的块数, 推理随之丢失。
-  - 「可读缓存的前缀」: 与上一次请求逐条相同的消息数, 和 thinking 有效性用的是同一条规则。"
+    sub="- 模拟什么: 复现 m15 demo [3] 的 8 条 API 消息与 4 个 thinking 块, 检验不同上下文改写策略在 Claude API history-editing check 下的前缀保留与块失效结果。
+  这里按中文每行一条消息展示下一次即将发出的请求序列。
+- 图上是什么: 从上到下依次是顶层 system 状态行、8 条历史消息与末尾新追加的用户提问:
+  - 左侧色条: 绿色表示落在原样保留的前缀内 (prompt cache 同样可读到这里), 黄色表示该条被改写, 灰色表示位于改写位置之后, 删除线表示本次未再发送。
+  - 行末标记: 标明每条 assistant 消息上的 thinking 块处于「有效」「失效」还是「没再发送」状态。
+- 可以做什么: 动手对比两排控件与单行点击:
+  - 第一排切换 6 种策略: 「追加下一问」「清旧工具结果 (m14 第 1 档)」「重拼 system (m04)」「摘要旧轮, 保留当前轮 (m14 第 2 档)」「整段换成摘要」与「服务端 compaction」。
+  - 直接点击中间任意一条历史消息, 模拟在本地原地改写该条消息文本。
+  - 第二排在 error (默认返回 400 拒绝请求) 与 drop_block (丢弃失效块后继续) 之间切换异常处理策略。
+- 应该看到: 只有「追加下一问」与「服务端 compaction」能让 4 个 thinking 块全部保持有效。
+  一旦在本地清旧工具结果或重拼顶层 system, 改动点之后的 thinking 块与可读缓存前缀会同步失效。"
     module="llm_agent/m15"
     run="python -m llm_agent.m15_claude_api.demo"
     :challenge="{
-      ask: '选「摘要旧轮, 保留当前轮」。当前轮的两条 assistant 消息一个字节都没改, 先预测: 它们的 thinking 块有效还是失效? 换成「整段换成摘要」又怎样?',
-      answer: '保留当前轮时, 当前轮的 2 个 thinking 块全部失效, 旧轮的 2 个没再发送; 整段换成摘要时没有失效的块, 但 4 个块都没再发送。\n- 签名绑定的是前缀, 不是块本身: 当前轮的块产生时, 它前面是完整的 8 条历史; 摘要换掉旧轮后前缀变了, 块的内容再完整也通不过检查。\n- 本库把摘要放进顶层 system, system 一变前缀从第 0 条起就不同, 所以「可读缓存的前缀」也归零。\n- 整段换成摘要不带任何旧 thinking, 没有可以失效的块, 请求能正常发出, 代价是旧推理全部丢失, 模型只能从摘要文字里接着做。\n- 想压缩又保住推理, 要把压缩交给服务端 compaction 或 context editing: 它们改的是服务端的副本, 客户端发出的历史仍只追加, 不算编辑。',
+      ask: '选择「摘要旧轮, 保留当前轮」。当前轮的两条 assistant 消息一字未改, 它们的 thinking 块有效还是失效?\n换成「整段换成摘要」后结果又有什么不同?',
+      answer: '结论: 保留当前轮时, 当前轮的 2 个 thinking 块全部失效, 旧轮 2 个没再发送; 整段换成摘要时 0 个失效, 但 4 个块都没再发送。\n- 签名绑定前缀而非单块: 当前轮 thinking 块生成时前面是完整的旧消息; 本地摘要换掉旧轮并改写顶层 system 后, 前缀从第 0 条起改变,「可读缓存的前缀」归零, 当前轮块虽未改动也无法通过校验。\n- 整段换成摘要: 请求中不再携带任何旧 thinking 块, 因此不会触发校验报错, 代价是历史推理过程全部丢失。\n- 服务端替代方案: 改用服务端 compaction 或 context editing 时, 服务端更新内部副本, 客户端发出的请求仍保持只追加, 缓存与推理均可保留。',
     }"
   >
     <template #controls>
@@ -62,7 +54,10 @@
       <div class="kv"><span>失效 thinking 块</span><b :class="view.stale ? 'bad' : 'good'">{{ view.stale }}</b></div>
       <div class="kv"><span>没再发送</span><b :class="view.dropped ? 'bad' : 'good'">{{ view.dropped }}</b></div>
       <div class="kv"><span>可读缓存的前缀 (条)</span><b :class="view.keep === MSGS.length ? 'good' : 'bad'">{{ view.keep }}/{{ MSGS.length }}</b></div>
-      <p class="lab-note">5 种按钮改动的读数与 m15 demo [3] 的输出逐项一致 (服务端 compaction 与点击改写是本台补充的情形)。规则是 stale_thinking 的近似: 按整条消息比较, 不模拟「从最前面按顺序删掉 thinking 块仍合法」这类例外, 也没有对真实 API 运行过。error 是 2026-08-31 及之后创建的账号在 Opus 5.5 / Sonnet 5.5 上的默认行为, Fable 5.2 对所有账号都是如此。</p>
+      <div class="lab-note">
+        <p>前 5 个按钮的读数与 m15 demo [3] 的输出逐项一致; 服务端 compaction 与单行点击改写是本实验台补充的对照情形。</p>
+        <p>判定规则采用 stale_thinking 的消息级近似, 未模拟「从最开头按顺序删掉 thinking 块仍合法」的例外。error 是 2026-08-31 起新建账号在 Opus 5.5 / Sonnet 5.5 上的默认行为, Fable 5.2 对所有账号均执行该默认策略。</p>
+      </div>
     </template>
   </LabFrame>
 </template>

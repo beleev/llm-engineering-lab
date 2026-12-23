@@ -9,26 +9,32 @@
           <div class="onboard-num">1</div>
           <h3>教程定位</h3>
           <p class="desc">
-            这是一套<strong>源码与交互图解紧密对照</strong>的 LLM 全栈工程教程。每章均配有可独立运行的仓库源码, 点击文件链接即可直达对应实现。
+            这是一套<strong>源码与交互图解一一对应</strong>的 LLM 全栈工程教程。
+          </p>
+          <p class="desc">
+            每章都配有可独立运行的仓库源码, 点击文件链接即可直达对应实现。
           </p>
         </div>
         <div class="card onboard-card">
           <div class="onboard-num">2</div>
           <h3>先修基础</h3>
           <p class="desc">
-            具备基础 Python 编程与矩阵运算知识即可开始。<span class="muted-line">起步阶段不依赖深度学习框架, 阶段 1 使用纯 NumPy 完整展开前向与反向计算。</span>
+            具备基础 Python 编程与矩阵乘法知识即可开始。
+          </p>
+          <p class="desc muted-line">
+            起步阶段不依赖深度学习框架, 阶段 1 用纯 NumPy 把前向和反向计算全部写开。
           </p>
         </div>
         <div class="card onboard-card">
           <div class="onboard-num">3</div>
           <h3>阅读方法</h3>
           <p class="desc">
-            <strong>无需按目录逐章通读。</strong>建议先按背景选择阅读档位 (冲刺 {{ sprintCount }} 章 / 主干 {{ coreCount }} 章), 单章学习可分三步推进:
+            <strong>不必按目录从头读到尾。</strong>先按背景选好阅读档位 (冲刺 {{ sprintCount }} 章 / 主干 {{ coreCount }} 章), 单章可分三步推进:
           </p>
           <ol class="desc pts">
-            <li>调节交互实验台参数, 观察核心变量的动态响应。</li>
-            <li>对照正文要点与源码映射表厘清实现细节。</li>
-            <li>完成章末自测题以检验关键概念掌握程度。</li>
+            <li>先读正文要点, 理清核心机制与实测数据。</li>
+            <li>拖动交互实验台参数, 验证图表与指标变化。</li>
+            <li>对照源码映射表看实现细节, 再做章末自测检验理解。</li>
           </ol>
         </div>
       </div>
@@ -36,17 +42,17 @@
 
     <ChapterIntro
       tldr="全书沿一条工程主线展开, 从底层算子一路搭到上层应用:
-        1. llm_basic: 纯 NumPy 手写前向、反向与采样闭环。
+        1. llm_basic: 纯 NumPy 手写前向、反向与自回归采样闭环。
         2. llm_models: 拆解现代主流架构的注意力、位置编码、MoE 与扩散组件。
         3. llm_train: 多卡分布式并行、显存优化与低精度训练。
         4. llm_finetune: SFT、LoRA 家族、偏好对齐与强化学习微调。
         5. llm_infer: KV Cache 分页、连续批处理、量化与投机解码。
-        6. llm_agent: 工具调用、权限护栏、上下文工程与评测闭环。"
-      question="面对从底层算子到上层应用的庞大链路, 不同背景的读者应当如何规划切入点与阅读顺序?"
+        6. llm_agent: 工具调用、权限护栏、上下文管理与评测闭环。"
+      question="从底层算子到上层应用的链路很长, 不同技术背景的读者该从哪一章切入、按什么顺序读?"
       :goals="[
-        '厘清 LLM 全栈工程的六个递进阶段及其各自解决的核心问题',
-        '掌握每一阶段在代码仓库中的目录结构与核心入口文件',
-        '根据自身技术背景与学习目标规划合适的阅读路径',
+        '看清 LLM 全栈工程的六个递进阶段, 以及每个阶段解决的核心问题',
+        '熟悉各阶段在代码仓库中的目录结构与推荐入口文件',
+        '根据自己的技术背景和时间预算选定阅读路径',
       ]"
       :codes="[
         { path: 'llm_basic/' },
@@ -80,9 +86,9 @@
         <div>
           <p class="cta-k">按档位规划全书 {{ chapters.length }} 章</p>
           <ul class="cta-t pts">
-            <li><b>主干 {{ coreCount }} 章:</b> 完整贯通六个工程阶段的核心链路。</li>
-            <li><b>冲刺 {{ sprintCount }} 章:</b> 聚焦承上启下的关键节点, 适合单日速览。</li>
-            <li><b>扩展章节:</b> 涵盖架构变体与前沿专题, 可按需选读查阅。</li>
+            <li><b>主干 {{ coreCount }} 章:</b> 走完六个工程阶段的核心链路。</li>
+            <li><b>冲刺 {{ sprintCount }} 章:</b> 只抓承上启下的关键节点, 适合一天速览。</li>
+            <li><b>扩展章节:</b> 覆盖架构变体与前沿专题, 按需选读查阅。</li>
           </ul>
         </div>
         <div class="cta-go">
@@ -110,8 +116,8 @@
           <h3>具备 PyTorch 经验</h3>
           <ol class="path-steps">
             <li>略过阶段 1, 直接从 <router-link :to="{ name: 'attention' }">阶段 2 · 注意力演进</router-link> 切入</li>
-            <li>重点研读 <router-link :to="{ name: 'train' }">阶段 3 规模化训练</router-link> 与 <router-link :to="{ name: 'finetune' }">阶段 4 任务适配</router-link></li>
-            <li>衔接 <router-link :to="{ name: 'infer' }">阶段 5 推理优化</router-link>, 贯通从训练到线上服务的主线</li>
+            <li>重点读 <router-link :to="{ name: 'train' }">阶段 3 规模化训练</router-link> 与 <router-link :to="{ name: 'finetune' }">阶段 4 任务适配</router-link></li>
+            <li>衔接 <router-link :to="{ name: 'infer' }">阶段 5 推理优化</router-link>, 串起从训练到线上服务的主线</li>
           </ol>
         </div>
         <div class="card path-card">
@@ -131,11 +137,11 @@
       <h2>六阶段全景架构 <span class="lead-inline">点击卡片进入对应阶段</span></h2>
       <div class="lead-group">
         <ul class="pts">
-          <li><b>阶段 1~2 (模型层):</b> 剖析 Transformer 最小数学闭环与现代主流模型架构组件。</li>
-          <li><b>阶段 3~5 (系统层):</b> 依次解决规模化分布式训练、低成本后训练对齐与高吞吐推理服务。</li>
-          <li><b>阶段 6 (应用层):</b> 将模型推理封装为具备工具调用、权限控制、状态持久化与子任务隔离的 Agent 系统。</li>
+          <li><b>阶段 1~2 (模型层):</b> 拆解 Transformer 的最小数学闭环与现代主流架构组件。</li>
+          <li><b>阶段 3~5 (系统层):</b> 依次解决多卡分布式训练、低成本微调对齐与高吞吐推理服务。</li>
+          <li><b>阶段 6 (应用层):</b> 围绕模型推理搭建工具调用、权限控制、状态持久化与子任务隔离的 Agent 闭环。</li>
         </ul>
-        <p>每张阶段卡片均关联对应子项目的源码目录与章节入口。</p>
+        <p>点击任意阶段卡片, 可直接进入对应的章节入口与源码目录。</p>
       </div>
 
       <div class="stage-flow">
@@ -177,11 +183,11 @@
     <section class="section">
       <h2>阶段 2 内部 · llm_models 演进时间轴</h2>
       <div class="lead-group">
-        <p>时间轴涵盖从 2017 年至 2025 年语言建模、多模态理解与图像视频生成三条技术主线的代表性架构。</p>
+        <p>时间轴汇集了 2017 至 2025 年语言建模、多模态理解与图像视频生成三条主线的代表架构。</p>
         <p>交互方式如下:</p>
         <ol class="pts">
           <li><strong>单击任意模型节点, 可固定展开该模型的组件配置卡片。</strong></li>
-          <li>再次点击已选中节点, 或点击卡片底部的「前往本章」, 即可跳转至对应的 PyTorch 源码拆解章节。</li>
+          <li>再次点击已选中节点, 或点击卡片底部的「前往本章」, 即可跳转到对应的 PyTorch 源码拆解章节。</li>
         </ol>
       </div>
 
@@ -262,9 +268,10 @@
 
     <section class="section">
       <h2>六个子项目的递进依赖</h2>
-      <p class="lead">
-        后一阶段均建立在前一阶段的数学或系统抽象之上, 并逐步引入真实生产环境中的算力、显存、延迟与安全约束。
-      </p>
+      <div class="lead-group">
+        <p>后一阶段都建立在前一阶段的数学或系统基础上。</p>
+        <p>越往后推进, 越会叠加真实生产环境中的算力、显存、延迟与安全约束。</p>
+      </div>
       <div class="card" style="padding: 0; overflow-x: auto;">
         <table class="path-table">
           <thead>
@@ -445,7 +452,8 @@ const toFor = (s) => {
   box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 .onboard-card h3 { margin-bottom: 8px; }
-.muted-line { color: var(--text-dim); font-size: 12px; }
+.onboard-card .desc + .desc { margin-top: 6px; }
+.muted-line { color: var(--text-dim); font-size: 12.5px; }
 
 .path-card {
   display: flex;

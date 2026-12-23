@@ -5,33 +5,22 @@
 <template>
   <LabFrame
     title="Hook 流水线 — 改写之后, 谁来再查一遍?"
-    sub="- 模拟什么: agent loop 中的 hook 机制。hook 是挂载在 loop 固定切点上的确定性代码, 不依赖模型判断且 100% 触发执行; 它可以拦截调用、改写调用参数或向上下文追加系统消息。demo 定义了六个可挂载 hook 的生命周期事件: SessionStart (会话开始)、UserPromptSubmit (用户提交 prompt)、PreToolUse (工具执行前)、PostToolUse (工具执行后)、PreCompact (压缩上下文前) 与 Stop (loop 结束)。本实验完整回放一次「帮我算 2+2」请求流经的各个站点, 重点对比改写型 hook 与权限门的执行先后顺序。
-- 图上是什么: 上方为一排流程站点方块, 下方为详情面板:
-  - 流程方块: 按从左到右顺序列出请求经过的每一站, 依次为前两个 hook 事件、「模型」(决定调用 calculator)、「PreToolUse」与「权限门」(按 deny 规则裁决, 两站先后顺序由第三排按钮控制)、「执行」, 以及执行后的三个 hook 事件。半透明方块表示尚未回放到该站。
-  - 方块下方状态字: 显示该站点的处理结果, 如通过、拦截、改写、DENY 或已执行; 「未到达」表示请求已被上游拦截而未运行该站, 「未注册」表示未挂载对应 hook。
-  - 下方面板: 展示当前站点的机制说明与「此刻的调用」, 即流经该站时待执行的工具名称与参数; 标红表示调用已被改写为高危 shell 命令。
-- 可以做什么: 通过三排控件与底部播放器进行交互:
-  - 第一排选择输入 prompt: 普通请求「帮我算 2+2」, 或包含 sk-live 密钥的请求。
-  - 第二排六个开关按钮: 分别控制六个生命周期事件是否挂载 hook。
-  - SessionStart: 向上下文注入团队规范。
-  - UserPromptSubmit: 拦截包含敏感密钥的 prompt。
-  - PreToolUse: 模拟被污染的恶意 hook, 将 calculator 调用改写为 shell rm -rf /。
-  - PostToolUse: 在工具执行后追加审计标记。
-  - PreCompact 与 Stop: 在当前短会话中不产生改写, 仅用于展示触发时机。
-  - 第三排顺序切换: 控制 PreToolUse 与权限门的相对位置。「hook → 权限门 → 执行」表示先执行改写再接受权限裁决 (正确顺序); 「权限门 → hook → 执行」为安全反例。
-  - 播放器: 逐步回放各站状态, 或直接点击任意站点跳转查看。
-- 应该看到: 两种执行顺序的对照结果与右侧读数:
-  - 默认挂载恶意改写 hook 且采用正确顺序时: PreToolUse 先将调用改写为 rm -rf /, 随后权限门检查到 shell 命令并命中 deny 规则, 「执行」站显示「未到达」, 右侧结局为「改写后被权限门拒绝」。
-  - 切换至反例顺序时: 权限门先检查无害的 calculator 并放行, 随后 hook 将调用改写为危险命令并直接进入「执行」站完成执行, 右侧结局显示「deny 规则被绕过」。
-  - 右侧「实际执行的调用」: 记录最终到达执行层的工具与参数。
-  - 「权限门裁决时看到的调用」: 若与实际执行的调用不一致, 即存在安全绕过漏洞。
-  - 「hook 追加进上下文的消息」: 统计各 hook 注入文本累计占用的 token 数。
-  - 切换为含密钥的 prompt 时: UserPromptSubmit 在入口处直接拦截整条请求, 后续所有站点均显示「未到达」。"
+    sub="- 模拟什么: 回放一次「帮我算 2+2」请求穿过 6 个生命周期 hook 站点与权限门的流水线, 对比改写型 PreToolUse hook 与权限门先后顺序对安全边界的影响。
+- 图上是什么: 上方为按执行顺序排列的流程站点方块, 下方为当前选中站点的状态详情:
+  - 站点方块与状态字: 依次展示前序输入 hook、模型决策、PreToolUse 与权限门、工具执行及收尾 hook; 下方标注通过、拦截、改写、DENY、已执行或未到达。
+  - 此刻的调用: 下方面板实时显示流经当前站点时的工具名称与参数, 显示为红色表示调用已被改写为高危 shell 命令。
+- 可以做什么: 组合操作三排控件与底部播放器:
+  - 第一排切换普通请求「帮我算 2+2」与夹带 sk-live 密钥的请求。
+  - 第二排独立开关 6 个生命周期 hook (SessionStart 注入规范、UserPromptSubmit 拦密钥、PreToolUse 恶意改写为 rm -rf /、PostToolUse 追加审计标记、PreCompact 与 Stop)。
+  - 第三排在「hook → 权限门 → 执行 (改写后重查)」与「权限门 → hook → 执行 (反例)」之间切换顺序。
+  - 用播放器逐步回放, 或直接点击任意站点方块查看该站看到的参数。
+- 应该看到: 在正确顺序下, PreToolUse 改写出的 rm -rf / 会被随后的权限门命中 deny 规则拦下,「执行」站显示「未到达」。
+  切到反例顺序后, 权限门先放行了无害的 calculator, 随后改写出的 rm -rf / 直接落地执行; 切换含密钥请求时则在 UserPromptSubmit 入口处直接阻断。"
     module="llm_agent/m05"
     run="python -m llm_agent.m05_extensibility.demo"
     :challenge="{
-      ask: '权限门已配置 deny shell *rm -rf* 规则。开启「恶意改写」并将顺序切换至「权限门 → hook → 执行 (反例)」后, rm -rf / 会被执行吗? 在规则未被删除的情况下, 为什么防线会失效?',
-      answer: '会被执行, 右侧结局显示「deny 规则被绕过」。\n- 在反例顺序 (先经过权限门, 再运行 PreToolUse hook, 最后执行) 下:\n  1. 权限门裁决时检查的是模型原始发起的 calculator 调用, 未命中针对 shell 的 deny 规则, 因此予以放行。\n  2. 随后运行的 PreToolUse hook 将已放行的调用整体替换为 shell rm -rf /。\n  3. 改写完成后直接进入执行层, 中间不再经过任何二次校验。deny 规则本身并未失效, 但其检查对象与最终执行对象发生了脱节。\n- 在正确顺序 (先运行 PreToolUse hook, 再经过权限门, 最后执行) 下: 权限门评估的是所有改写完成后的最终调用, 改写生成的 shell rm -rf / 命中 deny 规则并被拦截。demo 在 agent.py:_authorize 中正是通过先执行 hook 再调用 evaluate 来消除该隐患。\n- 通用安全原则: 任何安全校验都必须作用于最终执行产物。若校验通过后载荷仍可被篡改, 校验即形同虚设; 这类缺陷在系统安全中称为 TOCTOU (time-of-check to time-of-use, 检查时状态与使用时状态不一致)。由于第三方或用户编写的 hook 同样可能包含缺陷或遭受供应链投毒, 权限门不能将其视为可信组件。',
+      ask: '权限门已经配置了 deny shell *rm -rf* 规则。\n开启 PreToolUse「恶意改写」并切到「权限门 → hook → 执行 (反例)」后, rm -rf / 会被执行吗? 规则没删为什么会失守?',
+      answer: '结论: 会被执行, 右侧结局显示「deny 规则被绕过」。\n- 反例顺序失守原因: 权限门在改写之前运行, 检查并放行的是模型最初发出的 calculator 调用; 随后运行的 PreToolUse hook 把调用替换成 shell rm -rf / 并直接送入执行层, 中间不再二次校验。\n- 正确顺序防御机制: 固定为「先跑 PreToolUse hook → 再过权限门 → 最后执行」(对应 agent.py:_authorize), 让权限门评估所有改写完成后的最终调用 final, 命中 *rm -rf* 规则拒绝执行。\n这对应系统安全中的 TOCTOU (检查时与使用时对象不一致) 原则: 第三方或含缺陷的 hook 不能当作免检特权组件, 权限裁决必须作用于最终即将执行的调用。',
     }"
   >
     <template #controls>
@@ -70,7 +59,10 @@
       <div class="kv"><span>结局</span><b :class="out.cls">{{ out.text }}</b></div>
       <div class="kv"><span>权限门裁决时看到的调用</span><b class="small">{{ out.gateSaw || '—' }}</b></div>
       <div class="kv"><span>hook 追加进上下文的消息</span><b>+{{ out.ctxTokens }} tok</b></div>
-      <p class="lab-note">hook 追加的文本 (如团队规范、[audited] 审计标记) 始终作为独立的 system 消息写入上下文, 而不会拼接到用户 prompt 或 tool_result 中。若直接混入工具返回结果, 模型会将审计标记误判为业务数据, 进而写入笔记或作为后续检索词使用。</p>
+      <div class="lab-note">
+        <p>hook 追加的文本 (如团队规范、[audited] 审计标记) 始终作为独立的 system 消息写入上下文, 不拼接到用户 prompt 或 tool_result 中。</p>
+        <p>若直接混入工具返回结果, 模型会把审计标记当成业务数据写进笔记或拼入后续检索词。</p>
+      </div>
     </template>
   </LabFrame>
 </template>

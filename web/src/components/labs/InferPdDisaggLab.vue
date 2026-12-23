@@ -2,31 +2,23 @@
 <template>
   <LabFrame
     title="P/D 分离 — 把 prefill 搬到另一台机器, 用一次 KV 传输换掉 decode 卡顿"
-    sub="- 模拟什么: 大模型推理包含特征迥异的两个阶段: prefill 阶段一次性并行计算整段 prompt (常达数千 token, 属于算力受限阶段), decode 阶段每步仅自回归生成 1 个 token (属于访存带宽受限阶段)。在同卡混合部署下, 若多条请求正在 decode 时插入一条长 prompt, GPU 必须先完成该长请求的 prefill, 导致同批次所有活跃请求的下一个输出 token 被迫阻塞等待, 用户侧表现为流式输出突然停顿 (即 ITL 延迟毛刺; ITL 为相邻两个输出 token 之间的时间间隔)。本实验所有耗时均基于代价模型计算 (decode 每步固定 25 ms, prefill 吞吐率 8000 tok/s), 并非真机实测。P/D 分离架构的解决思路如下:
-  - P 节点: 专职执行 prefill 计算, 完成后将该请求生成的 KV cache 经网络发送至 D 节点。
-  - D 节点: 专职执行 decode 迭代, 接收 KV cache 后继续自回归生成后续 token。
-  - 工程代价: 整段 prompt 的 KV cache 需要跨节点传输一次。
-- 图上是什么: 五条对齐的时间轴, 横轴为时间, 竖直虚线标示长 prompt 到达的时刻; 第一条对应同卡混部基线, 下方四条对应 P/D 分离部署:
-  - 「同卡 GPU」: 连续绿色小格代表正常 decode 步, 中间插入的黄色区段代表长 prompt 的 prefill 计算, 期间所有 decode 步被迫中断。
-  - 「D 节点」: 绿色 decode 步全程均匀推进、不受新到达长请求的干扰。
-  - 「P 节点」: 仅执行该长 prompt 的黄色 prefill 区段。
-  - 「链路」: 红色区段代表 KV cache 跨网络传输的耗时。
-  - 「新请求 @ D」: 标示该长请求在 KV 传输完毕后于 D 节点开始 decode 的时刻。
-- 可以做什么: 按界面从上到下依次操作:
-  - 点击顶部两个模型预设按钮切换单 token KV 体积 (LLaMA-3-8B 采用 GQA, 每 token 占 128 KiB; LLaMA-2-7B 采用 MHA, 每 token 占 512 KiB)。
-  - 拖动「prompt 长度」调整新到达长请求的 token 数量, prefill 耗时与待传 KV 字节数均随其线性变化。
-  - 拖动「链路带宽」或点击网络预设 (从 10 GbE 到 NVLink) 调整 P 节点至 D 节点的互联速率, 下方同步显示 Gbps 换算为 GB/s 后的有效字节带宽。
-  - 拖动「链路固定延迟」叠加与数据量无关的单次通信固定开销。
-  - 勾选「把 Gbps 当成 GB/s」, 右侧会新增一行对比读数, 展示漏除以 8 时对传输耗时的低估程度。
-  - 悬停或点击时间轴上的任意区段查看具体耗时。
-- 应该看到: 右侧「最大 ITL: 同卡 → 分离」读数中, 同卡混部的最大 ITL 等于整段 prefill 耗时加上一步 decode, 随 prompt 变长而线性增大; 分离部署下则恒定为一步 decode 的 25 ms。将链路带宽拖至 10 Gbps 并拉长 prompt 时, 可见红色 KV 传输区段长于黄色 prefill 区段。其余两项读数含义如下:
-  - 「传 X GB KV, 第 2 个 token 推迟」表示网络传输耗时, 该耗时仅推迟新请求第 2 个输出 token 的生成时刻 (首 token 已在 P 节点完成 prefill 时直接产出, 不受传输影响); 当传输耗时短于同卡混部下造成的 prefill 阻塞时间时标绿, 反之标红。
-  - 「盈亏带宽」表示使 KV 传输耗时恰好等于该次 prefill 计算耗时的临界网络速率, 当前链路带宽高于该值时跨网传输在时间账上占优。"
+    sub="- 模拟什么: 对比「同卡混跑」与「P/D 分离」在一条长 prompt 插入时的时间线, 核算消除 decode 停顿需要付出多少跨网 KV 传输时间。
+      本实验台耗时均由代价模型算出 (decode 每步固定 25 ms, prefill 吞吐率 8000 tok/s), 并非真机实测。
+    - 图上是什么: 五条对齐的时间轴 (竖直虚线为长 prompt 到达时刻), 第一条为同卡基线, 下方四条为分离部署:
+      - 同卡 GPU: 绿色小格为正常 decode 步 (25 ms), 中间黄色段为长 prompt 的 prefill, 期间所有在途 decode 被迫中断。
+      - 分离 · D 节点与 P 节点: D 节点的绿色 decode 步全程均匀推进不受干扰; P 节点专职执行黄色 prefill 段并产出第 1 个输出 token。
+      - 分离 · 链路与新请求 @ D: 红色段为整段 prompt 的 KV cache 跨网传输耗时; 传输完成后新请求才在 D 节点开始蓝色 decode 段。
+    - 可以做什么: 调节模型 KV 体积与网络速率:
+      - 点击顶部模型预设切换单 token KV 大小 (LLaMA-3-8B GQA 为 128 KiB, LLaMA-2-7B MHA 为 512 KiB)。
+      - 拖动「prompt 长度」、「链路带宽」(或点 10 GbE ~ NVLink 预设) 与「链路固定延迟」滑杆。
+      - 点击「把 Gbps 当成 GB/s」复现漏除以 8 导致传输时间被低估 8 倍的常见换算错误; 悬停或点击任意色段查看具体毫秒数。
+    - 应该看到: 同卡混跑的最大步间间隔 (ITL) 等于整段 prefill 加一步 decode, 随 prompt 拉长线性恶化; 分离部署下 D 节点的最大 ITL 恒为 25 ms。
+      右侧「新请求的第 2 个 token 推迟」短于同卡 prefill 阻塞时间时显示为绿色, 更长时显示为红色; 「盈亏带宽」给出传输耗时恰好等于该次 prefill 耗时的临界网速。"
     module="llm_infer/m15"
     run="python -m llm_infer.m15_pd_disaggregation.demo"
     :challenge="{
-      ask: '将「链路固定延迟」设为 0, 并将「prompt 长度」从 1K 拖至 16K, 「盈亏带宽」会如何变化? 原因是什么?',
-      answer: '盈亏带宽保持不变, 在 LLaMA-3-8B 预设下恒定约为 8.4 Gbps。\n盈亏带宽定义为使 KV 传输耗时恰好等于同卡 prefill 阻塞耗时所需的临界带宽。在零固定延迟下, 传输数据量与 prefill 耗时均与 prompt 长度成严格正比:\n- 待传 KV 字节数等于 token 数乘以单 token KV 体积 (128 KiB)。\n- prefill 计算耗时等于 token 数除以吞吐率 8000 tok/s。\n传输耗时等于 KV 字节数除以链路带宽。令传输耗时等于 prefill 耗时, 等式两侧的 token 数直接约去, 得到盈亏带宽等于单 token KV 字节数乘以 prefill 吞吐率, 即 $128\\text{ KiB} \\times 8000\\text{ tok/s} \\approx 1.05\\text{ GB/s}$, 乘以 8 换算为网络比特速率即约为 8.4 Gbps。若切换为 LLaMA-2-7B (512 KiB/token), 单 token 体积增大至 4 倍, 盈亏带宽相应升至约 33.6 Gbps。常规数据中心 100 GbE 网卡的实际带宽已远高于上述阈值, 因此跨网传输 KV 几乎总是比同卡阻塞全体 decode 请求更划算。\n工程核算中有两处常见误区需要注意:\n- 速率单位换算: 网卡与 InfiniBand 带宽通常按 Gbps (每秒比特数) 标称, 而 KV 体积按字节计算, 必须除以 8 才能得到 GB/s。若漏除以 8, 传输耗时会低估 8 倍, 勾选「把 Gbps 当成 GB/s」即可直观对比这一误差。\n- 受延迟影响的指标: KV 传输推迟的是新请求第 2 个输出 token 的生成时刻, 而非首 token 延迟 (TTFT)。首 token 在 P 节点完成 prefill 时便已直接产出并可立即返回客户端。\n当链路固定延迟不为 0 时, 盈亏带宽会随 prompt 变短而升高: 此时固定延迟在总传输时间中的占比上升, 需要更高的传输带宽压缩数据发送耗时才能与 prefill 耗时持平。',
+      ask: '将「链路固定延迟」设为 0, 把「prompt 长度」从 1K 一路拖到 16K, 「盈亏带宽」会怎么变化?\n为什么?',
+      answer: '结论: 盈亏带宽完全不变, 在 LLaMA-3-8B 预设下恒为约 8.4 Gbps。\n零固定延迟下, 待传 KV 体积与 prefill 计算耗时都与 prompt 长度成严格正比:\n- 待传 KV 字节数 = token 数 × 单 token KV 体积 (128 KiB)。\n- prefill 计算耗时 = token 数 ÷ 吞吐率 (8000 tok/s)。\n令「KV 字节数 ÷ 链路带宽 = prefill 耗时」, 等式两边的 token 数直接约掉, 得到盈亏带宽只取决于单 token KV 体积与 prefill 吞吐率的乘积:\n$128\\text{ KiB} \\times 8000\\text{ tok/s} \\approx 1.05\\text{ GB/s}$, 乘 8 换算成比特率即约 8.4 Gbps (切到 512 KiB/token 的 LLaMA-2-7B 则翻 4 倍至约 33.6 Gbps, 仍远低于数据中心常见的 100 GbE / 400G IB)。\n工程核算要注意两处细节:\n- 比特与字节换算: 网卡带宽按 Gbps (bit/s) 标称, KV 按字节算, 漏除以 8 会把传输时间低估 8 倍。\n- 推迟的是第 2 个 token: 第 1 个输出 token 在 P 节点算完 prefill 时就已经产出, 跨网搬运 KV 只推迟该请求在 D 节点生成的第 2 个 token。\n当链路固定延迟大于 0 时, prompt 越短固定延迟占比越高, 盈亏带宽会随 prompt 变短而升高。',
     }"
   >
     <template #controls>

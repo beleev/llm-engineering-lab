@@ -3,36 +3,41 @@
     <ChapterTitle>注意力的四代演进</ChapterTitle>
     <div class="page-subtitle lead-group">
       <p>
-        语言模型的自回归生成逐 token 推进。每生成一个新 token, 注意力层都需要访问此前所有历史 token:
-        每个历史 token 在每一层都会产生一个 K 向量 (用于匹配相关性) 与一个 V 向量 (用于聚合输出内容)。
-        由于历史位置的 K 与 V 在后续解码步中不再改变, 推理引擎会将其计算一次后缓存下来, 即 KV cache。
+        语言模型的自回归生成逐个 token 推进。每生成一个新 token, 注意力层都要读取此前所有历史 token 的 K 向量 (用来匹配相关性) 和 V 向量 (用来加权汇总内容)。
       </p>
       <p>
-        核心瓶颈在于显存容量与访存带宽开销过大: 当上下文扩展至 128K 个 token 时, KV cache 占用的显存甚至超过模型权重本身, 且解码阶段每生成一个新 token 都必须将其完整读取一遍。
-        从 MHA 到 MQA、GQA、MLA, 再到 DSA, 四代演进始终围绕同一目标展开:
-        <strong>在不损失模型质量的前提下, 持续压缩每层每个 token 需要缓存的状态体积。</strong>
+        在因果掩码下, 历史位置的 K 和 V 在后续步骤中不会再变, 推理引擎只需算一次并把它们缓存在显存里, 这就是 KV cache。
       </p>
-      <p>在代表性开源模型中, 单个 token 跨全部层的 KV cache 总量为:</p>
+      <p>
+        当上下文拉长到 128K 个 token 时, KV cache 占用的显存甚至超过模型权重本身, 而且每生成一个新 token 都要把整份缓存重读一遍。
+      </p>
+      <p>
+        从 MHA 到 MQA、GQA、MLA, 再到 DSA, 四代演进始终围绕同一目标:
+        <strong>在不损失模型质量的前提下, 持续压缩每层每个 token 需要缓存的状态与计算开销。</strong>
+      </p>
+      <p>在三款代表性开源模型中, 单个 token 跨全部层的 KV cache 总量为:</p>
       <ul class="pts">
-        <li><b>LLaMA-2-7B:</b> 512 KiB (单层 K 与 V 各含 4096 个元素, fp16 下每元素占 2 字节, 单层共 16 KiB, 合计 32 层)。</li>
-        <li><b>LLaMA-3-8B:</b> 128 KiB (K/V 仅保留 8 个头, 每头 128 维)。</li>
-        <li><b>DeepSeek-V3:</b> 68.6 KiB (单层仅缓存 576 个元素, 合计 61 层)。</li>
+        <li><b>LLaMA-2-7B:</b> 512 KiB (单层 K 与 V 各 4096 个元素, fp16 下每元素 2 字节, 单层 16 KiB, 共 32 层)。</li>
+        <li><b>LLaMA-3-8B:</b> 128 KiB (K/V 减为 8 个头, 每头 128 维)。</li>
+        <li><b>DeepSeek-V3:</b> 68.6 KiB (单层只缓存 576 个元素, 共 61 层)。</li>
       </ul>
     </div>
 
     <ChapterIntro
-      tldr="- 核心公式不变: 八年来注意力的主干计算始终是 $\mathrm{softmax}(QK^\top / \sqrt{d_k})V$ —— 用当前位置的 Q 与历史位置的 K 做点积打分, 归一化成权重后再对 V 加权求和。
+      tldr="- 核心公式不变: 八年来注意力的主干计算始终是 $\mathrm{softmax}(QK^\top / \sqrt{d_k})V$。
+  每步用当前位置的 Q 与历史位置的 K 做点积打分, 归一化成权重后再对 V 加权求和。
 - 演进焦点在于怎么存 K/V、怎么省计算:
   - MHA: 每个查询头独立保留一套 K/V, 表达力最足但缓存最大。
-  - GQA: 多个查询头共享一组 K/V, 直接按组数成倍压缩缓存。
-  - MLA: 不存完整 K/V, 改存低维压缩向量 $c_{kv}$ 与共享旋转位置向量, 用时再投影还原。
+  - GQA: 多个查询头共享一组 K/V, 直接按每组头数成倍压缩缓存。
+  - MLA: 不存完整 K/V, 改存低维潜在向量 $c_{kv}$ 与共享旋转位置向量, 用时再投影还原。
   - DSA: 在 MLA 缓存之上先用轻量打分器筛出 top-k 个候选位置, 把超长上下文的注意力计算从 $O(T^2)$ 降到 $O(T\cdot k)$。
 - 直观量级: 同样宽度 $d_{\text{model}}=4096$ 的单层里, 每新增 1 个 token 的缓存可从 MHA 的 16 KiB 一路压到 MLA 的约 1.1 KiB。"
-      question="自回归解码每生成一个 token 都必须读取此前所有 token 的 K 与 V。在不损害模型质量的前提下, 每层每个 token 缓存的 K 与 V 还能如何进一步压缩?"
+      question="自回归解码每生成一个 token 都要读取此前所有 token 的 K 和 V。
+在不损害模型质量的前提下, 每层每个 token 缓存的状态还能怎样继续压缩?"
       :goals="[
-        '阐明 MHA、GQA、MLA 与 DSA 各自压缩的显存或计算开销来源',
-        '定量计算查询头数、KV 头数、低秩压缩维与稀疏 top-k 变化时的 KV cache 规模',
-        '对照源码定位四代注意力机制在 forward 实现中的核心差异',
+        '说清 MHA、GQA、MLA 与 DSA 各自省掉的是显存还是计算开销',
+        '定量算出查询头数、KV 头数、低秩压缩维与稀疏 top-k 变化时的 KV cache 大小',
+        '对照源码定位四代注意力在 forward 实现中的关键差异',
       ]"
       :codes="[{ path: 'llm_models/layers/core/attention.py' }]"
       :prereq="prevChapter"
@@ -51,10 +56,8 @@
         <span class="eyebrow">动手建立直觉</span>
         <div>
           <h2 id="attention-workbench-title">固定上下文与模型宽度, 对比「KV 如何存储」</h2>
-          <p>
-            本对照实验模拟单层注意力在推理阶段为整段上下文维护的 KV cache 容量。
-            实验固定上下文长度 T 与模型宽度 d_model, 仅切换注意力方案, 使下方柱状图的差异完全归因于「K/V 如何存储」这一结构变量。
-          </p>
+          <p>这里模拟单层注意力在推理阶段为整段上下文维护的 KV cache 容量。</p>
+          <p>固定上下文长度 T 与模型宽度 d_model, 只切换注意力方案, 让下方柱状图的差异完全对应「K/V 怎么存」这一项变量。</p>
         </div>
       </div>
 
@@ -215,12 +218,12 @@
       <div class="card">
         <h3>整段 KV cache 对比 <span class="tag">单层 · 单序列 · fp16</span></h3>
         <ul class="desc pts" style="margin-bottom: 16px;">
-          <li><b>图上是什么:</b> 四条柱状带分别对应四种注意力方案, 长度表示单层为<strong>整段上下文</strong>维护的 KV cache 字节数, 右侧百分比为相对于 MHA 基线的比例。</li>
+          <li><b>图上是什么:</b> 四条横向柱子对应四种注意力方案, 长度表示单层为<strong>整段上下文</strong>维护的 KV cache 字节数, 右侧百分比是相对 MHA 的比例。</li>
           <li>
-            <b>计算方式:</b> 单 token 缓存元素数乘以序列长度 <span class="mono">T</span> (当前为 <span class="mono">{{ formatT(p.T) }}</span>), 再乘以 fp16 单元素字节数 (2 字节)。
-            当前模型宽度 <span class="mono">d_model</span> 为 <span class="mono">{{ p.d_model }}</span>, 查询头数 <span class="mono">n_heads</span> 为 <span class="mono">{{ p.n_heads }}</span>; 仅统计单层、单条序列 (batch 大小 B 为 1)。
+            <b>计算口径:</b> 单 token 缓存元素数 × 序列长度 <span class="mono">T</span> (当前 <span class="mono">{{ formatT(p.T) }}</span>) × fp16 单元素 2 字节。
+            当前 <span class="mono">d_model</span> 为 <span class="mono">{{ p.d_model }}</span>、<span class="mono">n_heads</span> 为 <span class="mono">{{ p.n_heads }}</span>, 只统计单层、单条序列 (batch 大小为 1)。
           </li>
-          <li><b>读图要点:</b> 柱体越短, 解码阶段每步需要从显存重读的字节数越少。拖动左侧滑杆可实时观察各方案的缓存变化。</li>
+          <li><b>读图要点:</b> 柱子越短, 解码每步要从显存读取的字节数越少。拖动左侧滑杆可以实时对比四种方案的缓存变化。</li>
         </ul>
         <div class="bars" aria-label="四种 Attention 的单层 KV cache 对比">
           <div v-for="v in variants" :key="v.id" class="bar-row" :class="{ current: v.id === current.id }">
@@ -267,22 +270,23 @@
       <div class="lead-group">
         <ul class="pts">
           <li>
-            <b>模拟什么:</b> 单层自注意力中各位置 token 对历史 token 的注意力权重分布。图中权重按「近邻距离衰减叠加局部热点」规则合成, 仅作机制示意而非真实模型推理输出。
+            <b>模拟什么:</b> 单层自注意力中各位置对历史 token 的注意力权重分布。
+            图中权重按「距离衰减加局部热点」合成, 用来展示可见性结构而非真实模型权重输出。
           </li>
           <li>
             <b>图上是什么:</b>
             <ul class="pts">
-              <li>每行对应一个 query (当前计算的 token), 每列对应一个 key (被访问的历史 token), 共 24 个 token。</li>
-              <li>色块越深代表该 query 分配给对应 key 的注意力权重越高; 每行权重经归一化后总和为 1。</li>
-              <li>右上三角被因果 mask (将未来位置的分数置为负无穷以禁止访问后续 token) 屏蔽, 确保自回归生成不泄漏未来信息。</li>
-              <li v-if="current.id === 'dsa'">DSA 仅在 indexer 筛选出的 top-k 个候选位置上保留注意力权重, 因此左下三角亦呈大面积稀疏状态。</li>
+              <li>每行对应一个 query (当前位置), 每列对应一个 key (被访问的历史位置), 共 24 个 token。</li>
+              <li>色块越深表示分配给该 key 的权重越大; 每行权重经 softmax 归一化后总和为 1。</li>
+              <li>右上三角被因果 mask (把未来位置的分数置为负无穷) 屏蔽, 保证生成过程不会读到未来词。</li>
+              <li v-if="current.id === 'dsa'">DSA 只在 indexer 筛出的 top-k 个候选位置上保留权重, 因此左下三角也呈大面积稀疏。</li>
             </ul>
           </li>
           <li>
-            <b>可以做什么:</b> 在上方切换不同注意力方案。
+            <b>可以做什么:</b> 在上方切换不同注意力方案对比矩阵形态:
             <ul class="pts">
-              <li><b>MHA / GQA / MLA:</b> 三者仅改变 K/V 的缓存结构, 每个 query 仍对全部可见历史 key 计算分数, 因此注意力矩阵形态一致。</li>
-              <li><b>DSA:</b> 切换至 DSA 并拖动「稀疏候选 sparse_top_k」滑杆, 每行仅保留得分最高的若干候选位置。</li>
+              <li><b>MHA / GQA / MLA:</b> 三者只改变 K/V 的存储方式, 每个 query 仍对全部可见历史 key 打分, 矩阵形态相同。</li>
+              <li><b>DSA:</b> 切到 DSA 并拖动「稀疏候选 sparse_top_k」滑杆, 观察每行保留的高分候选格数变化。</li>
             </ul>
           </li>
         </ul>
@@ -312,7 +316,9 @@
             </div>
             <p class="desc" style="margin-top: 16px; max-width: 280px;">
               序列长度 N 为 <span class="mono">{{ N }}</span> 个 token 的因果注意力矩阵。
-              <span v-if="current.id === 'dsa'">滑杆上的 sparse_top_k 在此小尺寸矩阵中截断上限为 <span class="mono">{{ Math.min(p.sparse_top_k, N) }}</span>; 绘制时另按 1/32 比例缩放, 每行最多高亮 8 格, 将滑杆调至 256 以下时高亮格数随之减少。</span>
+            </p>
+            <p v-if="current.id === 'dsa'" class="desc" style="margin-top: 6px; max-width: 280px;">
+              滑杆上的 sparse_top_k 在此小矩阵中按 1/32 比例缩放绘制, 每行最多高亮 8 格; 把滑杆拉到 256 以下就能看到高亮格数随之减少。
             </p>
             <p class="matrix-reading">{{ matrixReading }}</p>
           </div>
@@ -324,24 +330,25 @@
     <section class="section">
       <h2>另外两条正交路线: 稀疏化注意力掩码与线性状态压缩</h2>
       <div class="lead-group">
-        <p>本章主线聚焦于「压缩单 token 的 KV 投影表示」。围绕降低推理显存与计算开销, 工程上还有两条与之正交、可叠加使用的技术路线:</p>
+        <p>本章主线讨论怎样压小单个 token 的 KV 表示。工程上降低长上下文推理开销还有两条正交路线, 可以与它叠加使用:</p>
         <ul class="pts">
-          <li><b>压缩 KV 投影 (本章主线, 从 MHA、GQA 到 MLA):</b> 缩减每个历史 token 缓存的 K/V 向量体积, 但每个 query 仍对全部历史位置计算注意力。</li>
+          <li><b>压缩 KV 投影 (本章主线, MHA → GQA → MLA):</b> 缩小每个历史 token 缓存的向量体积, 但每个 query 仍要和全部历史位置算注意力。</li>
           <li>
-            <b>稀疏化注意力掩码 (Mistral / StreamingLLM / DSA):</b> 通过注意力 mask 限定每个 query 可访问的历史 key 集合。
+            <b>稀疏化注意力掩码 (Mistral / StreamingLLM / DSA):</b> 用 mask 限定每个 query 允许访问的历史 key 集合:
             <ul class="pts">
-              <li><b>Mistral:</b> 采用滑动窗口注意力, 每个 token 仅访问最近 W 个历史位置, 滑出窗口的 KV 直接驱逐。</li>
-              <li><b>StreamingLLM:</b> 在局部滑动窗口之外永久保留序列开头的若干个初始 token (即 attention sink)。</li>
-              <li><b>DSA:</b> 每个 query 仅访问由轻量级 indexer 动态筛选出的 top-k 个历史位置。</li>
+              <li><b>Mistral:</b> 采用滑动窗口注意力, 每个 token 只看最近 W 个历史位置, 滑出窗口的 KV 直接丢弃。</li>
+              <li><b>StreamingLLM:</b> 在局部滑动窗口之外永久保留序列开头的几个初始 token (即 attention sink)。</li>
+              <li><b>DSA:</b> 每个 query 只访问轻量打分器 indexer 动态筛出的 top-k 个历史位置。</li>
             </ul>
-            减少参与计算的 key 数量可直接降低注意力计算量; 其中滑动窗口与 StreamingLLM 因驱逐了窗口外的历史状态, 同时还将 KV cache 限制在固定容量内。
+            <p style="margin-top: 4px;">减少参与打分的 key 数量能直接省掉注意力计算量; 其中滑动窗口和 StreamingLLM 还把滑出窗口的状态逐出显存, 同时将 KV cache 封顶在固定大小。</p>
           </li>
           <li>
             <b>线性注意力</b> (如 Gated DeltaNet, 见 <RepoLink path="llm_models/layers/sparse/linear_attention.py" label="linear_attention.py" tiny />):
-            不再逐 token 保存 K/V 历史, 而是将全部上下文递归压缩进固定维度的状态矩阵, 使状态空间开销与序列长度完全解耦。代价是定长状态矩阵难以无损完成精确键值召回; 因此 Qwen3-Next 将 75% 的层替换为线性注意力, 其余 25% 仍保留标准全注意力以保障精确检索能力。
+            不再逐个 token 保存 K/V, 而是把全部前文递推压进固定大小的状态矩阵, 让状态显存与序列长度彻底解耦。
+            <p style="margin-top: 4px;">代价是定长矩阵属于有损压缩, 难以无损精确召回早期细节; 因此 Qwen3-Next 把 75% 的层换成线性注意力, 其余 25% 仍保留全注意力负责精确检索。</p>
           </li>
         </ul>
-        <p>下方交互实验台展示第二条路线: 调节滑动窗口宽度与 attention sink 数量, 观察各位置可见历史范围的变化。完整机制详见「SWA · MTP · 混合线性」一章。</p>
+        <p>下方实验台对应第二条路线: 拖动滑动窗口宽度与 attention sink 数量, 观察每个位置可见历史范围与 KV cache 上限的变化。</p>
       </div>
       <AttnMaskLab />
     </section>
@@ -349,7 +356,10 @@
     <!-- 源码速览 -->
     <section class="section">
       <h2>核心代码</h2>
-      <p class="lead">当前选中的方案对应 <RepoLink path="llm_models/layers/core/attention.py" label="llm_models/layers/core/attention.py" tiny /> 中的 <span class="mono">{{ classFor(current.id) }}</span> 类。四代注意力实现位于同一源码文件内, 便于直接对照结构差异; 下方代码片段已做精简, 重点展示决定「KV cache 存储结构与稀疏筛选方式」的核心逻辑。</p>
+      <div class="lead-group">
+        <p>当前选中的方案对应 <RepoLink path="llm_models/layers/core/attention.py" label="llm_models/layers/core/attention.py" tiny /> 中的 <span class="mono">{{ classFor(current.id) }}</span> 类。</p>
+        <p>四代注意力都在同一个源码文件里, 方便并排对照; 下方片段隐去次要细节, 只保留决定 KV cache 结构与稀疏筛选的主干逻辑。</p>
+      </div>
       <CodeBlock :code="codeSnippet" />
     </section>
 
@@ -397,17 +407,17 @@ const LAYERS = 32
 
 const evoSteps = [
   { name: 'MHA', year: 2017, color: 'var(--text-muted)',
-    pain: '(原点) 多头注意力将特征空间拆分为多个子空间并行关注不同模式, 每个头均需维护独立的 K 与 V 投影。',
-    fix: '各查询头独立投影并缓存专属 K 与 V, 表达能力最为充分, 但 KV cache 开销也最大; 早期短序列下尚不显著, 却成为八年后长上下文推理的首要瓶颈。' },
+    pain: '(原点) 多头注意力把特征拆成多个子空间并行关注不同模式, 每个头都要维护独立的 K 和 V',
+    fix: '各查询头独立投影并缓存专属 K 和 V, 表达能力最充分, 但 KV cache 开销也最大, 成为长上下文推理的首要瓶颈' },
   { name: 'MQA / GQA', year: '2019 / 2023', color: 'var(--accent)',
-    pain: '单层缓存为 $2\\cdot T\\cdot d_{\\text{model}}$ 个元素 ($T$ 个 token、K/V 各 $d_{\\text{model}}$ 维), 上下文翻倍则显存翻倍。',
-    fix: '令每组查询头共享同一对 K/V, 仅保留 num_kv_heads 组缓存, 按组内头数成倍压缩显存且精度几乎无损; 本仓库教学配置下每 token 每层由 1024 个元素降至 256 个。' },
+    pain: '单层缓存占 $2\\cdot T\\cdot d_{\\text{model}}$ 个元素, 上下文长度翻倍时缓存显存也同步翻倍',
+    fix: '每组查询头共享同一对 K/V, 只留 num_kv_heads 组缓存, 成倍省显存且精度几乎无损; 教学配置下每层单 token 从 1024 降到 256 个元素' },
   { name: 'MLA', year: 2024, color: 'var(--left)',
-    pain: 'KV 头数降至 1 即触及跨头共享下限, 缓存的仍是完整 K 与 V 向量, 无法在头数维度继续压缩。',
-    fix: '改存可还原 K/V 的低维潜在向量 c_kv 与多头共享的旋转位置向量 k_rope, 计算时再经上投影恢复 K 与 V; 教学配置下每 token 每层由 256 个元素降至 96 个。' },
+    pain: 'KV 头数压到 1 就触及跨头共享下限, 存的仍是完整 K 和 V 向量, 无法在头数维度继续压缩',
+    fix: '改存低维潜在向量 c_kv 与多头共享的旋转位置向量 k_rope, 计算时再上投影还原 K/V; 教学配置下每层单 token 从 256 降到 96 个元素' },
   { name: 'DSA', year: 2025, color: 'var(--right)',
-    pain: 'KV 缓存虽已大幅压缩, 但每个 query 仍需与全部 $T$ 个 key 计算相关性分数, 128K 上下文下计算量按 $T^2$ 增长。',
-    fix: '先用轻量打分器 Lightning Indexer 粗评并筛出分数最高的 k 个位置, 仅在这 k 个候选上计算注意力, 将计算复杂度由 $O(T^2)$ 降至 $O(T\\cdot k)$。' },
+    pain: '缓存虽已大幅压小, 但每个 query 仍要和全部 $T$ 个 key 算相关性分数, 计算量按 $T^2$ 增长',
+    fix: '先用轻量打分器 Lightning Indexer 筛出得分最高的 k 个候选位置, 只在这 k 个位置上算注意力, 计算复杂度从 $O(T^2)$ 降到 $O(T\\cdot k)$' },
 ]
 
 const contextPresets = [
@@ -560,8 +570,8 @@ const matrixCells = computed(() => {
 })
 
 const matrixReading = computed(() => current.value.id === 'dsa'
-  ? '读图说明: 右上三角因因果掩码屏蔽未来位置而保持空白; 左下三角仅保留 indexer 筛选出的 top-k 个高分候选位置, 其余历史位置在进入 softmax 前已被剔除。'
-  : '读图说明: 右上三角因因果掩码屏蔽未来位置而保持空白; 左下三角色块越深代表当前 query 分配给对应历史位置的注意力权重越高, 对角线附近颜色最深源于合成数据赋予相邻位置更高分数。'
+  ? '读图说明: 右上三角被因果掩码屏蔽为空白; 左下三角只保留 indexer 筛出的 top-k 个高分候选位置, 其余历史位置在进入 softmax 前已屏蔽。'
+  : '读图说明: 右上三角被因果掩码屏蔽为空白; 左下三角色块越深表示该历史位置分到的注意力权重越大, 对角线附近最深是因为合成规则给相邻位置赋了更高分。'
 )
 
 const matrixAriaLabel = computed(() =>

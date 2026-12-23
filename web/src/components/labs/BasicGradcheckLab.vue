@@ -6,29 +6,25 @@
 <template>
   <LabFrame
     title="gradcheck 的 ε — 检查梯度时, 为什么步长不是越小越好"
-    sub="- 模拟什么: 手写反向传播算子的数值梯度校验 (gradcheck) 原理与浮点误差权衡。反向求导代码若存在代数或符号错误通常不会抛出运行期异常, 只会静默导致模型训练发散或精度退化, 因此必须借助独立基准交叉核对。本实验针对 3 分类 softmax 加交叉熵网络中的单个权重元素 W[0][0] 在浏览器端实时重算误差曲线, 算法逻辑与源码 llm_basic/gradcheck.py 完全一致, 分为三步:
-  1. 对待测标量权重 $w$ 施加幅度为 $\varepsilon$ 的微小正负扰动, 重新执行前向传播观测损失函数 $f(w)$ 的变化量。
-  2. 利用有限差商公式 $(f(w + \varepsilon) - f(w - \varepsilon)) / (2\varepsilon)$ 近似算出仅依赖前向计算的数值梯度。
-  3. 将该数值梯度与手写 backward 给出的解析梯度做相对误差比对。
-- 图上是什么: 双对数坐标误差曲线图, 横轴为扰动步长 $\varepsilon$ (对数刻度, 由左至右递增), 纵轴为相对误差 $|\text{数值} - \text{解析}| / \max(|\text{数值}|, |\text{解析}|)$ (对数刻度, 数值越低表示吻合度越高), 图中同时标出以下参考元素:
-  - 水平虚线: 对应 gradcheck.py 设定的断言通过阈值 1e-6, 相对误差落在该线下方即判定校验通过。
-  - 垂直指示线与圆点: 标示当前选定的步长 $\varepsilon$ 及其对应的实时相对误差, 圆点颜色随是否低于通过阈值自动切换。
-  - 底部刻度标记: 标出 gradcheck.py 默认采用的扰动步长 1e-5。
-- 可以做什么: 操作两组精度与公式切换器、一个错误注入开关及步长滑杆:
-  - 切换「中心差分 / 前向差分」: 更改数值梯度近似公式。中心差分在 $w$ 左右两侧对称采样, 泰勒展开截断误差按 $O(\varepsilon^2)$ 二阶收敛; 前向差分仅在右侧单向采样 $(f(w + \varepsilon) - f(w)) / \varepsilon$, 截断误差仅按 $O(\varepsilon)$ 一阶收敛。
-  - 切换「float64 / float32」: 改变前向损失计算所使用的浮点数尾数位宽, 观察低精度浮点舍入对极小步长区间的冲击。
-  - 点击「注入 bug」: 在反向传播实现中人为引入求导错误 (模拟漏减 $\mathrm{onehot}$ 项), 观察真实代码缺陷在全步长区间上的曲线形态。
-  - 拖动图上竖线或底部滑杆: 连续改变扰动步长 $\varepsilon$。
-- 应该看到: 正常实现下的相对误差曲线呈现典型的 U 形谷底结构。当右侧 $\varepsilon$ 取值过大时, 割线斜率偏离切线真实导数, 由高阶泰勒余项主导产生截断误差; 当左侧 $\varepsilon$ 取值过小时, $f(w + \varepsilon)$ 与 $f(w - \varepsilon)$ 数值极其接近, 两个相近浮点数相减发生灾难性相消, 有效数字被尾数舍入噪声淹没而产生舍入误差。在默认的 float64 加中心差分配置下, U 形谷底位于 $\varepsilon$ 约为 1e-5 处, 最低相对误差低至 1e-11 量级。开启「注入 bug」后, 曲线整体抬升为一条不随 $\varepsilon$ 缩减而下降的平坦高台: 真正的求导错误无法通过调节 $\varepsilon$ 消除, 而因步长选择不当引发的「假阳性失败」则会随 $\varepsilon$ 移向谷底而消失。右侧各项读数含义如下:
-  - 「解析梯度」: 由手写 backward 函数直接算出的导数值。
-  - 「数值梯度」: 在当前 $\varepsilon$ 下由有限差商算出的近似导数值。
-  - 「相对误差」: 上述两项导数值之间的归一化偏差。
-  - 「最佳 $\varepsilon$ / 最低误差」: 当前配置下整条 U 形曲线谷底对应的最优步长与最小相对误差。"
+    sub="- 模拟什么: 在浏览器端实时重算 3 分类网络单个权重元素 W[0][0] 的有限差分相对误差曲线, 直观展示截断误差与浮点舍入误差的竞争。
+  计算口径与 llm_basic/gradcheck.py:numeric_grad 完全一致。
+- 图上是什么: 双对数坐标下的误差曲线, 横轴为扰动步长 $\varepsilon$, 纵轴为解析梯度与数值梯度的相对误差:
+  - 绿色水平虚线: gradcheck.py 设定的断言通过线 1e-6, 落在该线下方即判定校验通过。
+  - 可拖动竖线与圆点: 标出当前步长 $\varepsilon$ 及其对应的相对误差; 低于通过线时圆点显示为绿色, 超出时显示为红色。
+  - 底部橙色刻度: 标出 gradcheck.py 默认选用的步长 1e-5。
+- 可以做什么: 动手试四件事:
+  - 拖动图中的竖线或底部「步长 ε」滑杆, 观察谷底左右两侧截然不同的误差变化斜率。
+  - 切换「中心差分 / 前向差分」, 对比二阶收敛 $O(\varepsilon^2)$ 与一阶收敛 $O(\varepsilon)$ 的谷底深度。
+  - 切换「float64 / float32」, 观察浮点尾数精度降低后左侧舍入误差如何整体抬高。
+  - 点击「注入 bug」(模拟 backward 漏减 onehot 项), 观察真正写错导数时的曲线形态。
+- 应该看到: 正常实现下曲线呈 U 形谷底——右侧 $\varepsilon$ 过大受高阶泰勒余项的截断误差主导, 左侧 $\varepsilon$ 过小受浮点相减的舍入误差 ($\propto \delta/\varepsilon$) 主导。
+  默认 float64 + 中心差分在 $\varepsilon = 10^{-5}$ 附近可降到约 1e-11。
+  开启「注入 bug」后, 整条曲线抬升为一条与 $\varepsilon$ 无关的平坦高台: 步长选错造成的假失败会随 $\varepsilon$ 移向谷底而消失, 真正的求导错误则调节任何 $\varepsilon$ 都无法通过。"
     module="llm_basic/gradcheck.py"
     run="python llm_basic/gradcheck.py"
     :challenge="{
-      ask: '先预测: 将浮点精度从 float64 切换至 float32 后, U 形误差曲线的谷底会向哪个方向偏移, 且最低相对误差会退化至什么数量级? 这一现象对编写单元测试中的 gradcheck 有何工程启示?',
-      answer: 'U 形曲线的谷底会显著向右偏移 (即必须选用更大的扰动步长 $\\varepsilon$ 才能达到最优近似), 且最低相对误差退化至 1e-6 到 1e-5 量级, 几乎无法稳定低于 1e-6 的断言通过阈值。\n- 误差竞争关系: 中心差分法的总近似误差由截断误差项 $O(\\varepsilon^2)$ (随 $\\varepsilon$ 增大而恶化) 与浮点舍入误差项 $O(\\delta / \\varepsilon)$ (随 $\\varepsilon$ 减小而恶化) 叠加而成, 其中机器精度 $\\delta$ 表示相邻两个可表示浮点数之间的相对间隔。\n- float64 双精度下: 机器精度 $\\delta$ 约为 1e-16, 令两项误差平衡的最优谷底位于 $\\varepsilon \\approx \\delta^{1/3}$ (约为 1e-5), 此时最低相对误差可达 1e-11 量级, 比 1e-6 的通过阈值低出整整 5 个数量级, 安全裕度极为充裕。\n- float32 单精度下: 机器精度 $\\delta$ 劣化至约 6e-8, 最优谷底被迫右移至 $\\varepsilon$ 约为 1e-3 附近, 且谷底最低误差仅能达到 1e-6 至 1e-5 之间; 在该精度下已难以可靠区分「算子求导实现正确但受限于浮点舍入」与「代码中潜伏着微小系数错误」。\n这直接决定了梯度校验的工程规范: 无论模型实际训练时采用何种混合低精度, 单元测试中的 gradcheck.py 都必须强制转换至 float64 双精度、固定采用二阶收敛的中心差分并将步长 $\\varepsilon$ 设为 1e-5。\n开启「注入 bug」开关后, 相对误差曲线变为一条与 $\\varepsilon$ 取值无关的水平高台 (恒定在 1.6 左右, 对应错误解析梯度与真实导数之间的固有偏差); 只要在双精度谷底附近调节 $\\varepsilon$ 仍无法令误差显著下降, 即可确诊反向算子内部存在真实逻辑错误。',
+      ask: '把浮点精度从 float64 切换到 float32 前先预测一下:\nU 形误差曲线的谷底会向哪个方向偏移, 最低相对误差会退化到什么数量级? 这对编写单元测试中的 gradcheck 有何工程要求?',
+      answer: '结论: 谷底会明显向右偏移 (最优 $\\varepsilon$ 从约 1e-5 增大到约 1e-3), 最低相对误差退化到 1e-6~1e-5 量级, 几乎无法稳定低于 1e-6 的通过线。\n中心差分的总误差由截断误差 $O(\\varepsilon^2)$ 与浮点舍入误差 $O(\\delta / \\varepsilon)$ 叠加而成 ($\\delta$ 为机器精度):\n- float64 双精度: $\\delta \\approx 10^{-16}$, 两项平衡的谷底位于 $\\varepsilon \\approx \\delta^{1/3} \\approx 10^{-5}$, 最低相对误差可达 1e-11, 比 1e-6 阈值低出 5 个数量级。\n- float32 单精度: $\\delta \\approx 6 \\times 10^{-8}$, 谷底被迫右移到 $\\varepsilon \\approx 10^{-3}$, 最低误差仅能达到 1e-6~1e-5, 此时已难以区分是浮点舍入噪声还是代码里潜伏着微小系数错误。\n重点: 无论模型实际训练采用何种混合低精度, 单元测试中的 gradcheck 都必须强制转换到 float64 双精度, 固定使用中心差分并将 $\\varepsilon$ 设为 1e-5。\n开启「注入 bug」对比还能看到: 真正的求导错误会让曲线变成恒在 1.6 附近的水平高台, 在双精度谷底附近调节 $\\varepsilon$ 也无法令误差下降, 据此即可确诊反向算子内部存在逻辑错误。',
     }"
   >
     <template #controls>
@@ -72,11 +68,14 @@
       <div class="kv"><span><Tex text="数值梯度 (差商算的) @ $\varepsilon$" />={{ eps.toExponential(1) }}</span><b>{{ cur.num.toFixed(8) }}</b></div>
       <div class="kv"><span>相对误差 (通过线 1e-6)</span><b :class="cur.err < 1e-6 ? 'good' : 'bad'">{{ cur.err.toExponential(1) }}</b></div>
       <div class="kv"><span><Tex text="这条曲线的最佳 $\varepsilon$ / 谷底的最低误差" /></span><b>{{ best.eps.toExponential(0) }} / {{ best.err.toExponential(0) }}</b></div>
-      <p class="lab-note">
-        <Tex :text="bug ? '有 bug 时误差是一条约等于常数的高台: 无论 $\\varepsilon$ 取多少都过不了线, 因为解析梯度是错的, 和用什么步长去量它没关系。$\\varepsilon$ 选得不好造成的「假失败」会随 $\\varepsilon$ 改善, 真 bug 不会。'
-          : cur.err < 1e-6 ? '通过: 手写 backward 和差商对上了。注意谷底左右两侧斜率不同: 左边 $\\varepsilon$ 每缩小 10 倍, 误差涨 10 倍 (舍入误差 $\\delta/\\varepsilon$); 右边按 $\\varepsilon$ 的幂次下降 (截断误差)。'
-          : '没过线, 但解析梯度是对的, 只是 $\\varepsilon$ 选错了: 要么太大 (截断误差), 要么太小 (舍入误差)。所以 gradcheck 要固定 float64 + 1e-5, 否则分不清是步长选错还是代码写错。'" />
-      </p>
+      <Prose
+        class="lab-note"
+        :text="bug
+          ? '注入错误后, 相对误差变成一条接近常数的高台: 无论 $\\varepsilon$ 取多少都无法低于通过线。\n步长选得不好造成的「假失败」会随 $\\varepsilon$ 靠近谷底而改善, 真正的解析梯度错误则不会。'
+          : cur.err < 1e-6
+            ? '校验通过: 手写 backward 与有限差商一致。\n观察谷底两侧的不同斜率: 左侧 $\\varepsilon$ 每缩小 10 倍误差放大 10 倍 (舍入误差 $\\delta/\\varepsilon$); 右侧随 $\\varepsilon$ 增大按幂次上升 (截断误差)。'
+            : '当前未低于通过线, 但解析梯度本身是正确的, 只是 $\\varepsilon$ 偏离了谷底 (过大引发截断误差, 过小引发舍入误差)。\n因此 gradcheck 必须固定采用 float64 + 1e-5, 避免把步长不当误判为代码错误。'"
+      />
     </template>
   </LabFrame>
 </template>
@@ -84,6 +83,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import LabFrame from '@/components/lab/LabFrame.vue'
+import Prose from '@/components/Prose.vue'
 import Tex from '@/components/Tex.vue'
 import LabSlider from '@/components/lab/LabSlider.vue'
 import { useDrag } from '@/composables/useDrag.js'

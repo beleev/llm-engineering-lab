@@ -2,7 +2,8 @@
   <div>
     <h1 class="page-title">推理与部署优化 · 从能生成到高吞吐服务</h1>
     <p class="page-subtitle">
-      <RepoLink path="llm_infer/" label="llm_infer/" tiny /> 聚焦于将训练完毕的自回归模型部署为线上推理服务。模型依然按 token 逐步生成, 但核心工程目标从「收敛训练损失」转向了「压低首 token 延迟、提升并发吞吐、控制显存峰值与约束输出结构」。
+      <RepoLink path="llm_infer/" label="llm_infer/" tiny /> 聚焦于把训练好的自回归模型部署为线上推理服务。
+      模型依然按 token 逐步生成, 但工程目标从「收敛训练损失」转向了「压低首 token 延迟、提高并发吞吐、控制显存峰值与约束输出结构」。
     </p>
 
     <ChapterIntro
@@ -55,16 +56,15 @@
         <div class="card">
           <h3>朴素路径 <span class="tag">重复 prefill</span></h3>
           <pre class="code">{{ noCacheCode }}</pre>
-          <p class="hint">
-            单步前向开销随已生成序列长度线性增长, 累计复杂度呈平方级上升。演示脚本会将该路径与缓存路径的输出序列逐项比对, 验证优化前后生成结果严格等价。
-          </p>
+          <p class="hint">单步前向开销随已生成序列长度线性增长, 累计复杂度呈平方级上升。</p>
+          <p class="hint">演示脚本会将该路径与缓存路径的输出序列逐位比对, 验证优化前后生成结果严格一致。</p>
         </div>
         <div class="card">
           <h3>增量路径 <span class="tag">KV cache</span></h3>
           <pre class="code">{{ cacheCode }}</pre>
+          <p class="hint">首步 prefill 缓存各层的历史 K/V 张量, 此后每次调用 <code class="inline">decode_step</code> 仅送入单个新 token。</p>
           <p class="hint">
-            首步 prefill 缓存各层的历史 K/V 张量, 此后每次调用 <code class="inline">decode_step</code> 仅输入单个新 token。
-            该机制省去了历史 token 的线性投影与前馈网络重算, 但当前步的新 query 仍需与全部 t 个历史 key 计算注意力内积。
+            这省去了历史 token 的线性投影与 MLP 重算, 但当前步的新 query 仍需与全部 t 个历史 key 计算注意力点积。
             对应实现见 <RepoLink path="llm_infer/m01_kv_cache/demo.py" label="llm_infer/m01_kv_cache/demo.py" tiny />。
           </p>
         </div>
@@ -74,7 +74,8 @@
     <section class="section">
       <h2>3. 服务端核心原语 · 分页内存、连续调度与前缀复用</h2>
       <div class="lead-group">
-        <p>基础 KV cache 仅能加速单条请求的解码过程。进入多并发线上服务后, 引擎还必须同时应对请求输出长度未知导致的显存碎片、长短请求交错到达的吞吐波动, 以及大量请求共享相同 system prompt 带来的重复计算。</p>
+        <p>基础 KV cache 只能加速单条请求的解码过程。</p>
+        <p>进入多并发线上服务后, 引擎还必须同时处理输出长度未知带来的显存碎片、长短请求交错到达引起的吞吐波动, 以及多请求共享相同 system prompt 造成的重复计算。</p>
         <p>以下三个核心组件共同构成了 vLLM 与 SGLang 等现代推理引擎的系统骨架。</p>
       </div>
       <div class="grid grid-3">
@@ -130,16 +131,14 @@
         <div class="card">
           <h3>Engine.step <span class="tag">混合 batch</span></h3>
           <pre class="code">{{ engineStepCode }}</pre>
-          <p class="hint">
-            引擎内部不再区分独立的「prefill 步」与「decode 步」: 同一批次内可同时混跑长度大于 1 的 prefill 分块与单 token 的 decode 请求, 仅当序列将输入 prompt 全部前向完毕后才对末尾 logits 执行采样。
-          </p>
+          <p class="hint">引擎内部不再区分独立的「prefill 步」与「decode 步」, 同一批次内可混跑长度大于 1 的 prefill 分块与单 token 的 decode 请求。</p>
+          <p class="hint">只有当序列把当前已知输入全部前向算完后, 才对末尾位置的 logits 执行采样。</p>
         </div>
         <div class="card">
-          <h3>接纳新请求时发生什么 <span class="tag">资源账本</span></h3>
+          <h3>接纳新请求时发生什么 <span class="tag">资源统计</span></h3>
           <pre class="code">{{ prefillCode }}</pre>
-          <p class="hint">
-            命中前缀缓存的 token 直接跳过前向传播, 其历史键值已驻留在全局分页池中, 只需通过页表映射读取。在演示脚本的资源统计中, 305 个待处理 token 精确拆分为 233 个实际前向 token 与 72 个前缀命中 token。
-          </p>
+          <p class="hint">命中前缀缓存的 token 直接跳过前向传播, 它们的历史键值已驻留在全局分页池中, 只需通过页表映射读取。</p>
+          <p class="hint">在演示脚本的资源统计中, 305 个待处理 token 精确拆分为 233 个实际前向 token 与 72 个前缀命中 token。</p>
         </div>
       </div>
       <div class="card compare-card">
@@ -194,11 +193,13 @@ const prevChapter = { name: prevItem.route, label: `上一章 · ${prevItem.labe
 
 // 模块数从数据里数, 不写死 (inferModules 里除了 mNN 还有一行 full)
 const moduleCount = inferModules.filter((m) => /^m\d+$/.test(m.id)).length
-const tldr = `线上推理分为两段截然不同的计算负载: prefill 一次并行算完输入 prompt, 受算力上限约束; decode 则逐个生成新 token, 每步都要把模型权重与历史 KV cache 从显存完整搬运一遍, 瓶颈主要卡在显存带宽与容量。
+const tldr = `线上推理分为两段特征截然不同的计算负载: prefill 一次并行算完输入 prompt, 受算力上限约束; decode 逐个生成新 token, 每步都要把模型权重与历史 KV cache 从显存读一遍, 瓶颈主要卡在显存带宽与容量。
 本阶段 ${moduleCount} 个模块围绕这条主循环层层展开:
-- 管住 KV 显存与并发调度: 用 KV cache 省掉历史重算, 用 PagedAttention 分页消除显存碎片, 用 Prefix Cache 复用公共前缀, 再配合 Continuous Batching 与 Chunked Prefill 喂饱 GPU。
-- 压低单步延迟与访存字节: 通过投机解码一次验证多个草稿 token, 借助权重量化、KV 量化、FlashAttention 与 CUDA Graph 减少读写与启动开销。
-- 控制输出质量与多租户扩展: 涵盖采样策略、JSON/CFG 语法约束、测试时搜索, 以及张量并行、多 LoRA 和多副本路由。`
+- 管住 KV 显存与并发调度: 用 KV cache 省掉历史重算, 用 PagedAttention 分页消除显存碎片, 用 Prefix Cache 复用公共前缀。
+  再配合 Continuous Batching 与 Chunked Prefill 动态组批, 减少槽位空转并限制长输入引起的停顿。
+- 压低单步延迟与访存字节: 通过投机解码在单次大模型前向中并行验证多个草稿 token。
+  同时借助权重量化、KV 量化、FlashAttention 与 CUDA Graph, 减少显存读写字节数与算子启动开销。
+- 控制输出质量与多租户扩展: 涵盖采样过滤链、JSON/CFG 语法约束、测试时计算扩展, 以及张量并行、多 LoRA 和多副本路由。`
 
 const inferChain = [
   {
@@ -321,7 +322,7 @@ const engineMap = [
   { concept: '请求接入入口', file: 'Engine.add_request', focus: '将输入 prompt 编码后排入 waiting 队列, 并为每条请求绑定独立的 SamplingParams' },
   { concept: '逐步动态组批', file: 'm03_continuous_batching/scheduler.py', focus: 'schedule() 返回 [(seq, n)] 混合批次: 优先保障运行中请求的 decode, 剩余 token 预算分配给 prefill chunk, 物理块不足时执行重算式抢占' },
   { concept: '真分页前向执行', file: 'full_engine/model_runner.py', focus: 'run() 仅前向计算增量区间 ids[start_pos:], 历史上下文 KV 通过 block_table 从全局物理池按页读取' },
-  { concept: '物理块引用账本', file: 'BlockManager', focus: '通过 allocate(shared=...)、ensure_capacity、free 与 share_block 维护引用计数, 空闲队列顺序直接对应 LRU 淘汰顺序' },
+  { concept: '物理块引用管理', file: 'BlockManager', focus: '通过 allocate(shared=...)、ensure_capacity、free 与 share_block 维护引用计数, 空闲队列顺序直接对应 LRU 淘汰顺序' },
   { concept: '公共前缀复用', file: 'PrefixCache', focus: '对写满的块计算链式哈希, 命中的前缀块直接共享物理引用, 未命中后缀继续分配新块并登记哈希' },
   { concept: '末尾采样管线', file: 'm10_sampling/samplers.py', focus: '在末尾 logits 上依次施加重复惩罚 (repetition penalty)、温度缩放以及 top-k / top-p / min-p 截断过滤' },
 ]
