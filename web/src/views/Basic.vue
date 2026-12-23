@@ -10,14 +10,7 @@
       </p>
     </div>
 
-    <section class="training-tour" aria-label="第一阶段交互演示">
-      <div class="training-bar">
-        <strong>交互演示 · {{ basicTour.name }}</strong>
-        <RouterLink class="episode-link" :to="expandTour">展开演示 ↗</RouterLink>
-      </div>
-      <iframe data-inline :lab.prop="basicSession" :src="episodeUrl(basicTour)" title="第一阶段交互演示"
-              @loop-scene="trackStep" @loop-open="$router.push({ name: $event.detail })" />
-    </section>
+    <StageTour stage="basic" />
 
     <ChapterIntro
       tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。
@@ -271,8 +264,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { basicSession, basicTour, episodeRoute, episodeUrl } from '@/data/episodes.js'
+import StageTour from '@/components/StageTour.vue'
 import StageContents from '@/components/StageContents.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
@@ -284,12 +276,6 @@ import EvolutionChain from '@/components/EvolutionChain.vue'
 import RepoLink from '@/components/RepoLink.vue'
 import DagView from '@/components/dag/DagView.vue'
 import { learningPath, stages, chapterByRoute } from '@/data/models.js'
-
-const expandTour = ref(episodeRoute(basicTour, basicTour.scenes[0]))
-function trackStep({ detail }) {
-  const scene = basicTour.scenes.find(s => s.id === detail.scene)
-  if (scene) expandTour.value = episodeRoute(basicTour, scene, detail.step)
-}
 
 // 上一章 / 下一章从 learningPath 取, 不手写章名和编号 (与 Infer.vue 同一写法)
 const at = learningPath.findIndex((x) => x.route === 'basic')
@@ -441,15 +427,6 @@ const diffs = [
 </script>
 
 <style scoped>
-.training-tour { margin: 20px 0 28px; }
-.training-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; font-size:15px; }
-.training-bar a { font-size:14px; white-space:nowrap; }
-.training-tour iframe { display:block; width:100%; height:clamp(580px, 100dvh - 250px, 740px); border:1px solid var(--border); border-radius:16px; }
-@media(max-width:900px) {
-  .training-bar { font-size:13px; }
-  .training-tour iframe { height:645px; }
-}
-
 table.pipeline,
 table.pairs,
 table.diff-table {

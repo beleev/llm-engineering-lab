@@ -4,6 +4,7 @@ import { guide } from '../tours/basic/guide.js'
 import { pages } from '../tours/course/player.js'
 import { atlas } from '../tours/story/atlas.js'
 import { sequence } from '../tours/story/frames.js'
+import { readingAt, readingByAct } from '../src/data/tourReading.js'
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
 import { readClues } from '../tours/story/models.js'
 import { combine,restore } from '../tours/story/train.js'
@@ -16,6 +17,22 @@ const coverage=[0,0,0]
 for (const [i,tour] of tours.entries()) {
   const {id}=tour, plan=atlas[id], {default:story}=await import(`../tours/story/${id}.js`)
   const tech=tour.course?pages(tour,(await import(`../tours/course/${id}.js`)).default):[]
+  const { default:{ pages:articles } }=await import(`../src/data/topics/${id}.js`)
+  const manual=new Set(['attention','position','blocks','moe','diffusion'])
+  const checkReading = slide => {
+    const focus = readingAt(id, slide)
+    const article = articles[slide.chapter]
+    if (slide.act) {
+      assert(readingByAct[id][slide.act-1][slide.part-1], slide.chapter+' 缺少分步阅读')
+      assert(focus.note, slide.chapter+' 缺少看图提示')
+    }
+    if (focus.point) assert(article?.points[focus.point-1]?.body, slide.chapter+' 找不到正文要点 '+focus.point)
+    else assert(article?.tldr || manual.has(slide.chapter), slide.chapter+' 找不到导读')
+  }
+  for (const scene of tour.scenes.filter(s=>s.entry)) {
+    const steps = tour.course ? tech.filter(s => s.scene === scene).map(s => s.step) : guide[scene.id].map(p => p.id)
+    for (const step of steps) checkReading({ chapter:scene.chapter, step })
+  }
   const main=[...new Set(plan.acts.map(([,labs])=>labs[0]))]
   const deep=plan.acts.flatMap(([,labs])=>labs.slice(1))
   const side=plan.branches.flatMap(([title,ids,end])=>{assert(title && end && ids.length);return ids})
@@ -37,6 +54,7 @@ for (const [i,tour] of tours.entries()) {
       assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
       assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
       const scene=f.labs[0],step=f.step??1
+      checkReading({ ...f, chapter:tour.scenes.find(s => s.id === scene).chapter })
       assert(tour.course ? tech.some(p=>p.scene.id===scene && p.step===step) : guide[scene].some(p=>p.id===step),key+' 无效入口')
     }
     return frames

@@ -39,6 +39,11 @@
   #insight p,#routes button,#insight button[data-lab] { font-size:14px }
   #insight { padding-inline:14px }
 }
+/* 图文并排时，画面宽度可能落在平板断点内，短屏要给标题和翻页留出高度。 */
+@media(max-width:720px) and (max-height:690px) {
+  #guide[data-mode=lab] .canvas { min-height:min(41vw,32vh) }
+  #guide[data-mode=story] .canvas { min-height:min(43vw,32vh) }
+}
 @media(max-height:610px) {
   #guide[data-mode=story] #drawing { padding-block:5px }
   #guide[data-mode=story] #control { margin-top:4px }

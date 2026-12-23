@@ -50,9 +50,23 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     if (top<0 || bottom>window.parent.innerHeight) frame.scrollIntoView({block:'center',behavior:'instant'})
   }
 
+  function outline() {
+    if (!inline) return
+    notify('loop-outline', {
+      title: plan.title,
+      acts: frames.filter(f => f.part === 1).map(f => ({
+        title: f.name, chapter: tour.scenes.find(s => s.id === f.labs[0]).chapter,
+      })),
+    })
+  }
+
   function announce(scene, step, chapter) {
     if (hosted && frame.lab) session.resume = {scene,step}
-    notify('loop-scene',{scene,step,chapter})
+    // 幕内选项能改变后续步数。外层目录按幕号跳转，正文按「幕 + 幕内步」定位。
+    const f = isStory() ? current() : null
+    notify('loop-scene', {
+      scene, step, chapter, act: f?.act, part: f?.part, proof: f?.proof,
+    })
     if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
   }
 
@@ -94,6 +108,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
         const button = link(item, () => {
           state.choices[key] = i
           frames = sequence(plan, story, state.choices)
+          outline()
           goStory(state.at)
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
@@ -159,6 +174,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
         if (following) return notify('loop-open',following[0])
         state.choices = {}
         frames = sequence(plan,story,state.choices)
+        outline()
         return goStory(0)
       }
       return goStory(state.at+delta)
@@ -268,6 +284,13 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     notify('loop-ready')
     document.body.focus({preventScroll:true})
   } else if (inline) {
+    frame.addEventListener('loop-act', ({detail}) => {
+      const start = frames.findIndex(f => f.act === detail)
+      if (start < 0) return
+      document.querySelectorAll('dialog[open]').forEach(d => d.close())
+      goStory(start)
+    })
+    outline()
     jump(session.resume?.scene ?? tour.start,session.resume?.step)
     delete session.resume
   } else {

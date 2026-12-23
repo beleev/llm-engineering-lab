@@ -222,7 +222,7 @@ def check_chapters(page, base):
         scale = '#figure [data-key="scale"][data-value="3"]'
         inline.locator(scale).click()
         inline.locator('#resume').click()
-        page.locator('.training-tour a').click()
+        page.locator('.training-bar a').click()
         link = base + '#/demo?episode=basic&scene=forward&step=2.1'
         expect(page).to_have_url(link)
         frame = page.frame_locator('iframe[data-loop]')
@@ -234,7 +234,7 @@ def check_chapters(page, base):
         page.keyboard.press('Escape')
         expect(page).to_have_url(base + '#/basic')
         expect(inline.locator('#takeaway')).to_contain_text('RMSNorm')
-        page.locator('.training-tour a').click()
+        page.locator('.training-bar a').click()
         expect(page).to_have_url(link)
         page.reload()
         expect(frame.locator('#takeaway')).to_contain_text('RMSNorm')

@@ -2,18 +2,37 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
+import { parse } from 'vue/compiler-sfc'
 
 const src = fileURLToPath(new URL('../src/', import.meta.url))
 const id = 'virtual:course-catalog'
 const resolved = '\0' + id
+const intros = 'virtual:tour-model-intros'
+
+// 这五章手写在 Vue 里。同步阅读直接复用 ChapterIntro，与正文共用公式和措辞。
+function modelIntros(ctx) {
+  const result = {}
+  for (const view of ['Attention', 'Position', 'Blocks', 'MoE', 'Diffusion']) {
+    const path = join(src, 'views', view + '.vue')
+    ctx.addWatchFile(path)
+    const { descriptor } = parse(readFileSync(path, 'utf8'), { filename: path })
+    const intro = descriptor.template.ast.children[0].children.find(n => n.tag === 'ChapterIntro')
+    const value = key => intro?.props.find(p => p.name === key)?.value?.content
+    if (!value('tldr')) throw new Error(view + ' 缺少可供同步阅读的章节导读')
+    result[view.toLowerCase()] = { tldr: value('tldr'), question: value('question') }
+  }
+  return 'export default ' + JSON.stringify(result)
+}
+
 const textLen = (s) => (s.match(/[一-龥]/g) || []).length
   + (s.match(/[A-Za-z][A-Za-z0-9_.]*/g) || []).length
 
 export default function courseCatalog() {
   return {
     name: 'course-catalog',
-    resolveId: (name) => name === id ? resolved : null,
+    resolveId: (name) => name === id || name === intros ? '\0' + name : null,
     async load(name) {
+      if (name === '\0' + intros) return modelIntros(this)
       if (name !== resolved) return
       const extraChapters = {}, pageStats = {}, viewStats = {}, quizStages = {}, replayStats = {}
       for (const kind of ['topics', 'quiz']) {

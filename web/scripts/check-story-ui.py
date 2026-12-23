@@ -81,6 +81,65 @@ WALK = """() => {
 }"""
 
 
+def check_reading(page, base):
+    """核验页内目录、正文锚点、展开返回、手机排列和手写章节。"""
+    reader = page.locator('.tour-reader')
+    active = reader.locator('section[aria-current]')
+    inline = page.frame_locator('iframe[data-inline]')
+    acts = page.locator('.story-index button')
+    for stage, count in zip(STAGES, (6, 7, 8, 7, 8, 8)):
+        page.goto(base + stage)
+        expect(acts).to_have_count(count)
+        for i in range(count):
+            button = acts.nth(i)
+            button.click()
+            expect(button).to_have_attribute('aria-current', 'step')
+            expect(inline.locator('#guide')).to_have_attribute('data-act', str(i+1))
+            expect(reader.locator('header')).to_contain_text(button.locator('small').inner_text())
+            expect(active.locator('.bridge')).not_to_be_empty()
+            expect(active.locator('.prose')).not_to_be_empty()
+            assert reader.evaluate("""el => {
+                const body=el.querySelector('.reader-body'), point=el.querySelector('[aria-current]')
+                return Math.abs(body.scrollTop-point.offsetTop)<3 && body.scrollWidth<=body.clientWidth+1
+            }"""), (stage, i+1)
+    page.goto(base + 'basic')
+    expect(active).to_have_attribute('data-point', '1')
+    inline.locator('#next').click()
+    expect(active).to_have_attribute('data-point', '3')
+    expect(active).to_contain_text('监督标签')
+    with page.expect_popup() as popup:
+        reader.locator('header a').click()
+    article = popup.value
+    expect(article).to_have_url(base + 'basic/data#point-3')
+    expect(article.locator('#point-3')).to_be_in_viewport()
+    article.close()
+    page.locator('.reading-toggle input').uncheck()
+    expect(reader).to_have_count(0)
+    expect(inline.locator('#question')).to_contain_text('四道题')
+    page.locator('.reading-toggle input').check()
+    expect(active).to_have_attribute('data-point', '3')
+    page.goto(base + 'infer')
+    acts.nth(3).click()
+    inline.get_by_role('button', name='8 格一页', exact=True).click()
+    expect(active.locator('.bridge')).to_contain_text('一页 8 格')
+    page.locator('.training-bar a').click()
+    reader = page.locator('.expanded .tour-reader')
+    active = reader.locator('section[aria-current]')
+    expect(active.locator('.bridge')).to_contain_text('一页 8 格')
+    screen = page.locator('iframe[data-loop]')
+    box = screen.bounding_box()
+    assert box['height'] > 530 and reader.bounding_box()['x'] >= box['width'] - 1
+    page.set_viewport_size({'width':390,'height':844})
+    expect(active.locator('.bridge')).to_be_in_viewport()
+    assert reader.bounding_box()['y'] >= screen.bounding_box()['height']
+    page.frame_locator('iframe[data-loop]').locator('#next').click()
+    expect(active).to_contain_text('调度')
+    page.locator('.tour-bar button').click()
+    expect(acts.nth(4)).to_have_attribute('aria-current', 'step')
+    page.set_viewport_size({'width':1380,'height':860})
+    print('PASS 44 幕目录与正文对应、原文定位、同步开关、展开与手机布局', flush=True)
+
+
 def run(args):
     errors = []
     with sync_playwright() as p:
@@ -103,6 +162,7 @@ def run(args):
         page.context.set_offline(False)
         page.set_viewport_size({'width': 1380, 'height': 860})
         base = args.base.rstrip('/') + '/#/'
+        check_reading(page, base)
         page.goto(base + 'basic')
         inline = page.frame_locator('iframe[data-inline]')
         full = page.frame_locator('iframe[data-loop]')
@@ -157,6 +217,7 @@ def run(args):
         inline.locator('#directory').click()
         inline.locator('#routes [data-act="5"]').click()
         inline.get_by_role('button', name='拒绝写入', exact=True).click()
+        expect(page.locator('.story-index button').last).to_contain_text('没有响')
         for _ in range(3):
             inline.locator('#next').click()
         expect(inline.locator('#takeaway')).to_contain_text('没有设置提醒')

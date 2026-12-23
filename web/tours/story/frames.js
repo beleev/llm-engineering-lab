@@ -8,6 +8,6 @@ export const choose = (key, label, ...items) => ({ key, label, items })
 export function sequence(plan, story, choices) {
   return story(choices).flatMap((act, i) => act.map((item, j) => ({
     ...item, act: i+1, part: j+1,
-    name: plan.acts[i][0], labs: plan.acts[i][1],
+    name: item.actTitle ?? plan.acts[i][0], labs: plan.acts[i][1],
   })))
 }

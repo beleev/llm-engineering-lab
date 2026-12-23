@@ -11,15 +11,18 @@
         <button type="button" @click="exit" title="退出演示 (Esc)">
           <span aria-hidden="true">←</span> {{ fromChapter ? '返回本章' : '返回教程' }}
         </button>
-        <RouterLink v-if="chapter && chapter.route !== previous" :to="{ name: chapter.route }">
+        <ReadingToggle v-if="stageId" />
+        <RouterLink v-else-if="chapter && chapter.route !== previous" :to="{ name: chapter.route }">
           <span>阅读</span><strong>{{ chapter.label }}</strong> →
         </RouterLink>
       </nav>
-      <iframe ref="frame" data-loop :data-chapter="fromChapter ? '' : null" :key="source" :src="source"
-              :lab.prop="episode && episode.id === previous ? (episode.course ? stageSessions[episode.id] : basicSession) : null"
-              :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
-              :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
-              @loop-ready="start" @loop-exit="exit" @loop-scene="onScene" @loop-open="openChapter" />
+      <TourSpread :stage="stageId" :slide="slide" expanded>
+        <iframe ref="frame" data-loop :data-chapter="fromChapter ? '' : null" :key="source" :src="source"
+                :lab.prop="episode && episode.id === previous ? (episode.course ? stageSessions[episode.id] : basicSession) : null"
+                :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
+                :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
+                @loop-ready="start" @loop-exit="exit" @loop-scene="onScene" @loop-open="openChapter" />
+      </TourSpread>
       <!-- 封面上沿可能已在视口之外。点击时先无滚动地聚焦，保留路由要记录的阅读位置。 -->
       <RouterLink v-if="!showing" :to="{ name: 'demo' }" class="cover"
                   @mousedown.left="$event.currentTarget.focus({ preventScroll: true })">
@@ -40,12 +43,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { chapterByRoute, learningPath } from '@/data/models.js'
 import { useProgress } from '@/composables/useProgress.js'
 import { basicSession, stageSessions, tours, episodeUrl } from '@/data/episodes.js'
 import loopUrl from '@/assets/Loop.html?url'
+import TourSpread from './TourSpread.vue'
+import ReadingToggle from './ReadingToggle.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,11 +62,14 @@ const frame = ref(null)
 const ready = ref(false)
 const chapter = ref(null)
 const episode = computed(() => showing.value && tours.find(e => e.id === route.query.episode))
+const stageId = computed(() => episode.value?.course || episode.value?.id === 'basic' ? episode.value.id : undefined)
+const slide = shallowRef(null)
 const source = computed(() => episode.value ? episodeUrl(episode.value) : loopUrl)
 let currentScene = 0, currentStep = 1
 watch(source, () => {
   ready.value = false
   chapter.value = null
+  slide.value = null
   currentScene = 0
   currentStep = 1
 }, { flush: 'sync' })
@@ -94,6 +102,7 @@ onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 function onScene(event) {
+  slide.value = event.detail
   const { scene, chapter: name, step = 1 } = event.detail
   chapter.value = chapterByRoute[name] || learningPath.find(p => p.route === name)
   if (!showing.value || (currentScene === scene && currentStep === step)) return
@@ -179,11 +188,12 @@ iframe { display: block; border: 0; width: 100%; height: 100%; opacity: 0; }
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; aspect-ratio: auto;
   border-radius: 0; background: #daeafa;
 }
+.showing .stage { container-type:inline-size }
 .showing iframe { flex: 1; min-height: 0; height: auto; }
 .tour-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: max(4px, env(safe-area-inset-top)) 2.3vw 4px;
-  background: #dceefb; border-bottom: 1px solid #244a7515;
+  color:#204675; background: #dceefb; border-bottom: 1px solid #244a7515;
 }
 .tour-bar button, .tour-bar a {
   display: flex; align-items: center; gap: 8px; padding: 7px 13px; color: #204675; line-height: 1.6;
