@@ -124,14 +124,27 @@ def run(base):
             # Desktop collapse is persistent. The resize handle returns at the saved width.
             sidebar_toggle = page.locator('button[aria-controls="sidebar"]')
             sidebar_toggle.click()
-            expect(page.locator('#sidebar')).to_be_hidden()
+            expect(page.locator('.compact-nav')).to_be_visible()
+            expect(page.locator('.directory')).to_be_hidden()
+            assert sidebar_toggle.bounding_box()['y'] >= 940
+            page.wait_for_function("""() => document.querySelector('#sidebar').offsetWidth < 80
+                && document.querySelector('#main').offsetWidth >= 1360""")
             expect(page.locator('.side-resize')).to_be_hidden()
             page.reload(wait_until='networkidle')
             expect(sidebar_toggle).to_have_attribute('aria-expanded', 'false')
+            page.locator('.compact-nav .topic.active').click()
+            expect(page.locator('.quick-links:popover-open')).to_contain_text('检索与知识组织')
+            page.keyboard.press('Escape')
+            expect(page.locator('.quick-links:popover-open')).to_have_count(0)
+            page.locator('.topic.active').click()
+            page.locator('.quick-links:popover-open a').first.click()
+            expect(page.locator('.breadcrumb')).to_contain_text('6.4.1')
             sidebar_toggle.click()
             expect(page.locator('.side-resize')).to_have_attribute('aria-valuenow', '480')
             expect(page.locator('.leaf[aria-current="page"]')).to_be_in_viewport()
             expect(page.locator('.backdrop')).to_be_hidden()
+            page.go_back()
+            expect(page.locator('.leaf[aria-current="page"] .idx')).to_have_text('6.4.4')
             # Mobile drawer, theme states, keyboard closing, route focus and background click.
             for theme in ('light','dark'):
                 page.evaluate('t=>document.documentElement.dataset.theme=t',theme)

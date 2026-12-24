@@ -6,161 +6,167 @@
     <!-- 键盘用户的第一个 Tab 停在这里, 回车直接进正文, 不用先走完整个侧栏。
          用按钮不用 <a href="#main">: 站点是 hash 路由, 地址栏变成 #main 会被当成换页 -->
     <button type="button" class="skip-link" @click="skipToMain">跳到正文</button>
-    <header class="topbar">
+    <header v-if="smallScreen" class="topbar">
       <button ref="burger" type="button" class="hamburger" :aria-expanded="sidebarOpen" aria-controls="sidebar"
               :title="sidebarLabel" :aria-label="sidebarLabel" @click="toggleSidebar">
-        <span v-if="smallScreen" aria-hidden="true">{{ drawerOpen ? '✕' : '☰' }}</span>
-        <svg v-else aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+        <span aria-hidden="true">{{ drawerOpen ? '✕' : '☰' }}</span>
+      </button>
+      <span v-if="route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
+    </header>
+    <div class="backdrop" @click="closeDrawer" />
+
+    <aside id="sidebar" class="sidebar" :inert="(smallScreen && !drawerOpen) || null">
+      <CompactNav v-if="!smallScreen && !sidebarOpen" :groups="activeGroups" />
+      <div v-else class="directory">
+        <div class="brand">
+          <div class="brand-row">
+            <h1>LLM 全栈教程</h1>
+            <button
+              class="theme-toggle"
+              type="button"
+              @click="toggleTheme"
+              :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
+              :title="theme === 'dark' ? '切到浅色 ☀︎' : '切到深色 ☾'"
+            >
+              <span v-if="theme === 'dark'" aria-hidden="true">☀︎</span>
+              <span v-else aria-hidden="true">☾</span>
+            </button>
+          </div>
+          <p>原理、架构、训练、微调、推理、Agent 六段闭环</p>
+          <div class="progress" :title="`已读 ${readCount} / ${chapters.length} 章`">
+            <div class="progress-bar"><span :style="{ width: `${(readCount / chapters.length) * 100}%` }" /></div>
+            <span class="mono">已读 {{ readCount }}/{{ chapters.length }}</span>
+            <button type="button" class="reset-progress" aria-label="重置进度" title="清空已读记录和自测成绩" @click="resetProgress">重置</button>
+          </div>
+          <a class="repo-link" :href="repoUrl()" target="_blank" rel="noopener">
+            <span class="gh-icon" aria-hidden="true">↗</span>
+            GitHub · 仓库源码
+          </a>
+        </div>
+
+        <nav @click="onNavClick">
+          <!-- 阅读档位: 主干/冲刺时收起扩展章, 当前所在章始终可见 -->
+          <div class="level-bar" role="group" aria-label="阅读档位">
+            <button
+              v-for="l in LEVELS" :key="l.id" type="button"
+              :class="['level-btn', 'lv', `lv-${l.id}`, { active: level === l.id }]"
+              :aria-pressed="level === l.id"
+              :title="l.hint" @click="progress.setLevel(l.id)"
+            >{{ l.label }} {{ levelCount(l.id) }}</button>
+          </div>
+          <!-- 图例常显: 触屏没有悬停, 只写在 title 里的说明永远看不到 -->
+          <div class="level-legend">
+            <p>{{ levelNow.label }}档: {{ levelNow.hint }}, 共 {{ levelCount(level) }} 章。侧栏和翻章都按这一档走。</p>
+            <p><span class="tier-dot core">★</span>冲刺 <span class="tier-dot core">●</span>主干 <span class="tier-dot ext">○</span>扩展</p>
+            <p><span class="mark done">✓</span> 自测全对 <span class="mark">已读</span> 打开过这一章</p>
+          </div>
+          <router-link :to="{ name: 'fast-track' }" class="nav-link fast">
+            <span class="idx">→</span>
+            <span>速成路线</span>
+          </router-link>
+
+          <!-- 序章 -->
+          <div class="section-label">序章</div>
+          <router-link :to="{ name: 'home' }" class="nav-link">
+            <span class="idx">✦</span>
+            <span>主线总览</span>
+          </router-link>
+
+          <!-- 六阶段 -->
+          <template v-for="s in stages" :key="s.id">
+            <section class="nav-stage" :class="{ open: isStageOpen(s.id) }">
+              <button
+                class="stage-toggle"
+                type="button"
+                :aria-expanded="isStageOpen(s.id)"
+                :aria-controls="`stage-${s.id}-nav`"
+                @click="toggleStage(s.id)"
+              >
+                <span class="idx">{{ s.idx }}</span>
+                <span class="stage-toggle-title">阶段 {{ s.idx }} · {{ s.title }}</span>
+                <span v-if="s.status === 'planned'" class="planned-tag">待补</span>
+                <span class="chevron" aria-hidden="true">▾</span>
+              </button>
+
+              <div
+                v-show="isStageOpen(s.id)"
+                :id="`stage-${s.id}-nav`"
+                class="stage-links"
+              >
+                <!-- ready & 阶段总览 -->
+                <router-link
+                  v-if="s.status === 'ready' && s.route"
+                  :to="{ name: s.route }"
+                  class="nav-link sub overview"
+                >
+                  <span class="idx">{{ s.idx }}.0</span>
+                  <span>阶段总览</span>
+                </router-link>
+
+                <section v-for="g in shownGroups(s)" :key="g.id" class="nav-group">
+                  <button type="button" class="group-toggle" :class="{ current: route.meta.groupId === g.id }"
+                          :aria-expanded="isGroupOpen(g.id)" :aria-controls="`group-${g.id}-nav`"
+                          @click="toggleGroup(g.id)">
+                    <span class="idx">{{ g.number }}</span>
+                    <span class="group-title">{{ g.title }}</span>
+                    <span class="group-count">{{ g.chapters.length }}</span>
+                    <span class="group-chevron" aria-hidden="true">{{ isGroupOpen(g.id) ? '▴' : '▾' }}</span>
+                  </button>
+                  <div v-show="isGroupOpen(g.id)" :id="`group-${g.id}-nav`" class="group-links">
+                    <router-link v-for="c in g.chapters" :key="c.route" :to="{ name: c.route }" class="nav-link sub leaf">
+                      <span class="idx">{{ c.number }}</span>
+                      <span class="chapter-label">
+                        <span class="tier-dot" :class="tierOf(c.route)" :title="TIER_META[tierOf(c.route)].desc">{{ isSprint(c.route) ? '★' : TIER_META[tierOf(c.route)].mark }}</span>
+                        {{ c.label }}
+                      </span>
+                      <span v-if="progress.isMastered(c.route)" class="mark done" title="自测全对">✓</span>
+                      <span v-else-if="progress.isVisited(c.route)" class="mark" title="打开过这一章">已读</span>
+                    </router-link>
+                  </div>
+                </section>
+
+                <p v-if="hiddenCount(s)" class="more-hint">
+                  本档位外还有 {{ hiddenCount(s) }} 章, 切到「全部」可见
+                </p>
+
+                <!-- planned: 灰显, 不可点击 -->
+                <div v-if="s.status === 'planned'" class="nav-link disabled sub">
+                  <span class="idx">·</span>
+                  <span>{{ s.title }}</span>
+                </div>
+              </div>
+            </section>
+          </template>
+
+          <!-- 终章 -->
+          <div class="section-label">终章</div>
+          <router-link :to="{ name: 'compare' }" class="nav-link">
+            <span class="idx">∎</span>
+            <span>总览对照表</span>
+          </router-link>
+          <router-link :to="{ name: 'glossary' }" class="nav-link">
+            <span class="idx">?</span>
+            <span>术语速查</span>
+          </router-link>
+
+          <div class="section-label">关于</div>
+          <div class="footer">
+            <p>六个目录已接入 Web 教程, 每章都对照原始代码阅读。</p>
+            <p>键盘 ← / → 翻章, 按当前档位走。</p>
+            <p>进度只存在本机浏览器, 进度条旁的「重置」可以清空。</p>
+          </div>
+        </nav>
+      </div>
+      <button v-if="!smallScreen" ref="burger" class="side-toggle" type="button" aria-controls="sidebar"
+              :aria-label="sidebarLabel" :title="sidebarLabel" :aria-expanded="sidebarOpen" @click="toggleSidebar">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2.5" y="4" width="19" height="16" rx="3" />
           <path d="M9 4v16" />
           <path :d="sidebarOpen ? 'M16.5 9.5 14 12l2.5 2.5' : 'M14 9.5l2.5 2.5-2.5 2.5'" />
         </svg>
+        <span v-if="sidebarOpen">收起目录</span>
       </button>
-      <span v-if="smallScreen && route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
-    </header>
-    <div class="backdrop" @click="closeDrawer" />
-
-    <!-- 目录收起时，链接退出键盘和读屏导航。 -->
-    <aside id="sidebar" class="sidebar" :inert="!sidebarOpen || null">
-      <div class="brand">
-        <div class="brand-row">
-          <h1>LLM 全栈教程</h1>
-          <button
-            class="theme-toggle"
-            type="button"
-            @click="toggleTheme"
-            :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
-            :title="theme === 'dark' ? '切到浅色 ☀︎' : '切到深色 ☾'"
-          >
-            <span v-if="theme === 'dark'" aria-hidden="true">☀︎</span>
-            <span v-else aria-hidden="true">☾</span>
-          </button>
-        </div>
-        <p>原理、架构、训练、微调、推理、Agent 六段闭环</p>
-        <div class="progress" :title="`已读 ${readCount} / ${chapters.length} 章`">
-          <div class="progress-bar"><span :style="{ width: `${(readCount / chapters.length) * 100}%` }" /></div>
-          <span class="mono">已读 {{ readCount }}/{{ chapters.length }}</span>
-          <button type="button" class="reset-progress" aria-label="重置进度" title="清空已读记录和自测成绩" @click="resetProgress">重置</button>
-        </div>
-        <a class="repo-link" :href="repoUrl()" target="_blank" rel="noopener">
-          <span class="gh-icon" aria-hidden="true">↗</span>
-          GitHub · 仓库源码
-        </a>
-      </div>
-
-      <nav @click="onNavClick">
-        <!-- 阅读档位: 主干/冲刺时收起扩展章, 当前所在章始终可见 -->
-        <div class="level-bar" role="group" aria-label="阅读档位">
-          <button
-            v-for="l in LEVELS" :key="l.id" type="button"
-            :class="['level-btn', 'lv', `lv-${l.id}`, { active: level === l.id }]"
-            :aria-pressed="level === l.id"
-            :title="l.hint" @click="progress.setLevel(l.id)"
-          >{{ l.label }} {{ levelCount(l.id) }}</button>
-        </div>
-        <!-- 图例常显: 触屏没有悬停, 只写在 title 里的说明永远看不到 -->
-        <div class="level-legend">
-          <p>{{ levelNow.label }}档: {{ levelNow.hint }}, 共 {{ levelCount(level) }} 章。侧栏和翻章都按这一档走。</p>
-          <p><span class="tier-dot core">★</span>冲刺 <span class="tier-dot core">●</span>主干 <span class="tier-dot ext">○</span>扩展</p>
-          <p><span class="mark done">✓</span> 自测全对 <span class="mark">已读</span> 打开过这一章</p>
-        </div>
-        <router-link :to="{ name: 'fast-track' }" class="nav-link fast">
-          <span class="idx">→</span>
-          <span>速成路线</span>
-        </router-link>
-
-        <!-- 序章 -->
-        <div class="section-label">序章</div>
-        <router-link :to="{ name: 'home' }" class="nav-link">
-          <span class="idx">✦</span>
-          <span>主线总览</span>
-        </router-link>
-
-        <!-- 六阶段 -->
-        <template v-for="s in stages" :key="s.id">
-          <section class="nav-stage" :class="{ open: isStageOpen(s.id) }">
-            <button
-              class="stage-toggle"
-              type="button"
-              :aria-expanded="isStageOpen(s.id)"
-              :aria-controls="`stage-${s.id}-nav`"
-              @click="toggleStage(s.id)"
-            >
-              <span class="idx">{{ s.idx }}</span>
-              <span class="stage-toggle-title">阶段 {{ s.idx }} · {{ s.title }}</span>
-              <span v-if="s.status === 'planned'" class="planned-tag">待补</span>
-              <span class="chevron" aria-hidden="true">▾</span>
-            </button>
-
-            <div
-              v-show="isStageOpen(s.id)"
-              :id="`stage-${s.id}-nav`"
-              class="stage-links"
-            >
-              <!-- ready & 阶段总览 -->
-              <router-link
-                v-if="s.status === 'ready' && s.route"
-                :to="{ name: s.route }"
-                class="nav-link sub overview"
-              >
-                <span class="idx">{{ s.idx }}.0</span>
-                <span>阶段总览</span>
-              </router-link>
-
-              <section v-for="g in shownGroups(s)" :key="g.id" class="nav-group">
-                <button type="button" class="group-toggle" :class="{ current: route.meta.groupId === g.id }"
-                        :aria-expanded="isGroupOpen(g.id)" :aria-controls="`group-${g.id}-nav`"
-                        @click="toggleGroup(g.id)">
-                  <span class="idx">{{ g.number }}</span>
-                  <span class="group-title">{{ g.title }}</span>
-                  <span class="group-count">{{ g.chapters.length }}</span>
-                  <span class="group-chevron" aria-hidden="true">{{ isGroupOpen(g.id) ? '▴' : '▾' }}</span>
-                </button>
-                <div v-show="isGroupOpen(g.id)" :id="`group-${g.id}-nav`" class="group-links">
-                  <router-link v-for="c in g.chapters" :key="c.route" :to="{ name: c.route }" class="nav-link sub leaf">
-                    <span class="idx">{{ c.number }}</span>
-                    <span class="chapter-label">
-                      <span class="tier-dot" :class="tierOf(c.route)" :title="TIER_META[tierOf(c.route)].desc">{{ isSprint(c.route) ? '★' : TIER_META[tierOf(c.route)].mark }}</span>
-                      {{ c.label }}
-                    </span>
-                    <span v-if="progress.isMastered(c.route)" class="mark done" title="自测全对">✓</span>
-                    <span v-else-if="progress.isVisited(c.route)" class="mark" title="打开过这一章">已读</span>
-                  </router-link>
-                </div>
-              </section>
-
-              <p v-if="hiddenCount(s)" class="more-hint">
-                本档位外还有 {{ hiddenCount(s) }} 章, 切到「全部」可见
-              </p>
-
-              <!-- planned: 灰显, 不可点击 -->
-              <div v-if="s.status === 'planned'" class="nav-link disabled sub">
-                <span class="idx">·</span>
-                <span>{{ s.title }}</span>
-              </div>
-            </div>
-          </section>
-        </template>
-
-        <!-- 终章 -->
-        <div class="section-label">终章</div>
-        <router-link :to="{ name: 'compare' }" class="nav-link">
-          <span class="idx">∎</span>
-          <span>总览对照表</span>
-        </router-link>
-        <router-link :to="{ name: 'glossary' }" class="nav-link">
-          <span class="idx">?</span>
-          <span>术语速查</span>
-        </router-link>
-
-        <div class="section-label">关于</div>
-        <div class="footer">
-          <p>六个目录已接入 Web 教程, 每章都对照原始代码阅读。</p>
-          <p>键盘 ← / → 翻章, 按当前档位走。</p>
-          <p>进度只存在本机浏览器, 进度条旁的「重置」可以清空。</p>
-        </div>
-      </nav>
     </aside>
     <!-- 拖动调目录宽度; 双击恢复默认, 聚焦后左右方向键也能调 -->
     <div class="side-resize" role="separator" aria-orientation="vertical" aria-label="拖动调整目录宽度"
@@ -192,7 +198,8 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { learningPath, stages } from '@/data/models.js'
+import CompactNav from '@/components/CompactNav.vue'
+import { learningPath, stages, stageBy } from '@/data/models.js'
 import { LEVELS, TIER_META, inLevel, isSprint, tierOf } from '@/data/tiers.js'
 import { repoUrl } from '@/utils/repo.js'
 import { useProgress } from '@/composables/useProgress.js'
@@ -252,6 +259,10 @@ const levelCount = (id) => chapters.filter((c) => inLevel(c.route, id)).length
 // 当前所在章即使不在档位里也要显示, 否则筛选会让人丢失位置
 const shown = (s) => (s.chapters || []).filter((c) => inLevel(c.route, level.value) || c.route === route.name)
 const shownGroups = (s) => s.groups.map((g) => ({ ...g, chapters: shown(g) })).filter((g) => g.chapters.length)
+const activeGroups = computed(() => {
+  const stage = stageBy[route.meta.stage]
+  return stage ? shownGroups(stage) : []
+})
 const hiddenCount = (s) => (s.chapters || []).length - shown(s).length
 
 // ── 目录宽度: 可拖, 存本机 ──────────────────────────────────────────
@@ -293,7 +304,7 @@ const onKey = (e) => {
   if (route.name === 'demo') return
   if (e.key === 'Escape' && sidebarOpen.value && !e.defaultPrevented) {
     if (drawerOpen.value) closeDrawer()
-    else if (e.target.closest?.('#sidebar, .side-resize, .hamburger')) {
+    else if (e.target.closest?.('#sidebar, .side-resize')) {
       toggleSidebar()
       burger.value?.focus({ preventScroll: true })
     }
@@ -344,9 +355,11 @@ watch(
 
 const revealCurrentChapter = async () => {
   await nextTick()
-  if (!sidebarOpen.value) return
-  const sidebar = document.getElementById('sidebar')
-  const active = sidebar?.querySelector('a[aria-current="page"]')
+  if (smallScreen.value && !drawerOpen.value) return
+  const sidebar = document.querySelector('#sidebar > .directory, #sidebar > .compact-nav')
+  const active = sidebar?.querySelector(sidebarOpen.value
+    ? 'a[aria-current="page"]'
+    : '.topic.active, .rail-item[aria-current="page"]') || sidebar?.querySelector('.rail-item.active')
   if (!active) return
   const frame = sidebar.getBoundingClientRect(), row = active.getBoundingClientRect()
   if (row.top < frame.top) sidebar.scrollTop += row.top - frame.top - 12

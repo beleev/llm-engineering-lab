@@ -209,12 +209,23 @@ input[type="range"]:focus-visible {
 .sidebar {
   background: var(--bg-elev);
   border-right: 1px solid var(--border);
-  padding: 24px 0;
   position: sticky;
   top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
+.sidebar > .directory, .sidebar > .compact-nav {
+  min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain;
+}
+.directory { padding: 24px 0; }
+.side-toggle {
+  flex: none; display: flex; gap: 9px; align-items: center; justify-content: center;
+  min-height: 52px; color: var(--text-muted); font-size: 13px; border: 0;
+  border-top: 1px solid var(--border); border-radius: 0; background: var(--bg-elev);
+}
+.side-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 .sidebar .brand {
   padding: 0 24px 20px;
   border-bottom: 1px solid var(--border);
@@ -613,31 +624,22 @@ div.lab-note > * + * { margin-top: 6px; }
 .draggable { cursor: grab; touch-action: none; }
 .draggable:active { cursor: grabbing; }
 
-/* 桌面收起目录时释放整列，窄屏抽屉始终不占正文宽度。 */
-.app.collapsed, .app.drawer { --nav-width: 0px; grid-template-columns: minmax(0, 1fr); }
-.collapsed .sidebar, .collapsed .side-resize, .drawer .side-resize, .backdrop { display: none; }
-.collapsed .main { width: 100%; margin-inline: auto; }
-.topbar {
-  position: fixed; top: 24px; left: calc(var(--nav-width) + 8px); z-index: 20;
-  display: flex; align-items: center;
-}
-.hamburger {
-  display: grid; place-items: center; padding: 0; width: 32px; min-height: 32px;
-  background: var(--bg-card); color: var(--text-muted);
-}
-.hamburger:hover { color: var(--accent); }
+/* 桌面保留图标栏，正文填满余下宽度。 */
+.app.collapsed { --nav-width: 68px; }
+.collapsed .main { max-width: none; min-width: 0; padding-inline: clamp(20px, 2vw, 40px); }
+.collapsed .side-resize, .drawer .side-resize, .backdrop { display: none; }
 
 /* ---- 窄屏顶栏 + 抽屉 ---- */
-.drawer .topbar { min-width: 0; gap: 12px; position: sticky; top: 0; left: auto; padding: 8px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
+.app.drawer { grid-template-columns: minmax(0, 1fr); }
+.drawer .topbar { display: flex; align-items: center; min-width: 0; gap: 12px; position: sticky; z-index: 20; top: 0; padding: 8px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
 .drawer .topbar-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.drawer .hamburger { width: 40px; min-height: 40px; font-size: 16px; }
+.drawer .hamburger { padding: 0; width: 40px; min-height: 40px; font-size: 16px; }
 .drawer .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform 0.2s ease-out; box-shadow: var(--shadow); }
 .drawer.nav-open .sidebar { transform: none; }
 .drawer.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.5); }
-/* 1.0 的桌面开关也在正文左侧的 48px 留白里，滚动时不遮挡内容。 */
+/* 阶段总览 */
 .basic-page { --head-pad: clamp(12px, 2vh, 22px); }
 .basic-page .main { min-width: 0; max-width: none; padding-block: var(--head-pad) 48px; }
-.basic-page .topbar { top: calc(var(--head-pad) + 3px); }
 .basic-page.drawer { --page-gutter: clamp(14px, 2.5vw, 32px); }
 .basic-page.drawer .main { padding-inline: var(--page-gutter); }
 .basic-page.drawer .topbar {
