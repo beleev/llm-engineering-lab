@@ -1,5 +1,5 @@
 <template>
-  <div class="basic-overview">
+  <div class="stage-overview">
     <StageTour stage="basic">
       <h1 class="page-title"><span>1.0</span>最小可跑闭环 · 用 numpy 把 Transformer 写穿</h1>
       <ChapterIntro class="lesson-intro"
@@ -428,45 +428,6 @@ const diffs = [
 </script>
 
 <style scoped>
-.basic-overview { container-type:inline-size }
-.page-title {
-  min-height:38px; margin:0; display:flex; align-items:center;
-  gap:12px; font-size:clamp(18px,1.75cqw,26px); line-height:1.35; letter-spacing:-.02em;
-}
-@media (max-width:900px) {
-  .page-title { padding-left:48px }
-}
-.page-title span { color:var(--accent); font-variant-numeric:tabular-nums }
-.lesson-intro { grid-column:1/-1; margin:0 }
-@container (min-width:900px) {
-  .lesson-intro:not(:has([open])) { display:flex; align-items:center }
-  .lesson-intro:not(:has([open])) :deep(.intro-thesis) { flex:1; border:0 }
-  .lesson-intro :deep(.intro-thesis) { padding:10px 16px }
-  .lesson-intro :deep(summary) { white-space:nowrap }
-}
-@container (width < 900px) {
-  .lesson-intro :deep(.intro-thesis) { padding:8px 12px }
-  .lesson-intro :deep(.thesis-row) { flex-direction:row; gap:8px; font-size:13px }
-  .lesson-intro :deep(summary) { padding:5px 12px; font-size:12px }
-}
-@container (max-width:600px) {
-  .page-title { gap:8px; font-size:17px; align-items:baseline }
-  .lesson-intro :deep(.intro-thesis .thesis-row) { display:block }
-  .lesson-intro :deep(.thesis-text), .lesson-intro :deep(.thesis-text p:first-child) { display:inline }
-  .lesson-intro :deep(.thesis-label) { margin-right:6px; padding:2px 5px }
-}
-
-/* 侧栏可调宽，正文按实际可用空间切换列数。 */
-.evo-chain :deep(.evo-step) { min-width:0; overflow-wrap:anywhere }
-@container (width < 960px) {
-  .grid-2 { grid-template-columns:minmax(0,1fr) }
-  .evo-chain :deep(.evo-row) { flex-direction:column }
-  .evo-chain :deep(.evo-arrow) { transform:rotate(90deg) }
-}
-@container (max-width:650px) {
-  .stage-contents :deep(.topic-grid) { grid-template-columns:minmax(0,1fr) }
-}
-
 table.pipeline,
 table.pairs,
 table.diff-table {

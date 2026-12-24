@@ -18,7 +18,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
   const hosted = frame?.hasAttribute('data-loop')
   const inline = frame?.hasAttribute('data-inline')
   if (inline) document.body.dataset.inline = ''
-  const lesson = tour.id === 'basic' && (hosted || inline)
+  const lesson = hosted || inline
   if (lesson) document.body.dataset.lesson = ''
   const fromChapter = frame?.hasAttribute('data-chapter')
   const following = (hosted || inline) && plan.next
@@ -87,7 +87,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     guide.className = f.night ? 'night' : ''
     back.hidden = true
     $('#chapter').textContent = lesson ? '第 '+f.act+' 幕　·　'+f.action
-      : tour.scenes[0].no+'　'+(inline ? '第 '+(state.at+1)+' / '+frames.length+' 步' : tour.name)
+      : tour.scenes[0].no+'　'+tour.name
     $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
     $('#counter').textContent = '第 '+(state.at+1)+' / '+frames.length+' 步'

@@ -1,0 +1,38 @@
+.stage-overview { container-type:inline-size }
+.stage-overview .page-title {
+  min-height:38px; margin:0; display:flex; align-items:center;
+  gap:12px; font-size:clamp(18px,1.75cqw,26px); line-height:1.35; letter-spacing:-.02em;
+}
+@media (max-width:900px) {
+  .stage-overview .page-title { padding-left:48px }
+}
+.stage-overview .page-title span { color:var(--accent); font-variant-numeric:tabular-nums }
+.stage-overview .chapter-intro.lesson-intro { grid-column:1/-1; margin:0 }
+@container (min-width:900px) {
+  .stage-overview .lesson-intro:not(:has([open])) { display:flex; align-items:center }
+  .stage-overview .lesson-intro:not(:has([open])) .intro-thesis { flex:1; border:0 }
+  .stage-overview .lesson-intro .intro-thesis { padding:10px 16px }
+  .stage-overview .lesson-intro summary { white-space:nowrap }
+}
+@container (width < 900px) {
+  .stage-overview .lesson-intro .intro-thesis { padding:8px 12px }
+  .stage-overview .lesson-intro .thesis-row { flex-direction:row; gap:8px; font-size:13px }
+  .stage-overview .lesson-intro summary { padding:5px 12px; font-size:12px }
+}
+@container (max-width:600px) {
+  .stage-overview .page-title { gap:8px; font-size:17px; align-items:baseline }
+  .stage-overview .lesson-intro .intro-thesis .thesis-row { display:block }
+  .stage-overview .lesson-intro .thesis-text, .stage-overview .lesson-intro .thesis-text p:first-child { display:inline }
+  .stage-overview .lesson-intro .thesis-label { margin-right:6px; padding:2px 5px }
+}
+
+/* 侧栏可调宽，正文按实际可用空间切换列数。 */
+.stage-overview .evo-chain .evo-step { min-width:0; overflow-wrap:anywhere }
+@container (width < 960px) {
+  .stage-overview :is(.grid-2, .grid-3) { grid-template-columns:minmax(0,1fr) }
+  .stage-overview .evo-chain .evo-row { flex-direction:column }
+  .stage-overview .evo-chain .evo-arrow { transform:rotate(90deg) }
+}
+@container (max-width:650px) {
+  .stage-overview .stage-contents .topic-grid { grid-template-columns:minmax(0,1fr) }
+}

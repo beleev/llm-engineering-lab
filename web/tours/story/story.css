@@ -1,4 +1,4 @@
-/* 总览页外层已经显示当前幕，画布只标出步数。展开和离线仍有独立导航。 */
+/* 总览页用画布顶栏显示幕与动作，底栏显示步数。展开和离线仍有独立导航。 */
 body[data-inline] #guide[data-mode=story] :is(.place,#rail) { display:none }
 body[data-inline] #guide[data-mode=story] #chapter { color:var(--faint); font-size:13px; font-weight:550 }
 body[data-inline] #guide[data-mode=story] #chapter::before { display:none }

@@ -1,38 +1,24 @@
 <template>
-  <div v-if="lesson" class="reading-modes" role="group" aria-label="阅读方式">
+  <div class="reading-modes" role="group" aria-label="阅读方式">
     <label v-for="(label, value) in modes" :key="value">
       <input type="radio" :name="name" :value="value" v-model="lessonMode" />
       <span>{{ label }}</span>
     </label>
   </div>
-  <label v-else class="reading-toggle">
-    <input v-model="reading" type="checkbox" role="switch" />
-    同步阅读
-  </label>
 </template>
 
 <script>
 import { ref, useId } from 'vue'
 
-// 内嵌与展开演示共用这个选择，刷新后回到同步阅读。
-export const reading = ref(true)
-// 1.0 的阅读方式独立于其他阶段，进入实验或展开后保留选择。
+// 内嵌与展开共用阅读方式，刷新后回到本步讲解。
 export const lessonMode = ref('step')
 const modes = { step:'本步讲解', article:'连续阅读', off:'只看演示' }
 export default {
-  props: { lesson:Boolean },
-  setup: () => ({ reading, lessonMode, modes, name:useId() }),
+  setup: () => ({ lessonMode, modes, name:useId() }),
 }
 </script>
 
 <style scoped>
-.reading-toggle { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; cursor:pointer; font-size:13px; min-height:38px }
-.reading-toggle input { appearance:none; display:grid; align-items:center; width:29px; height:17px; border-radius:12px; background:#8290a7; cursor:pointer }
-.reading-toggle input::after { content:''; background:white; width:13px; height:13px; margin-left:2px; border-radius:50% }
-.reading-toggle input:checked { background:#0d7e71 }
-.reading-toggle input:checked::after { transform:translateX(12px) }
-.reading-toggle input:focus-visible { outline:2px solid currentColor; outline-offset:3px }
-
 .reading-modes { display:flex; padding:3px; gap:2px; border-radius:10px; background:color-mix(in srgb,var(--text) 6%,var(--bg-card)); color:var(--text-muted); font-size:13px; line-height:1.4 }
 .reading-modes label { position:relative; white-space:nowrap; cursor:pointer }
 .reading-modes span { display:block; padding:7px 12px; border-radius:7px }

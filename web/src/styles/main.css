@@ -638,15 +638,15 @@ div.lab-note > * + * { margin-top: 6px; }
 .drawer.nav-open .sidebar { transform: none; }
 .drawer.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.5); }
 /* 阶段总览 */
-.basic-page { --head-pad: clamp(12px, 2vh, 22px); }
-.basic-page .main { min-width: 0; max-width: none; padding-block: var(--head-pad) 48px; }
-.basic-page.drawer { --page-gutter: clamp(14px, 2.5vw, 32px); }
-.basic-page.drawer .main { padding-inline: var(--page-gutter); }
-.basic-page.drawer .topbar {
+.overview-page { --head-pad: clamp(12px, 2vh, 22px); }
+.overview-page .main { min-width: 0; max-width: none; padding-block: var(--head-pad) 48px; }
+.overview-page.drawer { --page-gutter: clamp(14px, 2.5vw, 32px); }
+.overview-page.drawer .main { padding-inline: var(--page-gutter); }
+.overview-page.drawer .topbar {
   position: absolute; top: var(--head-pad); left: var(--page-gutter); padding: 0;
   border: 0; background: transparent;
 }
-.basic-page.drawer .hamburger { width: 38px; min-height: 38px; border-radius: 10px; }
+.overview-page.drawer .hamburger { width: 38px; min-height: 38px; border-radius: 10px; }
 @media (max-width: 900px) {
   .lab-body { grid-template-columns: 1fr; }
   .ctl { grid-template-columns: 1fr auto; }

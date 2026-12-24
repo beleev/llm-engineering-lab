@@ -3,6 +3,9 @@ export function frame(action, title, why, picture, result, proof, options = {}) 
   return { action, title, why, picture, result, proof, ...options }
 }
 
+// 讲解随分镜一起重算，表格中的数字直接来自本次选择。
+export const note = (title, body, caption, rows, explain) => ({ title, body, caption, rows, explain })
+
 export const choose = (key, label, ...items) => ({ key, label, items })
 
 export function sequence(plan, story, choices) {

@@ -1,7 +1,7 @@
 <template>
   <div class="app" :class="{
     'nav-open': drawerOpen, drawer: smallScreen, collapsed: !smallScreen && !sidebarOpen,
-    'in-demo': route.name === 'demo', 'basic-page': route.name === 'basic',
+    'in-demo': route.name === 'demo', 'overview-page': overview,
   }" :style="{ '--side-w': `${sideW}px` }">
     <!-- 键盘用户的第一个 Tab 停在这里, 回车直接进正文, 不用先走完整个侧栏。
          用按钮不用 <a href="#main">: 站点是 hash 路由, 地址栏变成 #main 会被当成换页 -->
@@ -11,7 +11,7 @@
               :title="sidebarLabel" :aria-label="sidebarLabel" @click="toggleSidebar">
         <span aria-hidden="true">{{ drawerOpen ? '✕' : '☰' }}</span>
       </button>
-      <span v-if="route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
+      <span v-if="!overview" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
     </header>
     <div class="backdrop" @click="closeDrawer" />
 
@@ -177,7 +177,7 @@
     <main id="main" ref="mainEl" class="main" tabindex="-1">
       <router-view name="tour" />
       <router-view v-slot="{ Component, route }">
-        <div v-if="route.meta.chapter && route.name !== 'home' && route.name !== 'basic'" class="breadcrumb">
+        <div v-if="route.meta.chapter && route.name !== 'home' && !overview" class="breadcrumb">
           <router-link v-if="route.meta.groupTitle" :to="{ name: route.meta.stage }">阶段 {{ route.meta.number.split('.')[0] }}</router-link>
           <template v-else>{{ route.meta.chapter }}</template>
           <template v-if="route.meta.groupTitle"> / {{ route.meta.groupTitle }} / {{ route.meta.number }}</template>
@@ -207,6 +207,7 @@ import { useChapterNav } from '@/composables/useChapterNav.js'
 
 const router = useRouter()
 const route = useRoute()
+const overview = computed(() => !!stageBy[route.name])
 
 // 桌面目录占据独立一列，手机抽屉临时覆盖正文，两者的开关互不影响。
 const viewportWidth = ref(typeof window === 'undefined' ? 1280 : window.innerWidth)
@@ -219,10 +220,10 @@ const desktopOpen = ref((() => {
     return saved === null ? null : saved === 'true'
   } catch (_) { return null }
 })())
-// 未选过时，给 1.0 的演示和讲解预留约 1000px，选过后以读者的设置为准。
+// 未选过时，给阶段总览的演示和讲解预留约 1000px，选过后以读者的设置为准。
 const sidebarOpen = computed(() => smallScreen.value
   ? drawerOpen.value
-  : desktopOpen.value ?? (route.name !== 'basic' || viewportWidth.value >= 1366))
+  : desktopOpen.value ?? (!overview.value || viewportWidth.value >= 1366))
 const sidebarLabel = computed(() => sidebarOpen.value ? '收起课程目录' : '展开课程目录')
 const onResize = () => {
   viewportWidth.value = window.innerWidth

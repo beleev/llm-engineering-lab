@@ -97,7 +97,7 @@ def check_basic_layout(page, base):
 
     def check_alignment():
         # 从导读、演示到页尾翻章，不能有第二套缩进或窄屏溢出。
-        issues = page.locator('.basic-overview').evaluate("""root => {
+        issues = page.locator('.stage-overview').evaluate("""root => {
             const {left,right} = root.getBoundingClientRect()
             const blocks = root.querySelectorAll(':scope > *, .lesson-intro, .lesson.joined')
             return [...blocks].filter(el => {
@@ -174,6 +174,38 @@ def check_basic_layout(page, base):
     print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、15 步讲解、算例联动与三种阅读方式', flush=True)
 
 
+def check_stage_notes(page, base):
+    """每个阶段使用同一套阅读方式。默认每步只展示当前算例。"""
+    for stage, count in zip(STAGES[1:], (9, 11, 9, 13, 11)):
+        page.goto('about:blank')
+        page.goto(base + stage)
+        page.set_viewport_size({'width':1366, 'height':768})
+        frame = page.frame_locator('iframe[data-inline]')
+        note = page.locator('.training-tour .reader-body section')
+        expect(page.get_by_role('radio', name='本步讲解')).to_be_checked()
+        expect(note).to_have_count(1)
+        expect(page.locator('.stage-overview .page-title span')).to_have_text(str(STAGES.index(stage)+1)+'.0')
+        for i in range(1, count+1):
+            expect(note).to_have_attribute('data-step', str(i))
+            expect(note.locator('figure')).to_be_visible()
+            assert note.evaluate("""el => {
+                const body=el.parentElement, frame=document.querySelector('iframe[data-inline]')
+                return body.scrollHeight <= body.clientHeight+1 && body.scrollWidth <= body.clientWidth+1
+                    && frame.getBoundingClientRect().bottom <= innerHeight+1
+            }"""), (stage, i)
+            if stage == 'finetune' and i == 4:
+                frame.get_by_role('button', name='宽 4', exact=True).click()
+                expect(note.locator('figure')).to_contain_text('64 / 64')
+            if i < count:
+                frame.locator('#next').click()
+        page.get_by_role('radio', name='只看演示').check()
+        expect(note).to_have_count(0)
+        page.get_by_role('radio', name='本步讲解').check()
+        expect(note).to_have_attribute('data-step', str(count))
+    page.set_viewport_size({'width':1380,'height':860})
+    print('PASS 2.0 至 6.0 逐步讲解、算例与阅读方式', flush=True)
+
+
 def check_reading(page, base):
     """主线用同一篇正文，翻页与滚动都能定位，目录只在演示里出现。"""
     reader = page.locator('.training-tour .tour-reader')
@@ -186,8 +218,7 @@ def check_reading(page, base):
         expect(page.locator('.chapter-intro .thesis-label').first).to_have_text('本章一句话')
         expect(page.locator('.story-index, .tour-reader .bridge')).to_have_count(0)
         sections = reader.locator('section')
-        if stage == 'basic':
-            page.get_by_role('radio', name='连续阅读').check()
+        page.get_by_role('radio', name='连续阅读').check()
         expect(sections).to_have_count(count)
         page.locator('.page-enter-active').wait_for(state='detached')
         page.evaluate('document.fonts.ready')
@@ -233,7 +264,8 @@ def check_reading(page, base):
     page.get_by_role('radio', name='本步讲解').check()
     expect(active).to_have_attribute('data-point', '3')
     page.goto(base + 'infer')
-    expect(inline.locator('#chapter')).to_contain_text('5.0')
+    expect(page.locator('.stage-overview .page-title span')).to_have_text('5.0')
+    page.get_by_role('radio', name='连续阅读').check()
     inline.locator('#directory').click()
     inline.locator('#routes [data-act="4"]').click()
     inline.get_by_role('button', name='8 格一页', exact=True).click()
@@ -314,6 +346,7 @@ def run(args):
         page.set_viewport_size({'width': 1380, 'height': 860})
         base = args.base.rstrip('/') + '/#/'
         check_basic_layout(page, base)
+        check_stage_notes(page, base)
         check_reading(page, base)
         page.goto(base + 'basic')
         inline = page.frame_locator('iframe[data-inline]')
@@ -327,7 +360,7 @@ def run(args):
         inline.locator('#resumeStory').click()
         expect(inline.locator('[aria-pressed=true]')).to_have_text('5 次')
         page.goto(base + 'infer')
-        expect(inline.locator('#chapter')).to_contain_text('5.0')
+        expect(page.locator('.stage-overview .page-title span')).to_have_text('5.0')
         inline.locator('#directory').click()
         inline.locator('#routes [data-act="4"]').click()
         inline.get_by_role('button', name='8 格一页', exact=True).click()
@@ -353,10 +386,8 @@ def run(args):
         expect(page).to_have_url(base+'basic/data')
         page.goto(base+'basic')
         for i, stage in enumerate(STAGES[1:], 1):
-            if i == 1:
-                expect(inline.locator('#chapter')).to_contain_text('第 1 幕')
-            else:
-                expect(inline.locator('#chapter')).to_contain_text(f'{i}.0')
+            expect(page.locator('.stage-overview .page-title span')).to_have_text(f'{i}.0')
+            expect(inline.locator('#chapter')).to_contain_text('第 1 幕')
             inline.locator('#directory').click()
             inline.locator('#routes button[data-act]').last.click()
             if stage == 'agent':

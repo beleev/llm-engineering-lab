@@ -1,41 +1,41 @@
 <template>
-  <div>
-    <h1 class="page-title">规模化训练 · 把单机训练循环拆解为分布式系统</h1>
-    <ChapterIntro
-      summary="一张显卡装不下整个模型时，可以让多张卡分摊存储和计算，再把各自学到的结果合起来。"
-      tldr="单张显卡的显存容量和算力吞吐都不足以独立训完大模型, 规模化训练把单步任务沿四个维度拆到多张卡上协同执行:
-        - 切分 batch: 多卡并行处理不同样本分片, 同步归约平均梯度。
-        - 切分模型参数: 按层内矩阵行列 (TP) 或层间阶段 (PP) 拆分权重, 分摊模型与激活显存。
-        - 切分模型状态: 把参数、梯度和优化器状态分片存到不同卡上 (ZeRO), 消除重复副本。
-        - 切分序列长度: 把长上下文沿序列维拆到多张卡上协同计算注意力。
-        本阶段每种切分方案都通过 assert 校验, 确保算出的梯度与参数更新同单卡基线严格等价。"
-      question="遇到显存不足或训练吞吐太慢时, 该怎么选切分 batch、切分权重矩阵、切分模型层还是切分模型状态?"
-      :goals="[
-        '理清数据并行 (DDP) 切 batch、张量并行 (TP) 切矩阵、流水线并行 (PP) 切层与 ZeRO 切模型状态各自解决的硬件瓶颈',
-        '说明混合精度训练为什么需要配合 loss scaling、fp32 主权重 (master weights) 与梯度裁剪 (grad clip)',
-        `把 ${moduleSpan} 各子模块定位到 full_loop 单步训练流程的具体环节`,
-      ]"
-      :codes="[
-        { path: 'llm_train/core/' },
-        { path: 'llm_train/full_loop/' },
-        { path: 'llm_train/m01_gradient_accumulation/' },
-        { path: 'llm_train/m05_zero_fsdp/' },
-      ]"
-      :prereq="prevChapter"
-      :next-step="nextChapter"
-    >
-      <div class="page-subtitle lead-group">
-        <p>
-          <RepoLink path="llm_train/" label="llm_train/" tiny /> 用 numpy 小张量复现分布式训练框架的核心机制。
-          代码里用 Python 列表的每个元素模拟一个 rank (即分布式训练中的单个计算进程与设备), 让跨卡通信与张量分片的每一步都在内存里直接可见。
-        </p>
-        <p>
-          每个演示脚本末尾都用 <code class="inline">assert</code> 做数值对齐校验: 无论怎样切分 batch、网络层、模型状态或降低计算精度, 算出的 <code class="inline">loss</code>、<code class="inline">grad</code> 和参数更新都必须与单卡基线一致。
-        </p>
-      </div>
-    </ChapterIntro>
-
-    <StageTour stage="train" />
+  <div class="stage-overview">
+    <StageTour stage="train">
+      <h1 class="page-title"><span>3.0</span>规模化训练 · 把单机训练循环拆解为分布式系统</h1>
+      <ChapterIntro class="lesson-intro"
+        summary="一张显卡装不下整个模型时，可以让多张卡分摊存储和计算，再把各自学到的结果合起来。"
+        tldr="单张显卡的显存容量和算力吞吐都不足以独立训完大模型, 规模化训练把单步任务沿四个维度拆到多张卡上协同执行:
+          - 切分 batch: 多卡并行处理不同样本分片, 同步归约平均梯度。
+          - 切分模型参数: 按层内矩阵行列 (TP) 或层间阶段 (PP) 拆分权重, 分摊模型与激活显存。
+          - 切分模型状态: 把参数、梯度和优化器状态分片存到不同卡上 (ZeRO), 消除重复副本。
+          - 切分序列长度: 把长上下文沿序列维拆到多张卡上协同计算注意力。
+          本阶段每种切分方案都通过 assert 校验, 确保算出的梯度与参数更新同单卡基线严格等价。"
+        question="遇到显存不足或训练吞吐太慢时, 该怎么选切分 batch、切分权重矩阵、切分模型层还是切分模型状态?"
+        :goals="[
+          '理清数据并行 (DDP) 切 batch、张量并行 (TP) 切矩阵、流水线并行 (PP) 切层与 ZeRO 切模型状态各自解决的硬件瓶颈',
+          '说明混合精度训练为什么需要配合 loss scaling、fp32 主权重 (master weights) 与梯度裁剪 (grad clip)',
+          `把 ${moduleSpan} 各子模块定位到 full_loop 单步训练流程的具体环节`,
+        ]"
+        :codes="[
+          { path: 'llm_train/core/' },
+          { path: 'llm_train/full_loop/' },
+          { path: 'llm_train/m01_gradient_accumulation/' },
+          { path: 'llm_train/m05_zero_fsdp/' },
+        ]"
+        :prereq="prevChapter"
+        :next-step="nextChapter"
+      >
+        <div class="page-subtitle lead-group">
+          <p>
+            <RepoLink path="llm_train/" label="llm_train/" tiny /> 用 numpy 小张量复现分布式训练框架的核心机制。
+            代码里用 Python 列表的每个元素模拟一个 rank (即分布式训练中的单个计算进程与设备), 让跨卡通信与张量分片的每一步都在内存里直接可见。
+          </p>
+          <p>
+            每个演示脚本末尾都用 <code class="inline">assert</code> 做数值对齐校验: 无论怎样切分 batch、网络层、模型状态或降低计算精度, 算出的 <code class="inline">loss</code>、<code class="inline">grad</code> 和参数更新都必须与单卡基线一致。
+          </p>
+        </div>
+      </ChapterIntro>
+    </StageTour>
 
     <StageContents stage-id="train" />
 

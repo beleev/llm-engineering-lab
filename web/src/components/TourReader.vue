@@ -1,5 +1,5 @@
 <template>
-  <article class="tour-reader" :class="{ inset: expanded, lesson: stage === 'basic', paged }" aria-label="同步阅读">
+  <article class="tour-reader lesson" :class="{ inset: expanded, paged }" aria-label="同步阅读">
     <header ref="heading">
       <svg viewBox="0 0 22 20" width="18" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
         <path d="M11 4Q6 1 1 3v13q5-2 10 1 5-3 10-1V3q-5-2-10 1v13"/>
@@ -41,7 +41,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { chapterByRoute } from '@/data/models.js'
 import { loadTopics, topicPages } from '@/data/topics/index.js'
 import { chapterBlocks, readingAt, storyBlocks } from '@/data/tourReading.js'
@@ -99,24 +99,16 @@ const index = computed(() => {
   return sequence.value ? props.slide.step - 1 : 0
 })
 
-// 宽屏总览用整页滚动，展开和窄屏用正文自己的滚动区。两种布局只认同一条阅读线。
-const inPage = () => getComputedStyle(body.value).overflowY === 'visible'
-function align(initial = false) {
+// 连续阅读只滚动正文，分步模式每一步用独立的纸面。
+function align() {
   const el = body.value
   const target = el?.children[current.value]
-  if (!target || props.paged) return
-  if (inPage()) {
-    if (initial && !current.value) return
-    const top = parseFloat(getComputedStyle(heading.value).top) + heading.value.offsetHeight
-    window.scrollBy({ top:target.getBoundingClientRect().top - top, behavior:'instant' })
-  } else {
-    el.scrollTop = target.offsetTop
-  }
+  if (target && !props.paged) el.scrollTop = target.offsetTop
 }
 
 // 翻页才移正文，滚动引起的换图不写回滚动位置。实验内连续几步可共用一段。
 watch([body, current], ([el], [previous]) => {
-  if (el && (el !== previous || !props.slide.reading)) align(!previous)
+  if (el && (el !== previous || !props.slide.reading)) align()
 }, { flush:'post' })
 
 let pending = 0, resizing = 0
@@ -150,7 +142,7 @@ const observer = new ResizeObserver(([entry]) => {
     cancelAnimationFrame(resizing)
     resizing = requestAnimationFrame(() => {
       resizing = 0
-      align(true)
+      align()
     })
   }
   width = next
@@ -162,12 +154,7 @@ watch(body, el => {
   width = 0
   if (el) observer.observe(el)
 }, { flush:'post' })
-function onPageScroll() {
-  if (body.value && inPage()) onScroll()
-}
-onMounted(() => window.addEventListener('scroll', onPageScroll, { passive:true }))
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onPageScroll)
   observer.disconnect()
   cancelAnimationFrame(pending)
   cancelAnimationFrame(resizing)
@@ -181,7 +168,7 @@ onBeforeUnmount(() => {
   --pad:clamp(18px,1.8vw,32px); --ink:color-mix(in srgb, var(--left) 62%, var(--text));
 }
 header {
-  position:sticky; top:var(--bar); z-index:2; display:flex; align-items:center; gap:9px;
+  display:flex; align-items:center; gap:9px;
   height:var(--reader-head); flex-shrink:0; padding:6px var(--pad); background:var(--bg-card);
   border-radius:14px 14px 0 0; border-bottom:1px solid var(--border); font-size:14px;
 }
@@ -192,14 +179,12 @@ header a { margin-left:auto; white-space:nowrap; font-size:13px }
 .reader-body { position:relative; min-height:0; overflow-wrap:anywhere; line-height:1.85; font-size:15px; overflow-anchor:none }
 .reader-body:focus-visible { outline-offset:-3px }
 section { position:relative; padding:20px var(--pad) 24px }
-.tour-reader:not(.inset, .lesson) section { scroll-margin-top:calc(var(--bar) + var(--reader-head)) }
 section + section { border-top:1px solid var(--border) }
 section.continuation { border-top:0; padding-top:8px }
 section:has(+ .continuation) { padding-bottom:8px }
 section[aria-current]::before {
   content:''; position:absolute; top:14px; left:-1px; bottom:14px; width:3px; border-radius:3px; background:var(--ink);
 }
-section:last-child { min-height:calc(var(--screen-height) - var(--reader-head)) }
 h3 { margin-bottom:12px; font-size:17px; line-height:1.55; text-wrap:pretty }
 .reader-body :deep(.prose > * + *) { margin-top:.8em }
 .reader-body :deep(.prose li + li) { margin-top:.4em }
@@ -208,23 +193,16 @@ h3 { margin-bottom:12px; font-size:17px; line-height:1.55; text-wrap:pretty }
 .implementation { margin-top:14px; font-size:13px }
 .implementation summary { color:var(--accent); cursor:pointer; padding:4px 0 }
 .implementation :deep(pre) { overflow-x:auto; font-size:12px; padding:12px }
-.inset { display:flex; flex-direction:column; border:0; border-left:1px solid var(--border); border-radius:0 }
-.inset header { position:static }
-.inset .reader-body { overflow:auto; flex:1 }
-.inset section:last-child { min-height:100% }
-@container (max-width:839px) {
-  .tour-reader { display:flex; flex-direction:column; border-left:0; border-top:1px solid var(--border) }
-  header { position:static }
-  .reader-body { overflow:auto; flex:1 }
-  .tour-reader:not(.inset) section { scroll-margin-top:0 }
+.inset { border:0; border-left:1px solid var(--border); border-radius:0 }
+@container (width < 1000px) {
+  .inset { border-left:0; border-top:1px solid var(--border) }
   section { padding-top:14px }
-  section:last-child { min-height:100% }
 }
 
-/* 1.0 两种读法共享同一块空间。换成连续阅读时，只滚动右栏。 */
+/* 各阶段两种读法共享同一块空间。换成连续阅读时，只滚动右栏。 */
 .lesson { display:flex; flex-direction:column; --pad:clamp(20px,1.8vw,32px); --ink:color-mix(in srgb,#11aa91 70%,var(--text)) }
 .lesson:not(.inset) { border:1px solid var(--border); border-radius:16px }
-.lesson header { position:static; gap:8px; font-size:14px }
+.lesson header { gap:8px; font-size:14px }
 .lesson header strong { font-weight:600; text-overflow:ellipsis }
 .lesson header a { font-size:12px; color:var(--text-muted) }
 .lesson header a:hover { color:var(--accent) }

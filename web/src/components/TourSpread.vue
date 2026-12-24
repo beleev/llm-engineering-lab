@@ -14,12 +14,12 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { chapterByRoute } from '@/data/models.js'
-import { reading, lessonMode } from './ReadingToggle.vue'
+import { lessonMode } from './ReadingToggle.vue'
 import TourReader from './TourReader.vue'
 
 const props = defineProps({ stage: String, slide: Object, expanded: Boolean })
-const lesson = computed(() => props.stage === 'basic')
-const enabled = computed(() => lesson.value ? lessonMode.value !== 'off' : reading.value)
+const lesson = computed(() => !!props.stage)
+const enabled = computed(() => lessonMode.value !== 'off')
 const paired = computed(() => props.stage && enabled.value && (!props.slide || !!chapterByRoute[props.slide.chapter]))
 const spread = ref(null)
 const failed = ref(false)
@@ -42,22 +42,10 @@ function seek(step) {
 .spread { display:contents }
 .player-error { margin:auto; padding:32px; text-align:center; background:var(--bg-card); color:var(--text) }
 .player-error button { color:var(--accent); cursor:pointer }
-.joined {
-  display:grid; min-height:0; flex:1; grid-template-columns:minmax(0,1fr) clamp(344px,42%,540px);
-  --reader-head:48px;
-}
-.joined:not(.expanded) { gap:20px; align-items:start }
+.joined { display:grid; min-height:0; flex:1 }
 .spread.joined :slotted(iframe) { display:block; min-width:0; min-height:0; width:100% }
-.joined:not(.expanded) :slotted(iframe) { position:sticky; top:var(--bar); height:var(--screen-height) }
 .joined.expanded { grid-template-rows:minmax(0,1fr); overflow:hidden }
 .spread.joined.expanded :slotted(iframe) { height:100%; border:0; border-radius:0 }
-@container (max-width:839px) {
-  .joined { --reader-head:42px; grid-template-columns:minmax(0,1fr) }
-  .joined:not(.expanded) { grid-template-rows:570px min(55dvh,480px); align-items:stretch; gap:8px }
-  .joined:not(.expanded) :slotted(iframe) { position:static; height:100% }
-  .joined.expanded { grid-template-rows:max(570px,65%) minmax(215px,1fr); overflow-y:auto }
-}
-/* 1.0 保留演示的横向空间，两种阅读方式共用一块固定高度的纸面。 */
 .spread.lesson { grid-column:1/-1 }
 .lesson .player-error { grid-column:1/-1 }
 .lesson.joined {
@@ -78,7 +66,7 @@ function seek(step) {
 }
 /* 技术实验另有矩阵选格、滑杆和返回入口。 */
 @container (width < 1000px) {
-  .lesson.experiment { --screen-height:clamp(590px,69vw,680px) }
+  .lesson.experiment { --screen-height:clamp(590px,69cqw,680px) }
   .lesson.experiment.joined.expanded { grid-template-rows:max(590px,67%) minmax(210px,1fr) }
 }
 @container (max-width:520px) {

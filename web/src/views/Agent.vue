@@ -1,38 +1,38 @@
 <template>
-  <div>
-    <h1 class="page-title">Agent 应用层 · 把模型接成可行动系统</h1>
-    <ChapterIntro
-      summary="要准时提醒你带伞，助手得查对行程和天气、取得授权，还要确保断线重试后只写入一次。"
-      :tldr="tldr"
-      question="为什么具备工具调用能力的大模型本身, 尚不能直接构成可靠的生产级 Agent 系统?"
-      :goals="[
-        '掌握 Agent 主循环的最小消息闭环: messages、tool_use 与 tool_result 的配对流转',
-        '厘清权限门、上下文预算管理、生命周期 hooks 与持久化存储各自承担的安全与可靠性边界',
-        '理解生产级 Agent harness 如何将这些确定性控制组件正交组装在同一执行循环外围',
-      ]"
-      :codes="[
-        { path: 'llm_agent/core/' },
-        { path: 'llm_agent/full_loop/' },
-        { path: 'llm_agent/m01_agent_loop/' },
-        { path: 'llm_agent/m02_tool_use/' },
-      ]"
-      :prereq="prevChapter"
-      :next-step="nextChapter"
-    >
-      <div class="page-subtitle lead-group">
-        <p>
-          把大模型接成可靠运行的 Agent, 核心工程不在那十几行循环, 而在外围的控制面: 工具参数怎么校验、高危命令怎么拦截、长对话怎么压缩、中断后怎么恢复。
-        </p>
-        <p>
-          为了把这些控制机制单独拆出来验证, <RepoLink path="llm_agent/" label="llm_agent/" tiny /> 默认使用确定性的 <code class="inline">RuleBasedLLM</code> 代替真实 API, 让每个模块都能用 <code class="inline">assert</code> 精确检验行为。
-        </p>
-        <p>
-          权限模式、hook 事件、<code class="inline">mcp__server__tool</code> 命名与消息结构均对齐 Claude Code。
-        </p>
-      </div>
-    </ChapterIntro>
-
-    <StageTour stage="agent" />
+  <div class="stage-overview">
+    <StageTour stage="agent">
+      <h1 class="page-title"><span>6.0</span>Agent 应用层 · 把模型接成可行动系统</h1>
+      <ChapterIntro class="lesson-intro"
+        summary="要准时提醒你带伞，助手得查对行程和天气、取得授权，还要确保断线重试后只写入一次。"
+        :tldr="tldr"
+        question="为什么具备工具调用能力的大模型本身, 尚不能直接构成可靠的生产级 Agent 系统?"
+        :goals="[
+          '掌握 Agent 主循环的最小消息闭环: messages、tool_use 与 tool_result 的配对流转',
+          '厘清权限门、上下文预算管理、生命周期 hooks 与持久化存储各自承担的安全与可靠性边界',
+          '理解生产级 Agent harness 如何将这些确定性控制组件正交组装在同一执行循环外围',
+        ]"
+        :codes="[
+          { path: 'llm_agent/core/' },
+          { path: 'llm_agent/full_loop/' },
+          { path: 'llm_agent/m01_agent_loop/' },
+          { path: 'llm_agent/m02_tool_use/' },
+        ]"
+        :prereq="prevChapter"
+        :next-step="nextChapter"
+      >
+        <div class="page-subtitle lead-group">
+          <p>
+            把大模型接成可靠运行的 Agent, 核心工程不在那十几行循环, 而在外围的控制面: 工具参数怎么校验、高危命令怎么拦截、长对话怎么压缩、中断后怎么恢复。
+          </p>
+          <p>
+            为了把这些控制机制单独拆出来验证, <RepoLink path="llm_agent/" label="llm_agent/" tiny /> 默认使用确定性的 <code class="inline">RuleBasedLLM</code> 代替真实 API, 让每个模块都能用 <code class="inline">assert</code> 精确检验行为。
+          </p>
+          <p>
+            权限模式、hook 事件、<code class="inline">mcp__server__tool</code> 命名与消息结构均对齐 Claude Code。
+          </p>
+        </div>
+      </ChapterIntro>
+    </StageTour>
 
     <StageContents stage-id="agent" />
 

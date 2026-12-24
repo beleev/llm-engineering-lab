@@ -58,10 +58,8 @@ for (const [i,tour] of tours.entries()) {
       const key=id+' / '+f.act+' / '+f.part
       assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
       assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
-      if (id === 'basic') {
-        assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
-        assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
-      }
+      assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
+      assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
       const scene=f.labs[0],step=f.step??1
       checkReading({ ...f, chapter:tour.scenes.find(s => s.id === scene).chapter })
       assert(tour.course ? tech.some(p=>p.scene.id===scene && p.step===step) : guide[scene].some(p=>p.id===step),key+' 无效入口')
