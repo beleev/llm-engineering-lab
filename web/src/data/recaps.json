@@ -42,19 +42,40 @@
       "step": 4,
       "order": 4,
       "point": 4,
-      "title": "把相关程度换成份额"
+      "title": "三张表各有分工"
     },
     {
       "scene": "overview",
       "step": 5,
       "order": 5,
-      "point": 3,
-      "title": "给原来的信息留一条路"
+      "point": 4,
+      "title": "把相关程度换成份额"
     },
     {
       "scene": "overview",
       "step": 6,
       "order": 6,
+      "point": 4,
+      "title": "把份额乘在内容上"
+    },
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 3,
+      "title": "给原输入留一条路"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 3,
+      "title": "第二次保留原信息"
+    },
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
       "point": 2,
       "title": "猜错一次，罚多少？"
     },
@@ -111,15 +132,15 @@
   "basic-backward": [
     {
       "scene": "overview",
-      "step": 7,
-      "order": 7,
+      "step": 10,
+      "order": 10,
       "point": 1,
       "title": "从结果反推该改哪里"
     },
     {
       "scene": "overview",
-      "step": 8,
-      "order": 8,
+      "step": 11,
+      "order": 11,
       "point": 2,
       "title": "两条路径，共用一个参数"
     },
@@ -155,50 +176,50 @@
   "basic-optim-sample": [
     {
       "scene": "overview",
-      "step": 9,
-      "order": 9,
+      "step": 12,
+      "order": 12,
       "point": 1,
       "title": "把方向变成步长"
     },
     {
       "scene": "overview",
-      "step": 10,
-      "order": 10,
-      "point": 1,
-      "title": "平均进步，单题可能退步"
-    },
-    {
-      "scene": "overview",
-      "step": 11,
-      "order": 11,
-      "point": 2,
-      "title": "把训练停在这一刻"
-    },
-    {
-      "scene": "overview",
-      "step": 12,
-      "order": 12,
-      "point": 2,
-      "title": "只选概率最高的字母"
-    },
-    {
-      "scene": "overview",
       "step": 13,
       "order": 13,
-      "point": 2,
-      "title": "把上一步的选择写回去"
+      "point": 1,
+      "title": "平均进步，单题可能退步"
     },
     {
       "scene": "overview",
       "step": 14,
       "order": 14,
       "point": 2,
-      "title": "为什么会连写两个 l？"
+      "title": "把训练停在这一刻"
     },
     {
       "scene": "overview",
       "step": 15,
       "order": 15,
+      "point": 2,
+      "title": "只选概率最高的字母"
+    },
+    {
+      "scene": "overview",
+      "step": 16,
+      "order": 16,
+      "point": 2,
+      "title": "把上一步的选择写回去"
+    },
+    {
+      "scene": "overview",
+      "step": 17,
+      "order": 17,
+      "point": 2,
+      "title": "为什么会连写两个 l？"
+    },
+    {
+      "scene": "overview",
+      "step": 18,
+      "order": 18,
       "point": 2,
       "title": "写完了，算学会了吗？"
     },
@@ -532,15 +553,36 @@
       "scene": "overview",
       "step": 5,
       "order": 5,
-      "point": 2,
-      "title": "先把更新记录分开"
+      "point": 1,
+      "title": "卡数变了，副本也多了"
     },
     {
       "scene": "overview",
       "step": 6,
       "order": 6,
-      "point": 2,
+      "point": 1,
+      "title": "先把更新记录分开"
+    },
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 1,
+      "title": "分完梯度能省多少"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 1,
       "title": "合起来仍有完整模型"
+    },
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 2,
+      "title": "先收集，用完再释放"
     },
     {
       "scene": "train-memory",
@@ -560,15 +602,15 @@
   "train-batch-ddp": [
     {
       "scene": "overview",
-      "step": 7,
-      "order": 7,
+      "step": 10,
+      "order": 10,
       "point": 4,
       "title": "一张卡该算几票"
     },
     {
       "scene": "overview",
-      "step": 8,
-      "order": 8,
+      "step": 11,
+      "order": 11,
       "point": 2,
       "title": "用整批结果做校验"
     },
@@ -583,8 +625,8 @@
   "train-pipeline-schedules": [
     {
       "scene": "overview",
-      "step": 9,
-      "order": 9,
+      "step": 12,
+      "order": 12,
       "point": 2,
       "title": "等空位和存结果是两笔账"
     },
@@ -599,8 +641,8 @@
   "train-fault-tolerance": [
     {
       "scene": "overview",
-      "step": 10,
-      "order": 10,
+      "step": 13,
+      "order": 13,
       "point": 1,
       "title": "恢复要从完整存档开始"
     },
@@ -615,8 +657,8 @@
   "train-eval": [
     {
       "scene": "overview",
-      "step": 11,
-      "order": 11,
+      "step": 14,
+      "order": 14,
       "point": 3,
       "title": "分数变高，再看题目"
     },
@@ -1354,7 +1396,7 @@
       "step": 10,
       "order": 10,
       "point": 2,
-      "title": "用原编号核对"
+      "title": "先想想再决定"
     },
     {
       "scene": "agent-runtime-reliability",

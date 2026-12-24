@@ -1,83 +1,124 @@
 import {frame as f, choose, note} from './frames.js'
-import book from '../course/finetune.js'
-import {M,S,P,A,F,U,B,L,C,W,box,ln,tag,label,arrow,times,many,title,foot,mail,avatar,
-  pale,gold,ice,mint,softmax,pct,fix} from './art.js'
+import {pct,fix} from '../course/ink.js'
+import {ink,gray,blue,sea,amber,violet,white,ceramic,glass,part,tap,
+  key,deck,robot,weather,parasol,cable,slab,box,dot,ln,label,times,many,caption} from './art.js'
 
-const experiment=(id,i)=>book.lessons['finetune-'+id].runs[0].draw(i)[0]
 const options=['预报有雨，建议带伞。','一定下雨，请务必带伞！']
+function board(x,y,w,h) {
+  return part('board',slab(x,y,w,h,'#c98249',13,8)+box(x+9,y+9,w-18,h-18,'#115052',7,'#f6bf78',2)+
+    ln(x+25,y+h-6,x+68,y+h-6,white,5)+ln(x+84,y+h-6,x+102,y+h-6,'#ffcf76',5))
+}
 function intro() {
-  return avatar(55,56,U)+mail(112,56,344,'去杭州，要带伞吗？',pale,ice)+
-    avatar(610,168,S)+box(84,118,459,96,'#174557',18)+
-    label(314,146,'西湖的春天，细雨如丝。',mint,424,25)+label(314,187,'我沿着白堤一路走去……',pale,424,23)+
-    label(330,259,'写得通顺，却没回答问题',gold)
+  return deck(amber)+board(37,16,451,202)+
+    label(258,60,'去杭州，要带伞吗？',white,403,26)+ln(72,90,448,90,'#ffffff80',2,'5 5')+
+    label(260,126,'西湖的春天，细雨如丝。','#ffda8b',403,25)+
+    label(260,168,'我沿着白堤一路走去……',white,404,22)+
+    robot(560,156,.86,true)+label(561,44,'答偏了',amber,134,22)
+}
+function grading(fixed) {
+  return board(12,15,636,211)+
+    many(['雨天带？雨伞','天带？雨伞。'],(s,j)=>{
+      const y=72+j*94
+      return label(83,y,j?'要猜':'已读',white,91,22)+many([...s],(ch,i)=>{
+        const x=179+i*77,hit=j&&i>=(fixed?3:4)
+        return (j?ln(x,102,x,132,'#9fd9cf',2):'')+
+          key(x,y,ch,60,50,hit?sea:ceramic,hit?white:ink,25)+
+          (j&&!hit?ln(x-20,y+15,x+20,y-15,'#b55e33',4):'')
+      })
+    })+part('mask',ln(fixed?372:449,44,fixed?372:449,201,'#ffc566',4,'6 6'))+
+    caption(fixed?'「雨」「伞」「。」都收到了反馈':'问号下的「雨」被划掉了，开头没有反馈',fixed?sea:amber)
+}
+function adapter(rank) {
+  const c=violet
+  return label(330,22,'冻结原表　·　8 × 8',ink,352,21)+
+    cable(81,131,228,72,gray,4,false)+cable(430,72,565,131,gray,4,false)+
+    part('board',slab(232,44,195,55,glass,10)+times(8,i=>times(8,j=>box(246+i*21,52+j*5,17,4,'#a3c3ec',1))))+
+    cable(81,140,191,183,c)+cable(468,183,565,140,c)+
+    key(50,135,'输入',72,52,blue,white,21)+key(603,135,'相加',77,54,sea,white,21)+
+    tap(rank===2?2:rank===4?1:0,
+      many(['A','B'],(ch,i)=>{
+        const x=233+194*i
+        return label(x,129,ch+(i?' 展开':' 压缩'),ink,143,19)+
+          slab(x-37,148,74,76,ceramic,11)+
+          times(8,j=>times(rank,k=>box(x-30+(i?k*60/rank:j*7.6),156+(i?j*7.6:k*60/rank),
+            i?60/rank-2:6,i?6:60/rank-2,c,1)))
+      })+
+      times(rank,i=>part('lane'+i,cable(276,186+(i-(rank-1)/2)*16,383,186+(i-(rank-1)/2)*16,c,6))))+
+    caption('只训练紫色旁路　·　8 × '+rank+' + '+rank+' × 8 = '+rank*16+' 个参数',c)
 }
 function pair(style) {
-  return title('杭州　·　预报有雨，仍有不确定性')+many(options,(s,i)=>{
-    const selected=i===style, y=94+85*i
-    return tag(65,y,70,selected?'✓':'·',selected?W:M,selected?S:L)+
-      tag(318,y,395,s,selected?S:M,selected?P:L,60,25)+tag(592,y,89,selected?2:1,U,B)
-  })+foot('被选中的回答，偏好概率 '+pct(softmax([2,1])[0]))
+  return deck(amber)+weather(105,103,1.1)+label(112,191,'预报有雨',blue,170,21)+
+    label(399,28,'选一个你想鼓励的回答',ink,436,21)+many(options,(s,i)=>{
+      const selected=i===style,y=90+87*i
+      return tap(i,part('answer'+i,key(390,y,s,355,62,selected?sea:ceramic,selected?white:ink,23))+
+        key(606,y,selected?'✓':'·',56,49,selected?sea:ceramic,selected?white:gray))
+    })
 }
-
 export function preference(squeeze) {
   const [a,b]=squeeze?[.36,.06]:[.5,.2]
   const margin=Math.log(a/.4)-Math.log(b/.3)
   return {a,b,margin,loss:Math.log1p(Math.exp(-margin))}
 }
-function odds(squeeze) {
+function odds(squeeze,style) {
   const {a,b,margin}=preference(squeeze)
-  return title('同一道题　·　绿色是你选中的回答')+
+  return part('answer'+style,key(330,35,options[style],336,50,sea,white,22))+
     many([[.4,.3],[a,b]],([x,y],i)=>{
-      let offset=100
-      const top=66+95*i
-      return label(51,top+20,i?'现在':'原来',M,86)+
+      let offset=107
+      const top=83+84*i
+      return label(55,top+16,i?'现在':'原来',gray,86,21)+
         many([x,y,1-x-y],(v,j)=>{
-          const xx=offset
-          offset+=540*v
-          return box(xx,top,540*v-2,37,[S,A,C][j],5)+label(xx+270*v,top+59,pct(v),[S,A,M][j],540*v+15,21)
+          const left=offset
+          offset+=529*v
+          return part('ratio'+i+j,slab(left,top,529*v-2,31,[sea,amber,'#93a6c1'][j],5,4),true)+
+            label(left+264.5*v,top+56,pct(v),[sea,amber,gray][j],529*v+10,20)
         })
-    })+foot('相对分差　0 → '+fix(margin)+'　·　灰色是其他回答')
+    })+caption('相对分差　0 → '+fix(margin)+'　·　灰色是其他回答')
 }
 const answers=['带伞','不用','待查']
 function tests(kind,unknown) {
   const count=unknown?3:2
-  const input=['有雨','无雨','缺预报']
-  const actual=[0,kind?0:1,kind?0:2]
-  return title('同一个问题　·　只替换预报')+times(count,i=>{
-    const x=330+(i-(count-1)/2)*208,ok=actual[i]===i
-    return tag(x,85,178,input[i],U,B)+arrow(x,118,x,153,C,3)+tag(x,187,178,answers[actual[i]]+(ok?'　✓':'　×'),ok?S:A,ok?P:F)
-  })+foot('逐题核对　·　通过 '+(kind?1:count)+' / '+count)
+  const input=['有雨','无雨','缺预报'],actual=[0,kind?0:1,kind?0:2]
+  return deck(amber)+times(count,i=>{
+    const x=330+(i-(count-1)/2)*208,ok=actual[i]===i,c=ok?sea:amber
+    return part('quiz'+i,slab(x-90,10,180,208,ceramic,19)+
+      label(x,35,input[i],ink,143,21)+
+      (i===2?label(x,92,'?',gray,99,35):weather(x-(i?20:0),i?105:85,.72,!i))+
+      ln(x-75,128,x+75,128,'#c0cfe6',2,'5 4')+
+      (actual[i]===0?parasol(x-56,172,.4):dot(x-56,172,15,c))+
+      label(x+13,172,answers[actual[i]],ink,77,23)+label(x+62,172,ok?'✓':'×',c,39,24))
+  })+box(246,242,168,27,'#dce6f7',10)+label(330,256,'通过 '+(kind?1:count)+' / '+count,ink,170,20)
 }
+
 export default function finetune({rank=0,style=0,squeeze=0,fixed=0}={}) {
   const r=[2,1,4][rank], n=16*r
   const p=preference(!squeeze)
   const ratio='以这对回答的参考概率 0.4、0.3 为基准。分差 = ln('+p.a+' / 0.4) − ln('+p.b+' / 0.3) = '+fix(p.margin)+'。β 取 1，DPO 损失从 ln 2 降到 '+fix(p.loss)+'。这是两组教学分布，未实际运行微调。'
   return [
     [f('向模型提问','我问「带伞吗」，它写起了西湖的春天','模型读过很多游记。看到一句问题，它继续写起了后文。',intro(),
-      '先给它看一段合格对话，标出从哪里开始才轮到它回答。','预训练和监督微调都可以做下一词预测。示范的输入形式、角色边界和参与计分的位置会改变模型学到的行为。',{night:true,
+      '先给它看一段合格对话，标出从哪里开始才轮到它回答。','预训练和监督微调都可以做下一词预测。示范的输入形式、角色边界和参与计分的位置会改变模型学到的行为。',{
       note:note('告诉模型轮到谁说话', '读过很多游记的模型会接着写游记。给它看一段有角色标记的示范，指出哪些字是助手该写的。', '同一个问题的两种下文',
         [['用户','带伞吗'],['续写','西湖的春天…'],['示范','预报有雨，带伞']], '监督微调也在猜下一个词。关键在于示范如何排版、哪些位置的预测会得到反馈。')})],
-    [f('标出回答范围','只教它写回答，却漏掉了第一个字','缩短成「雨天带？雨伞。」上排是已读的字，下排是要猜的字。先把前四列都遮掉。',experiment('sft',1),
+    [f('标出回答范围','只教它写回答，却漏掉了第一个字','缩短成「雨天带？雨伞。」上排是已读的字，下排是要猜的字。先划掉前四个目标。',grading(false),
       '问号那一列本该预测「雨」。遮掉它，模型就少学了怎样开头。','输入和下一词标签已错开一格。把前 4 个目标忽略，剩下的只有「伞。」。',{step:2,
       note:note('问号也要参加预测', '上一行已经读完问号，下一行正好要猜「雨」。把这一列也遮掉，模型就收不到回答开头的反馈。', '错开一格后竖着读',
         [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','跳过','✓','✓']], '遮罩决定哪些目标计入损失。题目仍然提供上下文，模型可以读到它。')}),
-     f('补回问号这一列','从问号后面开始作答','现在只遮掉前三个预测目标。竖着看，问号下方的「雨」恢复计分了。',experiment('sft',2),
+     f('补回问号这一列','从问号后面开始作答','现在只划掉前三个预测目标。竖着看，问号下方的「雨」恢复计分了。',grading(true),
       '回答的三个字都有了反馈。接下来要决定，把这份反馈用在哪些参数上。','这里外部已完成移位。提示长度 P = 4，只忽略开头 P − 1 = 3 个目标位置。若训练框架内部移位，则在原序列上遮住提示部分。',{step:3,
       note:note('沿着标签找边界', '题目有四个字，标签已向左移了一格。跳过前三个目标就够了，让问号负责预测回答的第一个字。', '保留回答的三个目标',
         [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','✓','✓','✓']], '若框架内部负责移位，就在原序列上遮住全部题目。先确认谁做移位，避免多移一次。')})],
-    [f('接一条可训练的旁路','教它一种新答法，要改动整个模型吗？','冻结原来的 8 × 8 权重。让输入走一条先压窄、再展开的旁路，结果加回主路。',experiment('lora',[2,1,3][rank]),
+    [f('接一条可训练的旁路','教它一种新答法，要改动整个模型吗？','冻结原来的 8 × 8 权重。让输入走一条先压窄、再展开的旁路，结果加回主路。',adapter(r),
       '你选的旁路宽度是 '+r+'，要训练 '+n+' 个数。'+(n===64?'这次和直接改原表一样多。':'原来那 64 个数保持不动。'),
       '这条低秩旁路叫 LoRA。A 的形状是 '+r+' × 8，B 是 8 × '+r+'。共 2 × 8 × '+r+' = '+n+' 个数。旁路最多能表达 '+r+' 个独立方向，参数量不代表回答质量。',
       {choice:choose('rank','旁路宽度','宽 2','宽 1','宽 4'),step:[3,2,4][rank],
       note:note('旁路有多窄', '原来的 8 × 8 权重保持固定。让输入先经过一张窄表，再通过另一张表回到八维，把结果加回去。', 'LoRA 旁路宽度 '+r,
         [['压缩表 A',r+' × 8'],['展开表 B','8 × '+r],['待训练',n+' / 64']], n===64?'两张窄表加起来也有 64 个数了。这里增大宽度已经省不下参数。':'两张表一共训练 '+n+' 个数，最多表示 '+r+' 个独立方向。试试调宽旁路。')})],
-    [f('比较两个回答','两份回答都通顺，哪份更值得学？','旁路要训练 '+n+' 个数。现在给它挑示范，比较有依据和语气肯定的两种答法。',pair(style),
+    [f('比较两个回答','两份回答都通顺，哪份更值得学？','旁路要训练 '+n+' 个数。点一下回答，决定它该模仿哪一种说法。',pair(style),
       style?'你更喜欢肯定的语气。预报有不确定性，训练也可能把过分自信一起学进去。':'你选了标明预报依据的回答。接下来把它标成偏好对里的胜者。',
       '给胜者打 2 分、另一份打 1 分，用 σ(2 − 1) 得到 73.1% 的成对胜率。它描述偏好强度。下一步直接用偏好对演示 DPO，不需要把这个奖励分塞进损失。',
       {choice:choose('style','鼓励哪种答法','说明依据','语气肯定'),
       note:note('给一对回答排顺序', '把你选中的回答放在前面，形成一条偏好记录。它会告诉训练程序，在同一个问题下更喜欢哪种说法。', '这次的偏好对',
         [['胜者',style?'语气肯定':'说明依据'],['模拟评分','2 对 1'],['成对胜率','73.1%']], '用 sigmoid 把一分的差距换成胜率。下一步用 DPO 直接学习这对回答的相对偏好。')})],
-    [f('检查训练结果','分差涨了，被选中的回答就会更多吗？','你选的是「'+options[style]+'」橙色是另一份回答。比较上下两条的绿色长度。',odds(!squeeze),
+    [f('检查训练结果','分差涨了，被选中的回答就会更多吗？','你选的是「'+options[style]+'」橙色是另一份回答。比较上下两条的绿色长度。',odds(!squeeze,style),
       squeeze?'绿色涨到了 50%。这一次，分差和选中回答的概率同向变化。':'绿色从 40% 降到 36%，橙色降得更快。分差好看了，绿色却没有变多。',ratio,
       {trace:[['时刻','首选','另一份','损失'],['原来','40%','30%',fix(Math.log(2))],['现在',pct(p.a),pct(p.b),fix(p.loss)]],choice:choose('squeeze','对比分布','两者都下降','只抬高首选'),step:squeeze?2:3,
       note:note('分差和概率一起看', '先和参考模型比较，再看两份回答之间的相对变化。落选回答下降得更快，胜者的相对优势也会变大。', '示例概率的变化',

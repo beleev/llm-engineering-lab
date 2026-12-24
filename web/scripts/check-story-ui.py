@@ -32,6 +32,7 @@ WALK = """() => {
     check(++steps<=30 && $('#guide').dataset.mode==='story','主线意外进入实验')
     acts.add($('#guide').dataset.act)
     layout()
+    check(!$('#sketch').getAnimations({subtree:true}).length, '减少动态效果时应直接显示静态结果')
     const options = all('#control button')
     if (options.length) {
       for (const i of options.keys()) {
@@ -40,6 +41,9 @@ WALK = """() => {
         check(location.hash===hash,'选条件不应翻页')
       }
       $('#control button').click()
+    }
+    for (const target of all('#sketch [data-tap]')) {
+      check(options[target.dataset.tap], '画面没有对应的操作')
     }
     const snapshot = $('#sketch').innerHTML
     $('#calc').click()
@@ -138,7 +142,7 @@ def check_basic_layout(page, base):
     expect(note).to_have_attribute('data-step', '2')
     expect(frame).to_be_in_viewport(ratio=.95)
     page.set_viewport_size({'width':1280,'height':800})
-    for step in range(2, 16):
+    for step in range(2, 19):
         if step > 2:
             inline.locator('#next').click()
         expect(note).to_have_attribute('data-step', str(step))
@@ -151,19 +155,26 @@ def check_basic_layout(page, base):
             expect(note).to_have_attribute('data-step', '4')
             check_alignment()
             toggle.click()
-            expect(inline.locator('#counter')).to_have_text('第 4 / 15 步')
+            expect(inline.locator('#counter')).to_have_text('第 4 / 18 步')
+            expect(note).to_contain_text('查询 Q')
+        if step == 5:
             expect(note).to_contain_text('35.4%')
+        if step == 6:
+            inline.get_by_role('button', name='第 2 列').click()
+            expect(note).to_contain_text('−0.088')
         if step == 7:
+            expect(note).to_contain_text('−0.239')
+        if step == 10:
             expect(note).to_contain_text('−0.214')
-        if step == 11:
+        if step == 14:
             inline.get_by_role('button', name='5 次', exact=True).click()
             expect(note).to_contain_text('第 5 次练习')
     expect(note).to_contain_text('hlllo')
     page.get_by_role('radio', name='连续阅读').check()
-    expect(note).to_have_count(15)
+    expect(note).to_have_count(18)
     expect(note.last).to_be_in_viewport()
     note.nth(3).evaluate('el => el.parentElement.scrollTop = el.offsetTop')
-    expect(inline.locator('#counter')).to_have_text('第 4 / 15 步')
+    expect(inline.locator('#counter')).to_have_text('第 4 / 18 步')
     page.get_by_role('radio', name='本步讲解').check()
     expect(note).to_have_attribute('data-step', '4')
     page.locator('.training-bar a').click()
@@ -171,12 +182,12 @@ def check_basic_layout(page, base):
     page.locator('.tour-bar button').click()
     expect(note).to_have_attribute('data-step', '4')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、15 步讲解、算例联动与三种阅读方式', flush=True)
+    print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、18 步讲解、算例联动与三种阅读方式', flush=True)
 
 
 def check_stage_notes(page, base):
     """每个阶段使用同一套阅读方式。默认每步只展示当前算例。"""
-    for stage, count in zip(STAGES[1:], (9, 11, 9, 13, 11)):
+    for stage, count in zip(STAGES[1:], (9, 14, 9, 13, 11)):
         page.goto('about:blank')
         page.goto(base + stage)
         page.set_viewport_size({'width':1366, 'height':768})
@@ -211,7 +222,7 @@ def check_reading(page, base):
     reader = page.locator('.training-tour .tour-reader')
     active = reader.locator('section[aria-current]')
     inline = page.frame_locator('iframe[data-inline]')
-    for stage, count, acts in zip(STAGES, (15, 9, 11, 9, 13, 11), (6, 7, 8, 7, 8, 8)):
+    for stage, count, acts in zip(STAGES, (18, 9, 14, 9, 13, 11), (6, 7, 8, 7, 8, 8)):
         page.goto('about:blank')
         page.goto(base + stage)
         expect(page.locator('.page-title + .chapter-intro')).to_have_count(1)
@@ -292,7 +303,47 @@ def check_reading(page, base):
     page.locator('.tour-bar button').click()
     expect(active).to_have_attribute('data-act', '5')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 44 幕、68 步正文双向定位、代码、原文链接、同步开关、展开与手机布局', flush=True)
+    print('PASS 44 幕、74 步正文双向定位、代码、原文链接、同步开关、展开与手机布局', flush=True)
+
+
+def check_actions(page, base):
+    """普通动效下直接点道具，选择无需依赖过渡完成或自动翻页。"""
+    page.emulate_media(reduced_motion='no-preference')
+    page.goto(base+'models')
+    expect(page.locator('.stage-overview .page-title span')).to_have_text('2.0')
+    page.locator('.page-enter-active').wait_for(state='detached')
+    player = page.frame_locator('iframe[data-inline]')
+    player.locator('#directory').click()
+    player.locator('#routes [data-act="3"]').click()
+    expect(player.locator('#guide')).to_have_attribute('data-act','3')
+    player.locator('[data-tap="1"]').click()
+    expect(player.get_by_role('button', name='冷饮杯上')).to_have_attribute('aria-pressed', 'true')
+    player.locator('#next').click()
+    player.locator('#next').click()
+    expect(player.locator('#takeaway')).to_contain_text('看不出下雨')
+
+    page.goto(base+'agent')
+    expect(page.locator('.stage-overview .page-title span')).to_have_text('6.0')
+    page.locator('.page-enter-active').wait_for(state='detached')
+    player.locator('#directory').click()
+    player.locator('#routes [data-act="5"]').click()
+    # 上一个用例拒绝过模拟写入，重进阶段会保留选择。
+    player.get_by_role('button', name='仅同意这一次').click()
+    player.locator('#next').click()
+    player.locator('#next').click()
+    expect(player.locator('#sketch')).to_contain_text('?')
+    player.locator('[data-tap="2"]').click()
+    expect(player.locator('#sketch')).to_contain_text('#7　记得带伞')
+    player.locator('#next').click()
+    expect(player.locator('[data-choice][aria-pressed=true]')).to_have_count(0)
+    player.get_by_role('button', name='换成 #8').click()
+    expect(player.locator('#sketch')).to_contain_text('共 2 条')
+    player.get_by_role('button', name='沿用 #7').click()
+    expect(player.locator('#sketch')).to_contain_text('共 1 条')
+    player.locator('#next').click()
+    expect(player.locator('#sketch')).to_contain_text('只响了一次')
+    page.emulate_media(reduced_motion='reduce')
+    print('PASS 图中点选、跨幕保留条件、断线后换号和同号重试', flush=True)
 
 
 def check_loading(page, base):
@@ -409,6 +460,7 @@ def run(args):
         for _ in range(3):
             inline.locator('#next').click()
         expect(inline.locator('#takeaway')).to_contain_text('没有设置提醒')
+        check_actions(page, base)
         check_loading(page, base)
         browser.close()
         assert not errors, errors

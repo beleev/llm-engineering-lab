@@ -2,13 +2,17 @@ import { lesson as Lsn, exp as E, N, M, S, P, A, F, U, B,
   L, C, W, V, R, D, colors, tints, box, ln, dot, arrow, times, many, sum, pct, fix, label, title, foot, tag, grid, rows, linechart, routes } from './ink.js'
 import { book,trainArt } from './covers.js'
 
-function pipeline(i) {
+export function pipelineSteps(i) {
   // 2 个物理阶段，单位时长的 F/B。正数是前向，负数是反向。
   const [top,bottom]=[
     [[1,2,3,4,0,0,-4,-3,-2,-1],[0,1,2,3,4,-4,-3,-2,-1,0]],
     [[1,2,0,-1,3,-2,4,-3,0,-4],[0,1,-1,2,-2,3,-3,4,-4,0]],
     [[1,2,0,-1,3,-2,4,-3,5,-4,6,-5,0,-6],[0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,0]],
   ][i]
+  return [top,bottom]
+}
+function pipeline(i) {
+  const [top,bottom]=pipelineSteps(i)
   const lane=(s,arr)=>[s,arr.map(n=>n?Math.abs(n):'·'),j=>arr[j]>0?0:arr[j]<0?1:-1]
   let active=0
   const live=top.map(x=>active+=Math.sign(x)), peak=Math.max(...live)

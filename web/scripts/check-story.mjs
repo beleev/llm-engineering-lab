@@ -7,7 +7,7 @@ import { sequence } from '../tours/story/frames.js'
 import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data/tourReading.js'
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
 import { readClues } from '../tours/story/models.js'
-import { combine,restore } from '../tours/story/train.js'
+import { combine,restore,memorySizes } from '../tours/story/train.js'
 import { preference } from '../tours/story/finetune.js'
 import { recover } from '../tours/story/agent.js'
 
@@ -58,6 +58,8 @@ for (const [i,tour] of tours.entries()) {
       const key=id+' / '+f.act+' / '+f.part
       assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
       assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
+      const ids = [...f.picture.matchAll(/data-prop="([^"]+)"/g)].map(m=>m[1])
+      assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
       assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
       assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
       const scene=f.labs[0],step=f.step??1
@@ -109,6 +111,7 @@ assert.match(basic({training:1}).flat().at(-1).result,/hlllo/)
 assert.equal(readClues(false,false).answer,'记得带伞')
 assert.equal(readClues(true,false).answer,'看不出下雨')
 assert.equal(readClues(true,true).answer,'14:20 出发')
+assert.deepEqual([0,1,2,3].map(n=>memorySizes(n).reduce((x,y)=>x+y,0)),[112,49,38.5,28])
 assert.equal(combine(false),2)
 assert.equal(combine(true),2.5)
 assert.deepEqual(restore(4),{saved:8,lost:3,cost:5})

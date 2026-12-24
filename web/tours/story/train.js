@@ -1,56 +1,101 @@
 import {frame as f, choose, note} from './frames.js'
-import book from '../course/train.js'
-import { N,M,S,P,A,F,U,L,C,W,V, box,ln,tag,label,times,many,wire,title,foot,
-  rows,colors,tints,mint,pale,gold,ice,sky,pct,sum } from './art.js'
+import {pipelineSteps} from '../course/train.js'
+import {pct,sum} from '../course/ink.js'
+import {ink,gray,blue,sea,violet,white,orange,amber,ceramic,glass,rim,palette,local,
+  part,tap,key,deck,cable,shadow,slab,box,dot,path,ln,label,times,many,caption} from './art.js'
 
-// 复用技术章里的排程和校验例子，点开实验时仍停在同一个条件。
-const diagram=(id,i)=>book.lessons['train-'+id].runs[0].draw(i)[0]
+function fan(x,y,r) {
+  return dot(x,y,r,glass,'#a6bde2',1.6)+
+    times(7,i=>'<g transform="rotate('+i*360/7+' '+x+' '+y+')">'+
+      local(x,y,r/20,path('M0 0Q-16 -9 -4 -17Q6 -18 0 0','#849fca',1,'','#7391ba'))+'</g>')+
+    dot(x,y,r*.24,rim)
+}
+function rack(x,y,s,id) {
+  return part('gpu'+id,local(x,y,s,shadow(0,78,82,12)+slab(-56,-83,112,156,glass,12,8)+
+    times(4,j=>slab(-47,-73+35*j,94,28,'#36537b',5,4)+fan(-28,-59+35*j,10)+
+      times(4,k=>ln(-7+k*7,-65+35*j,-7+k*7,-54+35*j,'#a8bfdc',3))+
+      dot(34,-59+35*j,3,j===2?orange:'#67e8c4'))))
+}
 function copies() {
-  return times(8,j=>{
-    const x=54+43*j,y=30+7*j
-    return box(x,y,165,166,ice,11,sky,2)+box(x+14,y+16,15,26,sky,4)+
-      times(4,k=>ln(x+17,y+69+k*23,x+139,y+69+k*23,pale,4))
-  })+label(442,108,'西湖游记',pale,115,24)+tag(592,154,99,'× 8',gold,ice,64,32)+
-    label(330,265,'八个网址　·　同一段文字',mint)
+  return deck(violet)+rack(375,148,.81,0)+rack(474,130,.94,1)+rack(576,148,.81,2)+
+    times(8,i=>part('copy'+i,slab(29+i*14,21+i*8,163,140,ceramic,10,5)+
+      ln(42+i*14,33+i*8,42+i*14,145+i*8,blue,4)))+
+    label(213,110,'西湖游记',ink,142,24)+times(3,i=>ln(158,139+i*15,261-i*16,139+i*15,'#a4b4ca',5))+
+    key(244,200,'× 8',86,41,blue,white,24)+label(474,21,'训练机房',violet,173,22)
 }
 function packing(done) {
   const lines=done?['AAAAAADD','BBBBBCCC']:['AAAAAA','BBBBB','CCC','DD']
-  return title('每行 8 格　·　不同颜色代表不同文章')+
-    many(lines,(word,i)=>{
-      const y=done?98+i*86:73+i*44
-      return label(71,y,'第 '+(i+1)+' 行',M,104,22)+
-        times(8,j=>{
-          const k='ABCD'.indexOf(word[j])
-          return box(131+j*62,y-18,57,36,k<0?L:colors[k],6)
-        })+(done?ln(129+(6-i)*62,y-28,129+(6-i)*62,y+28,N,3):'')
-    })+foot('16 个有效位置 ÷ '+8*lines.length+' 个计算位置 = '+pct(2/lines.length))
+  return label(334,24,'一行放 8 格　·　同色来自同一篇游记',ink,611,21)+
+    slab(26,48,608,180,glass,21)+many(lines,(word,i)=>{
+      const y=done?94+i*82:74+i*42
+      return label(88,y,'第 '+(i+1)+' 行',white,95,19)+times(8,j=>{
+        const k='ABCD'.indexOf(word[j]),x=147+j*59
+        if(k<0) return box(x,y-15,54,30,'#8497b0',6)
+        const id=word[j]+(j-word.indexOf(word[j]))
+        return part('article'+id,slab(x,y-15,54,30,palette[k],6,4)+label(x+27,y,word[j],white,42,19))
+      })+(done?ln(144+(6-i)*59,y-25,144+(6-i)*59,y+25,'#ffc35b',3):'')
+    })+caption('16 个有效位置 ÷ '+8*lines.length+' 个计算位置 = '+pct(2/lines.length))
 }
-const states=[14,14,84]
-function memory(n) {
-  const sizes=states.map((size,j)=>j>=3-n?size/4:size)
-  const total=sum(sizes)
-  return many(['权重','梯度','主权重与动量'],(name,i)=>tag(106+222*i,31,205,name+' '+sizes[i],colors[i],tints[i],45,21))+
-    times(4,i=>{
-      let x=103
-      const y=73+i*42
-      return label(47,y+15,'卡 '+(i+1),M,80,20)+box(x,y,405,30,L,6)+
-        many(sizes,(v,j)=>{
-          const width=v*3.6
-          x+=width
-          return box(x-width,y,width,30,colors[j],4)
-        })+label(580,y+14,total+' GB',total>40?A:S,133,23)
-    })+ln(247,62,247,236,N,2.5,'4 5')+foot('虚线是每卡 40 GB 的容量　·　'+(total>40?'超出 '+(total-40):'还剩 '+(40-total))+' GB')
+// 显存条共用刻度，40 GB 的红线固定不动。常驻状态与临时汇集的层分开画。
+export const memorySizes=n=>[14,14,84].map((v,i)=>i>=3-n?v/4:v)
+function memory(n,single=false) {
+  const sizes=memorySizes(n), total=sum(sizes)
+  const scale=3.44,limit=131+40*scale
+  return many(['权重','梯度','主权重与动量'],(name,i)=>{
+    const x=[48,224,415][i]
+    return dot(x,22,8,palette[i])+label(x+[70,70,114][i],22,name+' '+sizes[i],palette[i],i===2?214:117,20)
+  })+times(single?1:4,i=>{
+    const y=single?137:65+i*48
+    let x=131
+    return part('gpu'+i,slab(16,y-21,628,42,glass,9,4)+fan(45,y,17)+label(93,y,'卡 '+(i+1),white,60,18)+
+      box(131,y-13,389,26,'#7085a1',4))+
+      many(sizes,(v,k)=>{
+        const width=v*scale
+        x+=width
+        return part('bytes'+i+k,slab(x-width,y-13,width,24,palette[k],3,2),true)
+      })+dot(545,y,5,total>40?orange:'#5aebc7')+label(593,y,total+' GB',white,88,19)
+  })+ln(limit,single?91:39,limit,single?185:238,'#f85c42',3,'5 4')+
+    (single?label(330,65,'训练要同时放下这三份数据',gray,508,21)+label(330,203,'14 + 14 + 84 = 112 GB',ink,451,23):'')+
+    caption('红线是每卡 40 GB　·　'+(total>40?'超出 '+(total-40):'还剩 '+(40-total))+' GB',total>40?amber:sea)
+}
+function gather(release) {
+  return label(124,24,'四卡各存一片',ink,234,21)+label(480,24,'卡 1 的临时空间',ink,282,21)+
+    many(palette,(c,i)=>{
+      const y=64+i*49
+      return part('gpu'+i,slab(30,y-21,187,42,glass,10,4)+fan(57,y,16)+label(104,y,'卡 '+(i+1),white,66,19)+
+        slab(154,y-12,48,24,c,5,3))+
+        (release?'':cable(217,y,360,98+32*i,c,4))
+    })+tap(1-release,slab(366,48,236,192,ceramic,21)+
+      many(palette,(c,i)=>part('piece'+i,slab(394,85+i*32,179,27,release?'#c8d5e9':c,6,3)))+
+      label(484,65,release?'已释放':'当前层',release?gray:blue,200,18))+
+    caption(release?'常驻分片还在　·　下一层按需再取':'保留本地一片，从另外三张卡取回三片',sea)
 }
 const counts=[2,6,2,6],grads=[1,3,1,3]
 export const combine=weighted=>weighted ? sum(grads.map((v,i)=>v*counts[i]))/sum(counts) : sum(grads)/4
-function reduction(weighted) {
-  return title('四张卡处理的有效位置不一样多')+
-    many(counts,(count,i)=>{
-      const y=68+i*48
-      return label(54,y,'卡 '+(i+1),M,88,20)+times(count,j=>tag(118+44*j,y,38,grads[i],colors[i],tints[i],36,21))+
-        wire(389,y,501,144,colors[i],weighted?count*1.6:5)
-    })+tag(568,143,121,combine(weighted),W,weighted?S:A,64,32)+
-    foot(weighted?'每个有效位置算一票':'每张卡只报自己的均值，四张卡各算一票')
+function reduction(weighted,compare=false) {
+  const value=combine(weighted)
+  return label(226,25,'每个格子是一份建议',ink,392,22)+label(556,25,'合并结果',ink,151,21)+
+    many(counts,(n,i)=>{
+      const y=72+i*49
+      return part('gpu'+i,slab(14,y-20,118,40,glass,10,4)+fan(36,y,15)+label(87,y,'卡 '+(i+1),white,70,18))+
+        times(n,j=>key(165+41*j,y,grads[i],35,33,palette[i],white,19))+
+        cable(396,y,491,compare?93:143,palette[i],weighted?n*1.6:5)
+    })+part('mean',key(563,compare?93:143,value,126,69,weighted?sea:amber,white,32))+
+    (compare?label(564,159,'整批计算',ink,154,19)+key(563,202,combine(true),126,53,sea,white,28):'')+
+    caption(compare?'整批共 40 ÷ 16 = 2.5　·　'+(weighted?'两边吻合':'相差 0.5'):weighted?'按位置等权　·　16 票':'按卡等权　·　4 票')
+}
+function pipeline(order) {
+  const steps=pipelineSteps(1-order)
+  let active=0
+  const live=steps[0].map(v=>active+=Math.sign(v)), peak=Math.max(...live)
+  return label(330,22,'沿时间向右读　·　数字是小批编号',ink,611,21)+
+    many(steps,(line,i)=>{
+      const y=69+62*i
+      return part('gpu'+i,slab(12,y-25,635,50,glass,9,4)+fan(42,y,19)+label(94,y,'卡 '+(i+1),white,62,18))+
+        many(line,(v,k)=>part('batch'+i+'-'+(v||'idle'+k),key(161+k*50,y,v?Math.abs(v):'·',44,36,v>0?blue:v<0?sea:gray,white,21)))
+    })+label(70,202,'卡 1 暂存',gray,128,20)+
+    many(live,(v,i)=>times(v,k=>slab(140+i*50,217-12*k,41,9,v===peak?orange:'#99b0da',3,2)))+
+    caption('峰值 '+peak+' 份　·　每张卡仍空等 2 格')
 }
 export function restore(every) {
   const saved=Math.floor(11/every)*every
@@ -58,62 +103,75 @@ export function restore(every) {
 }
 function recovery(every) {
   const {saved,lost,cost}=restore(every)
-  return title('卡 3 掉线　·　第 11 步刚结束')+
+  return label(330,25,'第 11 步结束　·　卡 3 掉线',amber,570,22)+
+    part('gpu2',slab(17,52,629,83,glass,14,6)+fan(59,93,29))+
     times(11,i=>{
-      const x=45+i*57,checkpoint=(i+1)%every===0
-      return tag(x,104,50,i+1,i<saved?S:A,i<saved?P:F,54,23)+
-        (checkpoint?ln(x,135,x,158,U,3)+tag(x,181,49,'存',W,U,40,20):'')
-    })+foot('存了 '+saved/every+' 次　＋　重做 '+lost+' 步　＝　额外 '+cost+' 格时间')
+      const x=120+i*49,checkpoint=(i+1)%every===0
+      return key(x,93,i+1,42,49,i<saved?sea:amber,white,21)+
+        (checkpoint?ln(x,137,x,162,blue,3)+key(x,186,'存',47,41,blue,white,20):'')
+    })+caption('存了 '+saved/every+' 次　＋　重做 '+lost+' 步　＝　额外 '+cost+' 格时间')
 }
 function check(leak) {
   const n=leak?8:0
-  return title('原来 10 道新题里答对 6 道')+
-    times(10,i=>{
-      const x=65+i*59
-      return tag(x,96,50,i<6?'✓':'×',i<6?S:A,i<6?P:F)+
-        tag(x,172,50,i<n?'✓':'·',i<n?V:C,i<n?tints[2]:L)
-    })+foot('加进 '+n+' 道做过的原题　·　表面正确率 '+pct((6+n)/(10+n)))
+  return deck(violet)+rack(108,136,.94,0)+label(382,28,'没见过的题，答对 6 / 10',ink,452,21)+
+    times(10,i=>key(201+i*44,81,i<6?'✓':'×',39,46,i<6?sea:amber,white)+
+      (i<n?key(201+i*44,146,'✓',39,46,violet,white):''))+
+    label(393,205,'加入 '+n+' 道原题　·　总分 '+pct((6+n)/(10+n)),leak?violet:sea,414,22)
 }
 
-export default function train({vote=0,order=0,save=0,leak=0}={}) {
+export default function train({release=0,vote=0,order=0,save=0,leak=0}={}) {
   const every=[4,2,6][save],{saved,lost,cost}=restore(every)
   const value=combine(!vote)
   const merge='按每个有效位置等权，四张卡的和为 2 + 18 + 2 + 18 = 40，除以 16 得 2.5。按卡平均是 (1 + 3 + 1 + 3) ÷ 4 = 2。默认按卡平均时，可先按各卡有效位置数调整本地损失。'
   const restored='用第 '+saved+' 步的存档，补算 '+lost+' 步。'
   return [
     [f('收集杭州游记','一张显卡装不下，四张怎么一起训？','先清点训练材料。光是这篇西湖游记，就从不同网站收了八遍。',copies(),
-      '如果全部保留，模型会把同一段话练八遍。我们先去重。','对规范化后完全一致的文本只留一份。近似转载可以先按片段相似度筛出候选，再核对，避免误删不同的行程。',{night:true,
+      '如果全部保留，模型会把同一段话练八遍。我们先去重。','对规范化后完全一致的文本只留一份。近似转载可以先按片段相似度筛出候选，再核对，避免误删不同的行程。',{
       note:note('先数有几篇不同的游记', '同一篇游记被转载八次，按文件抽样就会反复抽到同一段话。先把重复的副本找出来。', '核对同一篇文章',
         [['收到','8 份'],['保留','1 份'],['移除','7 份']], '对完全相同的内容可以直接去重。两篇都提到西湖时，还要核对行程等细节，避免误删。')})],
     [f('只留一份游记','加上另外三篇，为什么有一半是空的？','四篇长度分别是 6、5、3、2。每篇单独占一行，灰格也要参与这一批的计算。',packing(false),
       '四篇合起来只有 16 格，却占了 32 格的位置。','这是按固定长度补齐、没有跳过填充计算的例子。有效率为 (6+5+3+2) ÷ 32 = 50%。',{
       note:note('灰格也占着位置', '每篇游记占一行，每行补齐到八格。灰格不提供学习目标，这次计算却仍为它们留了位置。', '四行一共 32 格',
         [['有效','6 + 5 + 3 + 2'],['补齐','32 − 16 = 16'],['利用率','16 ÷ 32 = 50%']], '同一批文字，换个排列就有机会把空位省下来。先找能凑成八格的两篇。')}),
-     f('让短文补空位','把长短游记拼成两行','6 格配 2 格，5 格配 3 格。深色竖线把两篇文章隔开。',packing(true),
+     f('让短文补空位','把长短游记拼成两行','6 格配 2 格，5 格配 3 格。橙色竖线把两篇文章隔开。',packing(true),
       '16 格全部用上了。行内相邻的两篇文章仍然不能互相提示。','这里保持文档独立。用分块因果遮罩隔开注意力，忽略跨边界的预测目标，按需重置位置。接下来用 16 个有效位置演示资源分配。',{step:3,
       note:note('同一行也要分清文章', '长文后面接一篇短文。两篇挨着存放，只让每个字读取自己那篇的前文。', '把四行装成两行',
         [['第一行','6 + 2 = 8'],['第二行','5 + 3 = 8'],['利用率','16 ÷ 16 = 100%']], '这叫序列打包。竖线处还要跳过跨篇预测，免得上一篇的结尾被拿来猜下一篇的开头。')})],
-    [f('装进一张显卡','14 GB 的模型，开训怎么要 112 GB？','就算数据收拾好了，40 GB 的卡也装不下整套训练状态。紫色这笔开销最大。',diagram('memory',0),
+    [f('装进一张显卡','14 GB 的模型，开训怎么要 112 GB？','就算数据收拾好了，40 GB 的卡也装不下整套训练状态。紫色这笔开销最大。',memory(0,true),
       '训练还要存梯度、精度更高的主权重，以及 Adam 用来记住更新方向和大小的两份记录。','70 亿参数，每个参数用 2 字节半精度权重、2 字节梯度、4 字节主权重、两份各 4 字节的 Adam 状态。合计 16 字节，按十进制是 112 GB。',{
       note:note('把每个参数的账算全', '70 亿个参数，半精度权重占 14 GB。训练时还得记下梯度、主权重和两份更新记录。', '按每个参数的字节数计算',
         [['权重和梯度','2 + 2'],['主权重和动量','4 + 4 + 4'],['合计','16 字节']], '70 亿乘 16 字节得到 112 GB。中间结果还没算进来，单张 40 GB 卡已经放不下。')})],
-    [f('先拆最大的那份','每张卡只管四分之一的更新记录','蓝色权重和绿色梯度暂时都保留完整副本，只分紫色部分。',memory(1),
+    [f('再接三张卡','四张显卡一共 160 GB，够放 112 GB 吗？','先让每张卡各读一批文章。沿着红线看，每张卡都拿到了一整套训练状态。',memory(0),
+      '算力可以分摊，四份相同的副本仍然各占 112 GB。先挑最大的紫色部分拆开。','只做数据并行时，每张卡都有独立的模型、梯度、优化器状态。只有把状态分片，才可能减少单卡占用。',{
+      note:note('卡数变了，副本也多了','把同一套模型复制到四张卡上。每张卡处理不同的输入，但更新用的三类数据都要在本地备齐。','每张卡都对照自己的上限',
+        [['每卡需要','112 GB'],['每卡容量','40 GB'],['超出','72 GB']],'加卡可以让不同数据同时计算。要让大模型放得下，还得改变训练状态的存放方式。')}),
+     f('先拆最大的那份','每张卡只管四分之一的更新记录','蓝色权重和绿色梯度暂时都保留完整副本，只分紫色部分。',memory(1),
       '84 GB 分成四份，每卡放 21 GB。加回其他两份，每卡还有 49 GB，依然装不下。','这种做法对应 ZeRO-1。进一步分梯度时，每卡常驻 14 + 3.5 + 21 = 38.5 GB。运行还需要额外空间。',{step:2,
       note:note('先把更新记录分开', '四张卡各保存一份权重和梯度。最大的 84 GB 更新状态分成四份，每张卡负责其中一份。', 'ZeRO 第一级的单卡用量',
         [['权重和梯度','14 + 14 GB'],['更新状态','84 ÷ 4 = 21 GB'],['合计','49 GB']], '比 40 GB 多出 9 GB。再把梯度分开，每张卡就少存 10.5 GB。')}),
-     f('再分梯度和权重','四张卡，合存一套训练状态','连蓝色和绿色也各自分成四份。看每张卡的色条有没有跨过虚线。',memory(3),
+     f('再拆绿色梯度','刚刚塞下，还有多少空间能用？','绿色的梯度也按四张卡拆分。蓝色权重仍是一份完整的副本。',memory(2),
+      '每卡常驻 38.5 GB，只剩 1.5 GB。计算时如果中间结果太大，仍可能放不下。','ZeRO-2 将梯度和优化器状态分片。各卡归约并留下自己的梯度片段，更新负责的参数，再交换更新后的权重。',{
+      step:3,note:note('分完梯度能省多少','每张卡只保留自己负责的那一段梯度。权重暂时不动，对比上一步绿条缩短了多少。','ZeRO 第二级的单卡用量',
+        [['权重','14 GB'],['梯度','14 ÷ 4 = 3.5 GB'],['更新状态','21 GB']],'三者相加为 38.5 GB。只算常驻状态已经能放下。把权重也分开，就能给中间结果多留出些空间。')}),
+     f('最后拆蓝色权重','四张卡，合存一套训练状态','把蓝色的权重也分成四份。看看每一行离红线还差多少。',memory(3),
       '每卡常驻 28 GB，留下 12 GB 给临时数据。真正计算某一层时，还得把这一层拼回来。','这对应 ZeRO-3。112 ÷ 4 = 28 GB，只算常驻训练状态。还须检查暂时聚合的层、通信缓冲和前向中间结果占用的峰值。',{step:4,
       note:note('合起来仍有完整模型', '把三类状态都均分到四张卡。需要某一层时，先从其他卡取回缺的权重，用完再释放。', 'ZeRO 第三级的单卡用量',
-        [['权重和梯度','3.5 + 3.5 GB'],['更新状态','21 GB'],['合计','28 GB']], '每张卡余下 12 GB。临时拼回的权重、通信缓冲和中间结果都要从这里分配。')})],
+        [['权重和梯度','3.5 + 3.5 GB'],['更新状态','21 GB'],['合计','28 GB']], '每张卡余下 12 GB。临时拼回的权重、通信缓冲和中间结果都要从这里分配。')}),
+     f('试算其中一层','每张卡只有四分之一，怎么计算完整的一层？','只看卡 1。把当前层的四片权重拼起来，算完后再释放临时副本。',gather(release),
+      release?'临时副本已释放，四张卡各自的常驻分片还在。':'卡 1 用自己的分片，再接收另外三片。节省常驻显存，需要付出传输和临时存储的代价。',
+      '这里只画卡 1 看到的当前层。all-gather 让每张卡拿齐该层权重。若前向用完即释放，反向需要此层时还要重新收集。',{
+      step:4,choice:choose('release','当前层的临时空间','拼齐这一层','算完释放'),
+      note:note('先收集，用完再释放','只取当前层的分片。每张卡都要拼齐这一层，画面只跟踪其中的一张。',release?'计算已经结束':'计算即将开始',
+        [['本地保留','1 片'],['本次从别卡取','3 片'],['临时完整层',release?'已释放':'1 层']],'如果每次都立即释放，反向计算时就要再取一次。这些通信和临时占用也要计入训练成本。')})],
     [f('分发同一批数据','四张卡各读一批，更新时听谁的？','四张卡分别读 2、6、2、6 个位置。每格里的数是对同一个参数的修改建议。',reduction(!vote),
       '合并得到 '+value+'。下一步把四张卡还原成一批，看看能不能对上。',merge,{trace:[['显卡','有效位置','局部均值','合并权重'],...counts.map((n,i)=>['卡 '+(i+1),n,grads[i],vote?'1/4':n+'/16'])],choice:choose('vote','各算一票的单位','按有效位置','按显卡'),
       note:note('一张卡该算几票', '四张卡各自算出平均建议。第二张卡读了六格，第一张卡只读两格，每格等权时第二张卡应占三倍权重。', vote?'每张卡各算一票':'每个有效位置各算一票',
         [['建议均值','1、3、1、3'],['票数',vote?'1、1、1、1':'2、6、2、6'],['合并结果',value]], '切换合并方法。把各卡均值乘以有效位置数，就能还原每张卡的建议总和。')}),
-     f('用整批复算','合并后，和单卡结果一致吗？','现在不分卡，把 16 份建议全部加起来，再除以 16。',rows('同一批样本，同一个参数',[['四卡合并',[value],()=>vote?3:1],['整批计算',[combine(true)],()=>1]],vote?'差了 0.5　·　改用总和除以总数':'两边都是 2.5'),
+     f('用整批复算','合并后，和单卡结果一致吗？','现在不分卡，把 16 份建议全部加起来，再除以 16。',reduction(!vote,true),
       vote?'直接平均让小批次的影响过大。把各卡总和相加后除以 16 就能修正。':'合并正确。各卡用一致的全局梯度更新自己负责的那部分参数。',merge,{step:3,
       note:note('用整批结果做校验', '把同一批数据交给一张卡。它看到十六个有效位置，建议之和是 40，平均值就是 2.5。', '同一个参数的两种算法',
         [['四卡合并',value],['整批计算',40/16],['相差',Math.abs(value-2.5)]], vote?'卡上样本数不等，直接平均各卡结果会偏向小批次。回上一步按有效位置试试。':'两种算法对上了。可以把合并出的梯度交给各卡更新对应参数。')})],
-    [f('沿时间看两段计算','把模型分成前后两段，为什么还有卡在等？','换个分工试验。只看相邻两段，蓝格做前向，绿格做反向，点是空等。',diagram('pipeline-schedules',1-order),
+    [f('沿时间看两段计算','把模型分成前后两段，为什么还有卡在等？','换个分工试验。只看相邻两段，蓝格做前向，绿格做反向，点是空等。',pipeline(order),
       order?'先积攒四份结果，之后才按相反顺序释放。':'前后向穿插，第一段最多只留两份结果。两段依然各有两格空等。','这里单独比较流水线并行。每段 10 个时间槽，8 个工作、2 个空等。前后向交替（1F1B）让在途激活峰值从 4 降到 2，气泡率仍是 20%。',
       {choice:choose('order','计算顺序','前后穿插','先做完前向'),step:2-order,
       note:note('等空位和存结果是两笔账', '每做一次前向，先保留一份结果，等反向用完才能释放。看蓝格和绿格在时间上隔了多远。', '第一段计算的时间线',

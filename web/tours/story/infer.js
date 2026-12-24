@@ -1,40 +1,69 @@
 import { frame as f, choose, note } from './frames.js'
 import { ming, xia, admission, replay, reusable, schedule } from './server.js'
-import { M,S,P,A,F,U,B,L,C,V, colors,tints, box,dot,ln,arrow,tag,label,times,many,
-  title,foot,strip,rows,avatar,mail,ice,pale,sky,gold,mint } from './art.js'
+import { ink,gray,blue,sea,violet,amber,white,ceramic,glass,palette,part,tap,local,
+  key,deck,robot,chip,cable,shadow,slab,box,dot,path,ln,label,times,many,caption } from './art.js'
 
 const names=['小明','小红','小李','小夏']
+function person(id,x,y,s=1) {
+  const c=palette[id]
+  return part('person'+id,local(x,y,s,shadow(0,31,43,9)+
+    path('M-28 25 Q-29 -1 0 -1 Q29 -1 28 25 Q0 36 -28 25Z','none',0,'',c)+
+    dot(0,-12,19,'#ffcb97','#fff9',2)+
+    path('M-19 -13 Q-24 -38 2 -34 Q24 -31 19 -11 Q8 -14 4 -24 Q-10 -13 -19 -13Z','none',0,'',ink)+
+    dot(-7,-11,2.4,ink)+dot(7,-11,2.4,ink)+path('M-4 -4q4 3 8 0',ink,1.6)+ln(-8,13,8,13,white,3)))
+}
 function opening() {
-  return avatar(64,68,U)+mail(120,68,405,ming.join('')+'？',pale,ice)+
-    arrow(402,114,402,151,sky)+tag(402,195,350,'正在读入问题…',mint,'#184655',58)+
-    times(9,i=>box(122+i*45,255,38,11,i<5?mint:ice,5))+
-    label(604,71,'9 格',gold,98)
+  return deck(violet)+person(0,73,54,.91)+key(286,53,ming.join('')+'？',346,54,blue,white,23)+
+    person(1,90,165,.87)+person(2,182,165,.87)+
+    label(90,219,'小红',sea,91,19)+label(182,219,'小李',violet,91,19)+
+    cable(291,89,330,137,blue)+chip(396,153,.83,violet)+robot(561,159,.79)+
+    label(555,52,'等首字',ink,128,21)+times(9,i=>part('token'+i,slab(255+i*31,218,25,10,i<5?violet:'#bfd0e3',4,2)))
 }
 function reply(cache,decode) {
   const tokens=decode?[...ming,'有']:ming
-  return title(decode?'把「有」接回去，才能预测「雨」':'第一次把整句送进模型')+
-    strip(90,tokens,j=>j===9?1:cache?0:3)+
-    times(tokens.length,i=>{
-      const x=24+612*(i+.5)/tokens.length
-      const old=cache&&i<9
-      return ln(x,117,x,148,old?C:S,3)+tag(x,169,48,old?'读':'算',old?U:S,old?B:P,37,20)
-    })+arrow(292,192,292,249,S)+tag(386,247,136,decode?'有 雨':'有',S,P,51,28)
+  return deck(violet)+many(tokens,(word,i)=>{
+    const x=51+i*62,old=cache&&i<9,c=old?blue:i===9?sea:amber
+    return part('token'+i,key(x,35,word,54,48,c,white,22))+
+      ln(x,66,x,85,c,3)+key(x,106,old?'读':'算',46,35,ceramic,c,20)
+  })+chip(137,184,.57,violet)+
+    label(325,186,cache?'读 9 格，算 1 格':'计算 '+tokens.length+' 格',ink,225,22)+
+    cable(434,184,477,184,sea)+part('answer',key(546,184,decode?'有 雨':'有',122,52,sea,white,26))
 }
-function rack(pool,note) {
+// 同一页框和物理地址保持原位。双人读取时才出现橙色下沿。
+function rack(pool,note,inspect=false) {
   const {size,slots,tables,left}=pool
-  const active=[...tables.keys()]
-  return many(active,(id,i)=>{
-    const x=75+170*i
-    return dot(x-49,25,9,colors[id])+label(x+14,25,names[id]+' '+tables.get(id).length*size,colors[id],127,22)
-  })+label(592,25,'空 '+left,M,107,22)+
+  const fixed=size===16
+  const positions=[79,219,359,499]
+  return many(names,(name,id)=>{
+    const allocated=tables.get(id),x=positions[id]
+    if(!allocated && !(fixed&&id===2)) return ''
+    const guest=person(id,x-43,31,.63)+label(x+20,32,name+' '+(allocated?allocated.length*size:'等'),palette[id],89,19)
+    return fixed&&id===2?tap(1,guest):guest
+  })+label(601,31,'空 '+left,gray,95,19)+
+    part('bank',slab(7,66,646,154,glass,18,6))+
     many(slots,({owners,filled},j)=>{
-      const x=13+40*(j%16),y=57+75*Math.floor(j/16)
-      const id=owners[0],k=j%size
-      const edge=k===0 ? box(x-2,y-4,size*40-3,63,'none',9,id==null?C:colors[id],2) : ''
-      return edge+box(x+2,y,31,55,filled?colors[id]:id==null?L:tints[id],5)+
-        (owners.length===2 ? box(x+2,y+31,31,24,colors[3],4) : '')+
-        (filled?'':id==null?'':ln(x+10,y+36,x+24,y+20,colors[id],2))
-    })+label(330,217,'实色已写入　／ 已分配未写入　灰色可用',M,626,20)+foot(note)
+      const x=20+39*(j%16),y=78+73*Math.floor(j/16),id=owners[0],k=j%size
+      const c=id==null?'#c9d6e7':palette[id]
+      const page=j/size
+      const edge=k===0?box(x,y,size*39-4,59,'#edf5ff',7,c,2)+
+        label(x+size*19.5-2,y+47,'P'+page,ink,size*39-9,16):''
+      const empty=id!=null&&!filled
+      const cell=slab(x+3,y+4,29,28,filled?c:empty&&inspect?'#ffe5b2':'#c9d6e7',5,3)+
+        (empty?ln(x+11,y+26,x+24,y+10,inspect?amber:c,3):'')+
+        (owners.length===2?box(x+3,y+22,29,10,palette[3],3):'')
+      return edge+part('cell'+j+'-'+owners.join('')+(filled?'f':''),cell)
+    })+part('status',caption(inspect?'斜线的 18 格已有主人　·　小李拿不到 7 格':note,inspect||note.includes('等')||fixed?amber:sea))
+}
+function prefixRows(diff,prefix,match,size) {
+  return label(330,24,prefix===2?'授权范围不同，不能共用':'从左向右核对，遇到不同就停',ink,565,23)+
+    many([ming,diff],(tokens,i)=>{
+      const y=82+i*114
+      return person(i?3:0,43,y,.78)+many(tokens,(v,j)=>{
+        const x=114+j*61,c=!i?blue:j<match?sea:amber
+        return (i?ln(x,118,x,161,j<match?sea:'#cad4df',j<match?4:2,'5 4'):'')+
+          part('word'+i+'-'+j,key(x,y,v,56,55,c,white,23))
+      })
+    })+caption('可以借用 '+match+' 格　·　'+match/size+' 个完整页',match?sea:amber)
 }
 function pageTable({tables,size}) {
   return [['请求','物理页号（按读取顺序）','映射容量'],
@@ -42,26 +71,31 @@ function pageTable({tables,size}) {
 }
 function paintTime(chunk) {
   const {timeline,gap}=schedule(chunk)
-  return title('一列是一轮　·　每轮最多处理 4 格')+
+  let written=0, read=0
+  return label(331,27,'一列是一轮　·　每轮最多算 4 格',ink,578,21)+
+    slab(106,53,540,169,glass,16,6)+
     many(timeline,({n,write},i)=>{
-      const x=148+i*72
-      return label(x,70,'第 '+(i+1)+' 轮',M,68,18)+
-        times(4,j=>box(x-29+j*15,101,12,43,j<n?A:L,4))+
-        tag(x,192,58,write?'写':'等',write?S:M,write?P:L)
-    })+label(58,121,'攻略',A,94)+label(58,191,'短回答',S,94)+foot('短回答最长隔 '+gap+' 轮才出一个字')
+      const x=149+i*75
+      return label(x,79,'第 '+(i+1)+' 轮',white,70,17)+
+        times(4,j=>j<n?part('book'+read++,slab(x-30+j*16,109,13,36,amber,3,2)):
+          box(x-30+j*16,109,13,36,'#60779c',3))+
+        (write?part('reply'+written,key(x,182,'记得带伞'[written++],56,41,sea,white,22)):key(x,182,'等',56,41,gray,white,19))
+    })+label(56,126,'攻略',amber,87,21)+label(56,185,'短回答',sea,90,21)+
+    caption('短回答最长隔 '+gap+' 轮才出一个字',gap===1?sea:amber)
 }
 function report(size,match,chunk) {
   const current=replay(size,match),old=replay(16)
-  return title('等了几轮才收到首字？')+
+  return label(325,21,'等了几轮才收到首字？',ink,577,21)+
     many(names,(name,i)=>{
-      const x=190+i*126
-      return label(x,76,name,colors[i],101)+tag(x,131,104,old[i]+' 轮',old[i]>1?A:M,old[i]>1?F:L)+
-        tag(x,193,104,current[i]+' 轮',current[i]>1?A:S,current[i]>1?F:P)
-    })+label(62,131,'最初',M,100)+label(62,193,'现在',S,100)+
-    foot('短回答最长间隔　'+schedule(4).gap+' 轮 → '+schedule(chunk).gap+' 轮')
+      const x=183+i*126
+      return person(i,x-26,70,.65)+label(x+26,70,name,palette[i],58,19)+
+        key(x,129,old[i]+' 轮',104,43,ceramic,old[i]>1?amber:gray)+
+        key(x,196,current[i]+' 轮',104,49,current[i]>1?amber:sea,white)
+    })+label(65,129,'最初',gray,104,21)+label(65,196,'现在',sea,104,21)+
+    caption('短回答最长间隔　'+schedule(4).gap+' 轮 → '+schedule(chunk).gap+' 轮')
 }
 
-export default function infer({page=0,prefix=0,policy=0}={}) {
+export default function infer({inspect=0,page=0,prefix=0,policy=0}={}) {
   const size=page?8:4,match=reusable(size,prefix), chunk=policy?4:3
   const fixed=admission(16), triple=admission(size)
   const release=admission(size,true),solo=admission(size,true,true),joint=admission(size,true,true,match)
@@ -73,7 +107,7 @@ export default function infer({page=0,prefix=0,policy=0}={}) {
     '共用掉 '+(32-triple.left)+' 格，尾页浪费 '+(32-triple.left-21)+' 格。小页节省尾部空间，但页表更长。'
   return [
     [f('接收消息','上线第一天，小李还在等第一个字','先看排在第一位的小明。服务刚收到他的问题，屏幕上还没有回答。',
-      opening(),'教学服务器有 32 格空间。每格能记住一个词算过的内容。','这里把输入切成九个教学单位，最后的「天气」算一格。32 格只计这次用于存 K、V 的空间，不计模型权重。问题和天气均为虚构。',{night:true,
+      opening(),'教学服务器有 32 格空间。每格能记住一个词算过的内容。','这里把输入切成九个教学单位，最后的「天气」算一格。32 格只计这次用于存 K、V 的空间，不计模型权重。问题和天气均为虚构。',{
       note:note('从空白的回答开始', '小明的问题先到。服务器要读完问题，才能给出第一个字。小李还在队列里，这段等待也要计时。', '先记下两种尺度',
         [['小明的输入','9 格'],['缓存总量','32 格'],['已输出','0 个字']], '这里一格代表一个教学单位。「天气」占一格，实际模型怎样切词取决于词表。')}),
      f('读完这 9 格','第一个字从哪里来？','最后一格读完，就能预测回答的开头。',reply(false,false),
@@ -89,11 +123,12 @@ export default function infer({page=0,prefix=0,policy=0}={}) {
       note:note('把上一步的结果留下', '把每一层算出的键 K 和值 V 留下来。下一步只给新字算新的键和值，再把它们接到末尾。', 'KV 缓存里的位置',
         [['沿用','9 格'],['新增投影','1 格'],['可读取','10 格']], '投影省了九格，新查询仍要读取历史内容。缓存要占空间，速度也未必提高十倍。')})],
     [f('再接两个人','明明有 18 格没用，小李却进不来','回到首字刚出来的时刻。小明写了 9 格，小红写了 5 格，每人提前领了 16 格。',
-      rack(fixed,'小李需要 7 格　·　排队中'),'18 格都已经分给了别人。小李连问题都送不进去。',
+      rack(fixed,'小李需要 7 格　·　排队中',inspect),inspect?'格子还没写满，但使用权已经给了小明和小红。':'点一下正在排队的小李，试着给他找 7 格。',
       '两条请求实际用了 9 + 5 = 14 格，预留了 16 × 2 = 32 格。斜线部分有 7 + 11 = 18 格，不能直接借给第三个人。',{
+      choice:choose('inspect','小李的请求','看分配','试着接入小李'),
       note:note('空着的格子归谁', '按人预留整块空间时，小明和小红各占十六格。斜线画出的地方虽没写满，已经分配给这两人。', '两份预留占完 32 格',
         [['小明','16 − 9','余 7'],['小红','16 − 5','余 11'],['能给小李','0 格','等待']], '把分配单位缩小，长起来时再领下一页，就能少占一些用不上的空间。')})],
-    [f('改成按页领取','给小李分空间，4 格还是 8 格一页？','写满一页才领下一页。切换页长，看看灰色空位和斜线怎样变化。',
+    [f('改成按页领取','给小李分空间，4 格还是 8 格一页？','写满一页才领下一页。斜线是已分配的空位，灰格可以另分给别人。',
       rack(triple,'小李进来了　·　还可分 '+triple.left+' 格'),cost+'这次选择会带到下一位客人。',why,
       {trace:pageTable(triple),choice:choose('page','每页容量','4 格一页','8 格一页'),
       note:note('最后一页装满了吗', 'PagedAttention 把缓存切成等大的页。每人要几页，就把实际长度除以页长，向上取整。', '每页 '+size+' 格，三人共用 21 格内容',
@@ -108,7 +143,7 @@ export default function infer({page=0,prefix=0,policy=0}={}) {
       note:note('把分开的页按序读', '小夏有九格输入。先算需要几页，再把逻辑页号映射到实际空闲的物理页。', '每页 '+size+' 格时',
         [['需要',solo.need/size+' 页'],['可用',solo.before/size+' 页'],['分配',solo.ok?solo.tables.get(3).join(' → '):'暂时等待']], solo.ok?'这些页在内存里分散存放。按照页表的顺序读，就能还原完整输入。':'空闲页不足以容纳九格。试试复用已经算过的共同开头。')})],
     [f('对齐两个问题','小夏只改了最后一个词，前八格能借用吗？','回到小夏刚来的瞬间。先核对能否共享，再给她分配空间。',
-      rows(prefix===2?'内容相似，但授权范围不同':'从左往右，遇到不同就停',[['小明',ming,()=>0],['小夏',diff,j=>j<match?1:3]],'可以借用 '+match+' 格　·　'+match/size+' 个完整页'),
+      prefixRows(diff,prefix,match,size),
       match?'八格开头完全一致。小夏可以直接读小明的页，只补算「风力」。':prefix===1?'第一格已经变了。后面即使字形相同，读到的历史也不同。':'同一段内容也要隔离。小夏需要重新计算自己的九格。',
       '这里固定模型、适配器和位置。先核对共享范围，再取最长相同前缀，向下对齐整页。命中 '+match+' 格，新算 '+(9-match)+' 格。页键还必须包含父页信息。所在范围不同就禁止共享。',
       {choice:choose('prefix','共享条件','改句尾','改开头','换授权范围'),

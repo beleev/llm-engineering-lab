@@ -1,3 +1,4 @@
+import { paints, accents } from './art.js'
 import { sequence } from './frames.js'
 
 const $ = selector => document.querySelector(selector)
@@ -10,6 +11,47 @@ function link(text, fn) {
   const button = make('button', text)
   button.onclick = fn
   return button
+}
+
+// 相邻镜头按物体标识衔接。只移动前后都出现的物体，正文滚动定位时直接显示终态。
+function illustrate(svg, picture, motion) {
+  const animate = motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const positions = new Map()
+  const oldAngle=svg.querySelector('[data-needle]')?.dataset.needle
+  if (animate) {
+    for (const node of svg.querySelectorAll('[data-prop]')) {
+      positions.set(node.dataset.prop,node.getBBox())
+    }
+  }
+  svg.innerHTML = paints + picture
+  if (!animate) return
+  const timing = { duration:540, easing:'cubic-bezier(.2,.65,.22,1)' }
+  for (const node of svg.querySelectorAll('[data-prop]')) {
+    const from=positions.get(node.dataset.prop)
+    if (!from) {
+      node.animate([{opacity:.1},{opacity:1}],timing)
+      continue
+    }
+    const to=node.getBBox()
+    if (!to.width || !to.height) continue
+    const stretch=node.hasAttribute('data-stretch')
+    const ratio=Math.min(from.width/to.width,from.height/to.height)
+    const sx=stretch?from.width/to.width:ratio, sy=stretch?from.height/to.height:ratio
+    const dx=from.x+from.width/2-sx*(to.x+to.width/2)
+    const dy=from.y+from.height/2-sy*(to.y+to.height/2)
+    if (Math.abs(dx)+Math.abs(dy)>.5 || Math.abs(sx-1)+Math.abs(sy-1)>.01) {
+      node.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],timing)
+    }
+  }
+  const needle=svg.querySelector('[data-needle]')
+  if (needle && oldAngle!=null) {
+    needle.animate([{transform:'rotate('+oldAngle+'deg)'},{transform:needle.style.transform}],timing)
+  }
+  if (!CSS.supports('offset-path','path("M0 0L1 1")')) return
+  for (const node of svg.querySelectorAll('[data-travel]')) {
+    node.style.offsetPath='path("'+node.dataset.travel+'")'
+    node.animate({offsetDistance:['0%','100%'],opacity:[0,1,1,1,0]}, {duration:850,delay:160})
+  }
 }
 
 // 总览和技术实验共用画布与地址栏。只有主动打开实验才切换路线。
@@ -74,7 +116,14 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
   }
 
+  const controls = $('#control')
+  // 直接碰画面中的道具，与用键盘选择下方的同名按钮等价。
+  sketch.addEventListener('click', e => {
+    const item = e.target.closest('[data-tap]')
+    if (isStory() && item) controls.querySelectorAll('[data-choice]')[Number(item.dataset.tap)]?.click()
+  })
   function goStory(n) {
+    const motion = !reading && guide.dataset.mode==='story' && Math.abs(n-state.at)<=1
     at = -1
     state.at = frames[n] ? n : 0
     delete state.branch
@@ -84,7 +133,8 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     guide.dataset.scene = 'overview'
     guide.dataset.act = f.act
     delete guide.dataset.node
-    guide.className = f.night ? 'night' : ''
+    guide.className = ''
+    guide.style.setProperty('--studio',accents[tour.id])
     back.hidden = true
     $('#chapter').textContent = lesson ? '第 '+f.act+' 幕　·　'+f.action
       : tour.scenes[0].no+'　'+tour.name
@@ -100,9 +150,8 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     sketch.onpointerdown = sketch.onpointermove = null
     sketch.setAttribute('viewBox','0 0 660 290')
     sketch.setAttribute('role','img')
-    sketch.setAttribute('aria-label',f.result)
-    sketch.innerHTML = f.picture
-    const controls = $('#control')
+    sketch.setAttribute('aria-label',f.title+'。'+f.result)
+    illustrate(sketch, f.picture, motion)
     controls.replaceChildren()
     if (f.choice) {
       const {key, label, items} = f.choice
@@ -117,7 +166,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
         button.dataset.choice = key
-        button.setAttribute('aria-pressed', (state.choices[key] ?? 0)===i)
+        button.setAttribute('aria-pressed', !f.choice.pending && (state.choices[key] ?? 0)===i)
         group.append(button)
       })
       controls.append(group)

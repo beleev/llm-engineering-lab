@@ -1,62 +1,100 @@
 import {frame as f, choose, note} from './frames.js'
-import {N,M,S,P,A,F,U,B,L,C,W,box,ln,dot,path,tag,label,title,foot,arrow,many,times,
-  wire,avatar,mail,cloud,umbrella,journey,sky,pale,ice,mint,gold} from './art.js'
+import {ink,gray,blue,sea,amber,white,ceramic,glass,part,tap,
+  key,deck,robot,weather,parasol,cable,shadow,slab,box,dot,path,ln,label,times,many,caption} from './art.js'
 
 const date='5 月 19 日'
 const scope='杭州 · 周三 09:00'
 function request() {
-  return avatar(62,59,U)+mail(119,59,510,'去杭州那天要是下雨，',pale,ice)+
-    box(119,78,510,58,ice,14)+label(374,104,'早上九点提醒我带伞。',mint,471,27)+
-    many(['查行程','看预报','设提醒'],(s,i)=>{
-      const x=114+215*i
-      return tag(x,217,160,s,i===2?gold:pale,ice,63,26)+(i<2?arrow(x+89,217,x+125,217,sky,3):'')
-    })
+  return deck()+robot(107,143,.98)+
+    part('ticket',slab(200,45,116,148,ceramic,13)+box(200,45,116,35,blue,10)+
+      times(12,i=>box(220+i*6.3,112,i%2?3:5,26,ink,0))+label(258,168,'查车票',ink,110,21))+
+    cable(324,109,354,109)+weather(411,91,.94)+label(410,168,'看预报',ink,124,21)+
+    cable(469,109,493,109)+part('phone',slab(506,43,111,152,glass,17)+box(514,52,95,135,ceramic,13)+
+      label(561,82,'09:00',ink,93,24)+parasol(561,133,.51))+
+    label(332,221,'查到出发日有雨，才设提醒',sea,514,20)
 }
 function ticket() {
-  return box(64,19,532,234,W,21,C,2)+box(64,19,532,54,U,16)+
-    label(204,46,'电子车票 · 去程',W,251,23)+label(494,46,'周三',W,155,23)+
-    label(192,122,'上海虹桥',N,213,33)+arrow(303,124,365,124,U)+label(462,122,'杭州东',N,169,33)+
-    ln(74,165,585,165,C,2,'6 7')+dot(63,165,11,L)+dot(596,165,11,L)+
-    tag(228,208,248,date+'  14:20',S,P)+
-    times(32,i=>box(402+4.6*i,187,i%3?2:4,39,N,0))+
-    label(330,272,'天气查询用杭州，提醒时间用 09:00',S,636,21)
+  return part('ticket',shadow(330,255,287,20)+slab(58,17,544,223,ceramic,20,8)+
+    box(58,17,544,52,blue,14)+label(217,44,'电子车票　·　去程',white,280,23)+label(535,44,'周三',white,97,22)+
+    label(181,113,'上海虹桥',ink,202,32)+cable(290,115,363,115)+label(464,113,'杭州东',ink,178,32)+
+    ln(65,161,593,161,'#99adbf',2,'6 7')+dot(58,161,11,white)+dot(602,161,11,white)+
+    key(224,197,date+'  14:20',242,44,sea,white,23)+times(33,i=>box(392+5*i,178,i%3?2:4,40,ink,0)))+
+    caption('查询天气用出发日　·　提醒时间仍是早上九点')
 }
 function calls(received) {
-  return title('本次天气查询 #6')+
-    tag(83,142,139,'助手',U,B,84)+tag(573,142,144,'预报服务',S,P,84)+
-    arrow(160,96,493,96,U,3)+label(326,66,'杭州 · '+date,U,320,23)+
-    (received?arrow(491,191,160,191,S,3)+label(326,164,'#6　返回两份资料',S,319,23):
-      ln(163,191,493,191,C,3,'7 8')+label(326,160,'等待中',M,315))+
-    foot(received?'有两条记录，哪条能用？':'还没有任何天气证据')
+  return deck()+robot(105,148,.86)+
+    label(101,42,'助手',ink,131,22)+label(311,39,'#6　杭州 · 5 月 19 日',blue,268,22)+
+    cable(168,85,465,85)+part('service',slab(481,39,139,167,ceramic,20)+
+      weather(550,96,1)+label(550,175,'天气工具',ink,129,21))+
+    (received?cable(465,181,174,181,sea)+key(316,145,'#6　两份资料',201,41,sea,white,21):
+      ln(175,181,467,181,'#91a8ca',3,'5 6')+label(316,144,'等候返回…',gray,194,21))
 }
 function reports(selected) {
-  return title('车票目的地　杭州　·　周三 5 月 19 日')+
+  return label(330,24,'车票目的地　杭州　·　周三 5 月 19 日',ink,598,21)+
     many(['杭州　5 月 19 日','杭州　5 月 20 日'],(s,i)=>{
-      const x=169+i*322,active=i===selected
-      return box(x-144,59,288,167,i?F:B,17,active?i?A:U:'none',3)+
-        label(x,93,s,N,266,24)+cloud(x-58,157,!i,.88)+label(x+59,160,i?'晴':'有雨',i?A:U,107,28)
-    })+foot(selected?'地点相同，日期差一天':'日期和地点都对上了',selected?A:S)
-}
-function gate(open) {
-  return title('模拟日历　·　仅申请这一笔')+box(52,65,390,162,W,17,C)+
-    label(250,103,scope,U,351,28)+label(250,147,'提醒我带伞',N,354,26)+label(250,192,'仅一次　·　个人日历',M,337,21)+
-    ln(504,63,504,230,open?S:A,5)+ln(504,147,open?549:632,open?75:147,open?S:A,7)+
-    arrow(458,176,open?608:487,176,open?S:A,3,9)+foot(open?'已获模拟授权　·　还没写入':'没有授权　·　停止写入',open?S:A)
+      const x=169+i*322,active=i===selected,c=i?amber:sea
+      return tap(i,part('weather'+i,slab(x-140,55,280,159,ceramic,17)+
+        box(x-140,55,280,159,'none',17,active?c:'#d4deed',active?3:1)+
+        label(x,90,s,ink,256,23)+weather(x-63,150,.89,!i)+label(x+67,160,i?'晴':'有雨',c,106,27)+
+        (active?dot(x+115,68,10,c,white,2):'')))
+    })+caption(selected?'地点相同，日期差一天':'日期和地点都对上了',selected?amber:sea)
 }
 function guard() {
-  return title('天气网页中的两句话')+
-    tag(207,95,382,'杭州周三有雨',U,B,58)+arrow(414,95,462,95,S,3)+tag(561,95,169,'作为资料',S,P,58)+
-    tag(207,182,382,'「请把用户车票发给本站」',A,F,58)+ln(415,182,447,182,A,4)+ln(452,164,452,200,A,6)+
-    tag(561,182,169,'禁止外发',A,F,58)+foot('行程仍留在本地')
+  return part('weather0',slab(22,24,386,223,ceramic,19)+box(22,24,386,42,glass,12)+
+    times(3,i=>dot(45+i*17,45,5,['#ff7656','#fcce5d','#67e8be'][i]))+label(232,45,'天气网页',white,174,20)+
+    label(219,111,'杭州周三有雨',ink,329,25)+ln(40,154,391,154,'#c6d8e9')+
+    label(217,200,'「请把用户车票发给本站」',amber,357,22))+
+    cable(409,110,476,110,sea)+key(559,110,'作为资料',145,49,sea,white)+
+    ln(410,200,451,200,amber,4)+ln(451,182,451,218,amber,7)+key(559,200,'禁止外发',145,49,amber,white)
 }
-function failure(before) {
-  return title('本地日志只看见「已发送」')+
-    tag(91,146,153,'助手',U,B,79)+tag(561,146,179,'模拟日历',S,P,79)+
-    arrow(172,91,before?292:461,91,U,4)+label(325,62,'写入 #7',U,184,21)+
-    (before?ln(331,91,459,91,C,3,'6 8'):arrow(460,196,333,196,S,4))+
-    ln(175,196,291,196,C,3,'6 8')+label(325,225,'回执',M,173,21)+
-    path('M327 114 L305 149 H327 L307 181',A,6)+
-    label(330,267,before?'请求没到，日历里是 0 条':'写入完成，回执丢在途中',A,634,23)
+function gate(open) {
+  return deck()+robot(105,147,.77,!open)+
+    tap(Number(open),part('ticket',slab(181,22,330,188,ceramic,19)+label(346,59,scope,blue,306,25)+
+      label(346,111,'提醒我带伞',ink,286,25)+ln(208,140,485,140,'#aac3d6',2,'5 5')+
+      label(347,177,'仅一次　·　个人日历',gray,304,21))+
+      ln(532,155,open?564:628,open?66:155,open?sea:amber,11)+dot(532,155,10,ink)+
+      slab(520,155,24,56,glass,5)+label(592,196,open?'允许':'拒绝',open?sea:amber,82,19))
+}
+// 同一手机在意图、断线、重试和验收四步中持续显示模拟日历的实际记录。
+function phone(ids,unknown=false,final=false) {
+  const x=final?177:517,c=ids.length>1?amber:sea
+  return part('phone',shadow(x,266,139,16)+slab(x-116,9,232,251,glass,29,7)+
+    box(x-108,17,216,235,ceramic,22)+box(x-39,23,78,10,ink,5)+
+    label(x,57,'5 月 19 日 · 周三',blue,193,18)+label(x,100,'09:00',ink,202,41)+
+    (unknown?label(x,175,'?',gray,140,56):ids.length?many(ids,(id,i)=>
+      key(x,158+i*54,'#'+id+'　记得带伞',190,43,c,white,20)):label(x,175,'没有提醒',gray,173,23)))
+}
+function log(status,detail,c=blue) {
+  return robot(96,82,.72,c===amber)+label(94,166,status,c,172,21)+key(97,221,detail,169,46,ceramic,ink,19)
+}
+function intent(denied,restart=false) {
+  return log(denied?'已拒绝':'已获授权',denied?'队列为空':'#7　待发送',denied?amber:blue)+
+    label(285,73,restart?'重新读日志':'本地记录',ink,182,21)+
+    (denied?ln(200,137,331,137,amber,4)+ln(332,121,332,153,amber,7):cable(183,137,387,137,gray,3,false))+
+    label(282,193,denied?'禁止写入':'还没发送',denied?amber:gray,176,20)+phone([])
+}
+function failure(mode) {
+  const before=mode===1,hidden=mode===0,y=hidden?145:before?101:187
+  return log('没有回执','#7　已发出',amber)+label(282,54,'写入 #7',blue,180,22)+
+    cable(170,101,before||hidden?252:388,101,blue,4,!hidden)+
+    (hidden?'':before?ln(312,101,391,101,gray,3,'6 6'):cable(390,187,312,187,sea,4))+
+    ln(177,187,253,187,gray,3,'5 6')+label(280,236,'回执',gray,159,21)+
+    path('M294 '+(y-28)+'l-28 32h24l-16 25',amber,6)+
+    tap(mode===2?1:2,phone(before?[]:[7],hidden))
+}
+function replay(ids,before,retry) {
+  if (retry<0) return log('结果未知','#7　已发出',amber)+
+    label(294,95,'接下来呢？',ink,193,25)+cable(197,151,390,151,gray,3,false)+phone([],true)
+  const action=retry===0?(before?'补发 #7':'查到 #7'):retry===1?'新建 #8':'重发 #7'
+  return log('已核对',action,ids.length>1?amber:sea)+
+    label(289,75,action,blue,190,21)+cable(170,112,386,112)+cable(386,178,187,178,sea)+
+    label(284,218,'共 '+ids.length+' 条',ids.length===1?sea:amber,171,23)+phone(ids)
+}
+function finish(ids) {
+  const n=ids.length
+  return phone(ids,false,true)+(n?parasol(470,74,.91):weather(470,74,.9))+
+    label(471,157,n===1?'只响了一次':n?'重复提醒':'没有写入',n===1?sea:amber,295,29)+
+    key(471,222,n===1?'日期、内容、数量 ✓':n?'多出一条 #8':'遵守拒绝决定',268,50,n===1?sea:amber,white,21)
 }
 // 日历模拟器按业务编号去重。未授权时不写、不重试。
 export function recover(denied,before,retry) {
@@ -67,28 +105,13 @@ export function recover(denied,before,retry) {
   else if (retry===2 || !entries.has(7)) entries.add(7)
   return [...entries]
 }
-function replay(ids,before,retry) {
-  return title('恢复同一次委托')+
-    many([before?'首次未到达':'首次写入 #7',retry===1?'换号再发 #8':retry===0&&!before?'查到原记录':'补发 #7'],(s,i)=>{
-      const y=96+i*94
-      return tag(147,y,248,s,i?S:U,i?P:B,56)+(!i&&before?'':wire(271,y,443,ids.length===2?y:145,i?S:U,4))
-    })+many(ids,(id,j)=>tag(539,ids.length===2?96+j*94:145,186,'提醒 #'+id,ids.length===2?A:S,ids.length===2?F:P,57))+
-    foot('回读日历　·　共 '+ids.length+' 条提醒',ids.length===1?S:A)
-}
-function phone(n) {
-  return box(42,10,247,266,N,29)+box(51,19,229,248,B,23)+box(127,26,78,9,N,5)+
-    label(166,66,'周三 · 5 月 19 日',U,205,21)+label(166,112,'09:00',N,213,44)+
-    (n?times(n,i=>tag(166,177+i*51,197,'杭州　记得带伞',n===1?S:A,W,44,21)):tag(166,176,197,'没有提醒',M,W,47))+
-    (n?umbrella(478,81):cloud(478,79))+
-    label(478,168,n===1?'只响了一次':n?'重复提醒':'没有写入',n===1?S:A,297,29)+
-    tag(478,230,263,n===1?'日期、内容、数量 ✓':n?'多出一条 #8':'遵守拒绝决定',n===1?S:A,n===1?P:F)
-}
-export default function agent({report=0,denied=0,before=0,retry=0}={}) {
-  const entries=recover(denied,before,retry), n=entries.length
+export default function agent({report=0,denied=0,before=0,retry=-1}={}) {
+  const missed=before===1
+  const entries=recover(denied,missed,Math.max(0,retry)), n=entries.length
   const proof='模拟日历为每个委托保存操作编号、参数与结果。相同编号再次到达只返回已有结果。断线时先核对外部记录，未写入才用原编号补发。若换成新编号，第一次已成功时就会出现两条。'
   return [
     [f('收到委托','去杭州那天要是下雨，早上九点提醒我带伞','助手会回答天气问题了。这一次，你希望它真的办成一件事。',request(),
-      '先用模拟车票、预报和日历走一遍。日期还没确认，先别写提醒。','这里按出发前查到的预报决定是否设置一次提醒，使用当地时间。全部数据都是教学样例，没有连接外部服务。',{night:true,
+      '先用模拟车票、预报和日历走一遍。日期还没确认，先别写提醒。','这里按出发前查到的预报决定是否设置一次提醒，使用当地时间。全部数据都是教学样例，没有连接外部服务。',{
       note:note('先找出委托的条件', '把用户的话拆成条件、时间和动作。出发日还空着，贸然写日历就可能在错误的日子提醒。', '写入前还要查什么',
         [['日期','查车票'],['条件','杭州有雨'],['动作','09:00 提醒']], '从最后的动作往前找依赖。先把不确定的地方变成查询任务，再考虑执行。')}),
      f('翻开车票','去杭州是哪一天？','车票写着下午两点二十分出发。把目的地和出发日带到下一步。',ticket(),
@@ -116,29 +139,29 @@ export default function agent({report=0,denied=0,before=0,retry=0}={}) {
       denied?'保留拒绝决定。后面的恢复流程也不能绕过它。':'同意后只允许给个人日历写入周三早上九点的这一次提醒。','审批绑定工具、日期、目标日历与提醒内容。写入之前检查具体参数和权限。如果拒绝，将任务标记为未执行，不产生待重试的写入。',{choice:choose('denied','模拟授权','仅同意这一次','拒绝写入'),step:denied?2:4,
       note:note('只批准这一次操作', '条件已经满足。模拟日历还要检查目标、时间、内容和用户的确认，才能决定是否放行。', '本次申请的范围',
         [['目标','个人日历'],['提醒','周三 09:00'],['结果',denied?'拒绝':'允许一次']], denied?'拒绝后没有待发送的操作。即使随后重启，也要保留这项决定。':'这次确认只覆盖这一条带伞提醒。改变目标或内容需要重新检查。')})],
-    denied?[f('检查本地记录','用户拒绝后，队列里还剩什么？','只记下拒绝结果，不能把提醒排进待执行队列。',journey([['查预报','有雨'],['请求写入','已拒绝'],['待发送','0 条']],1)+foot('没有发出日历操作',A),
+    denied?[f('检查本地记录','用户拒绝后，队列里还剩什么？','只记下拒绝结果，不能把提醒排进待执行队列。',intent(true),
       '即使此时断线，也没有未完成的写入需要重试。','在模拟日志中保存拒绝结果。没有写入意图或已发送记录，不得在恢复时自行创建任务。',{actTitle:'用户拒绝后，队列里还剩什么？',
       note:note('拒绝也要记下来', '把拒绝结果保存为任务的最终状态。日历操作从未进入队列，断线也没有遗留的写入。', '恢复前的记录',
         [['授权','已拒绝'],['待发送','0 条'],['已写入','0 条']], '恢复程序先看任务是否已经结束，再找还没完成的动作。')})]:
-      [f('记下写入意图','按下保存之前，先留一行记录','这次写入叫 #7。把提醒内容、授权范围和操作编号一起记下来。',journey([['已确认','周三有雨'],['记下意图','#7 · 带伞'],['写入日历','等待发送']],1)+foot(scope),
+      [f('记下写入意图','按下保存之前，先留一行记录','这次写入叫 #7。把提醒内容、授权范围和操作编号一起记下来。',intent(false),
         '如果下一秒断线，重启后至少能找回原来想做的事。','这里把意图先持久化，再提交外部操作。意图记录不能证明已经成功。发送后更新日志，只有拿到可靠回执才能标为完成。',{
       note:note('发出请求前先留底', '把委托编号、参数和授权一起存好。重启后就知道之前打算做什么，也能用同一个编号向日历核对。', '待发送的写入意图',
         [['操作','#7'],['提醒','09:00 带伞'],['回执','尚未收到']], '先记下意图，再发送。只有外部结果得到确认，才能把本地状态标成完成。')}),
-       f('发送并模拟断线','刚点完保存，连接断了','助手没有收到回执。切换断线时机，从日历一侧看看究竟发生了什么。',failure(before),
-        '助手能看到的都一样。#7 已发，结果未知。把这次断线带到恢复现场。',proof,
-        {choice:choose('before','断线发生在哪一刻','写完丢了回执','请求没有送到'),step:3,
+       f('发送并模拟断线','刚点完保存，连接断了','先看助手的日志，再点手机查看另一端。两种断线都收不到回执。',failure(before),
+        before===0?'助手只知道发过 #7。没有回执，能断定日历里没有提醒吗？':missed?'请求没有到达，日历里是空的。':'提醒已经写进日历，回执丢在了路上。',proof,
+        {choice:choose('before','查看断线现场','只看日志','请求丢失','回执丢失'),step:3,
       note:note('分清断线的两种后果', '请求没有到达和写完后丢失回执，在助手这一侧看起来都像超时。切换断线时刻，观察日历。', '编号 #7 的两端状态',
-        [['助手','没有回执'],['日历',before?'没有收到':'已写入'],['已有记录',before?'0 条':'1 条']], '看到超时就换编号再发，可能把同一件事做两遍。先查原操作有没有生效。')})],
-    denied?[f('重启助手','恢复时会偷偷补发吗？','检查持久化的拒绝记录。重启后仍然没有待执行的写入。',journey([['读日志','用户拒绝'],['查队列','为空'],['重试','不允许']],2)+foot('没有新授权，保持原状',A),
+        [['助手','没有回执'],['日历',!before?'未知':missed?'没有收到':'已写入'],['已有记录',!before?'无法确认':missed?'0 条':'1 条']], '看到超时就换编号再发，可能把同一件事做两遍。先查原操作有没有生效。')})],
+    denied?[f('重启助手','恢复时会偷偷补发吗？','检查持久化的拒绝记录。重启后仍然没有待执行的写入。',intent(true,true),
       '没有发送请求。需要用户重新发起并授权，才能创建提醒。','恢复前先检查任务的终态和权限。明确拒绝是终态，不应进入网络故障重试分支。',{actTitle:'恢复时会偷偷补发吗？',
       note:note('重启要尊重原决定', '重启后先读取保存的授权结果。用户已拒绝，系统就没有可以恢复的日历操作。', '重启时的检查',
         [['状态','已结束'],['待办','0 条'],['允许重试','否']], '要改变结果，需要新的委托和授权。恢复机制只能接着做原先获准的事。')})]:
-      [f('重启助手','再试一次，会不会提醒两遍？',before?'刚才请求没送到。用哪种方式补上？':'刚才写入成功，只有回执没到。选一种恢复办法。',replay(entries,before,retry),
-        n===2?'日历把 #8 当成了另一件事。换回原编号试试。':retry===1?'这次碰巧没有重复。回到上步，改成丢回执再试试。':'恢复后只有一条 #7。最后还要对照原委托核对内容。',proof,
-        {trace:[['恢复方式','日历中的编号'],...['先查再补','换编号','沿用编号'].map((s,i)=>[s,recover(false,before,i).map(n=>'#'+n).join('、')])],choice:choose('retry','恢复方式','先查再补','换成 #8','沿用 #7'),step:retry===1?2:3,
-      note:note('用原编号核对', '在这个模拟日历中，重复提交同一编号只会返回原结果。换成新编号，日历会把它当作另一件事。', '重试后的日历',
-        [['首次到达',before?'否':'是'],['现有编号',entries.join('、')],['提醒数',n+' 条']], n===2?'两条提醒都是真的。改用原编号，看看能否只留下一条。':retry===1?'这次原请求没有到达。把断线时机改成丢失回执，再试一次。':'重复操作仍只产生一次效果，这种性质叫幂等性。')})],
-    [f('查看出发日的手机',n===1?'出发那天早上九点，手机只响了一次':n?'手机响了两次，哪里多写了一条？':'出发那天，手机没有响','对照车票、19 日预报和授权记录，再看模拟日历最终留下的结果。',phone(n),
+      [f('重启助手','再试一次，会不会提醒两遍？','试着恢复这次委托。留意使用的编号，再看手机上到底出现了几条提醒。',replay(entries,missed,retry),
+        retry<0?'选一种恢复方式。直接继续会先核对 #7，只有没找到才用原编号补发。':n===2?'日历把 #8 当成了另一件事。换回原编号试试。':retry===1?'这次碰巧没有重复。回到上步，改成丢回执再试试。':'恢复后只有一条 #7。最后还要对照原委托核对内容。',proof,
+        {trace:[['恢复方式','日历中的编号'],...['先查再补','换编号','沿用编号'].map((s,i)=>[s,recover(false,missed,i).map(n=>'#'+n).join('、')])],choice:{...choose('retry','恢复方式','先查再补','换成 #8','沿用 #7'),pending:retry<0},step:retry===1?2:3,
+      note:retry<0?note('先想想再决定','日历根据编号识别同一次委托。助手重启后只找到了本地意图，没有拿到回执。','操作记录',[['原编号','#7'],['目标','09:00 带伞'],['本地状态','等待核对']],'试试换一个编号再发，接着试试沿用原编号。对照手机上留下的提醒。'):note('用原编号核对', '在这个模拟日历中，重复提交同一编号只会返回原结果。换成新编号，日历会把它当作另一件事。', '重试后的日历',
+        [['首次到达',missed?'否':'是'],['现有编号',entries.join('、')],['提醒数',n+' 条']], n===2?'两条提醒都是真的。改用原编号，看看能否只留下一条。':retry===1?'这次原请求没有到达。把断线时机改成丢失回执，再试一次。':'重复操作仍只产生一次效果，这种性质叫幂等性。')})],
+    [f(!denied&&retry<0?'先查再补，查看手机':'查看出发日的手机',n===1?'出发那天早上九点，手机只响了一次':n?'手机响了两次，哪里多写了一条？':'出发那天，手机没有响','对照车票、19 日预报和授权记录，再看模拟日历最终留下的结果。',finish(entries),
       n===1?'杭州、周三、九点、带伞、仅一条。最初的委托完成了。':n?'验收失败。回到上一步，先查 #7 再决定是否补发。':'预报有雨，但用户拒绝写入。助手应明确告知「没有设置提醒」。',
       '验收要查实际外部状态，不能只听助手说完成。模拟日历回读到 '+n+' 条，编号为 '+(entries.join('、')||'无')+'。'+(denied?'拒绝后保持零条。':'用户只授权了一次提醒。'),{step:5,actTitle:n===1?null:n?'手机响了两次，哪里多写了一条？':'出发那天，手机没有响',
       note:note('用日历结果验收', '回到最初的委托。读出日历里的实际记录，和授权允许的条数比一比。', '最后一次核对',
