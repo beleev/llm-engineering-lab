@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { stageTours, episodeRoute } from '../src/data/episodes.js'
 import { chapterGroups } from '../src/data/chapterGroups.js'
 import { renderTour } from '../plugins/tours.js'
 import { pages } from '../tours/course/player.js'
 import { softmax, sum } from '../tours/course/ink.js'
+
+// Three.js 内部用计时器等候 GPU。逐个检查教程脚本和模板，避免引入定时播放。
+const root=new URL('../tours/',import.meta.url)
+for(const file of readdirSync(root,{recursive:true})) {
+  if (/\.(js|html)$/.test(file)) {
+    assert.doesNotMatch(readFileSync(new URL(file,root),'utf8'),/\bset(?:Interval|Timeout)\s*\(/,file)
+  }
+}
 
 const experiments = new Map()
 let steps=0, chapters=0, questions=0, labs=0
@@ -46,7 +55,9 @@ for (const tour of stageTours) {
     assert(drawings.size>=entries.length,id+' 存在未变化的步骤')
   }
   const html=renderTour(tour)
-  assert(!/<script[^>]*src=|<link |https?:\/\/|setInterval\(|setTimeout\(/i.test(html),tour.id)
+  // 只排除创建 DOM 元素使用的 XHTML 命名空间。其他 URL 仍视为离线依赖。
+  const offline=html.replaceAll('createElementNS("http://www.w3.org/1999/xhtml",','createElementNS(')
+  assert.doesNotMatch(offline,/<script[^>]*src=|<link |https?:\/\/|setInterval\(/i,tour.id)
   assert(html.includes('原理与自测') && !html.includes('<!--script-->'))
 }
 

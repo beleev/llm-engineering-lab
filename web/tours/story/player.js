@@ -142,6 +142,10 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     preview=walk?.preview
       ? sequence(plan,story,{...state.choices,[walk.key]:walk.value})[state.at]
       : null
+    if(walk?.focus!=null) {
+      const source=current()
+      preview={...source,...source.closeups[walk.focus]}
+    }
     const f = current(), next = frames[state.at+1]
     guide.dataset.mode = 'story'
     guide.dataset.scene = 'overview'
@@ -155,7 +159,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
     if(walk) {
-      const part=make('span','图内 '+(walk.index+1)+'/'+walk.total)
+      const part=make('span',(tour.course && walk.preview?'对照 ':'图内 ')+(walk.index+1)+'/'+walk.total)
       part.className='case-count'
       $(lesson?'#chapter':'#crumb').append(part)
     }

@@ -6,6 +6,29 @@ from playwright.sync_api import expect, sync_playwright
 
 
 STAGES = ['basic', 'models', 'train', 'finetune', 'infer', 'agent']
+# 从默认设置开始，不点图中的按钮。逐页确认所有可选项都能从底部走到。
+NEXT_ONLY = """() => {
+  const $ = selector => document.querySelector(selector)
+  let shots=0, steps=0
+  do {
+    const hash=location.hash, seen=new Set()
+    const buttons=document.querySelectorAll('#control [data-choice]').length
+    if (++steps>30) throw Error(hash+' 主线导航循环')
+    for (;;) {
+      if (++shots>100 || location.hash!==hash) throw Error(hash+' 导航跳页或循环')
+      if (!$('#sketch [data-description]')) throw Error(hash+' 缺少图内说明')
+      const chosen=$('#control button[aria-pressed=true]')
+      if (chosen) seen.add(chosen.textContent)
+      if (!$('#next').hasAttribute('data-within')) break
+      $('#next').click()
+    }
+    if (buttons!==seen.size) throw Error(hash+' 下一步漏掉条件 '+[...seen])
+    if ($('.track').getAttribute('aria-valuenow')===$('.track').getAttribute('aria-valuemax')) break
+    $('#next').click()
+  } while (true)
+  return [steps,shots]
+}"""
+
 WALK = """() => {
   const $ = s=>document.querySelector(s)
   const all = s=>Array.from(document.querySelectorAll(s))
@@ -48,9 +71,11 @@ WALK = """() => {
         const t=side===0 ? .76 : .24
         shown(tip,end.x+dx*t+dy*side,end.y+dy*t-dx*side,where)
       }
-      const width=curve.getAttribute('stroke-width')/2
+      // 图内讲解为道具留出下沿，路径采样点也要换算到与文字相同的主画布坐标。
+      const transform=inverse.multiply(curve.getScreenCTM())
+      const width=curve.getAttribute('stroke-width')/2*Math.hypot(transform.a,transform.b)
       for(let j=0;j<=16;j++){
-        const pt=curve.getPointAtLength(curve.getTotalLength()*j/16)
+        const pt=curve.getPointAtLength(curve.getTotalLength()*j/16).matrixTransform(transform)
         for(const [s,r] of labels){
           const x=Math.max(0,r.x-pt.x,pt.x-r.x-r.width)
           const y=Math.max(0,r.y-pt.y,pt.y-r.y-r.height)
@@ -66,6 +91,7 @@ WALK = """() => {
     const labels = $('#guide').dataset.mode==='story' ? geometry($('#sketch')) :
       all('#sketch text').map(el=>[el.textContent,el.getBBox()])
     check(labels.length && $('#takeaway').textContent.trim(),'空画面')
+    if ($('#guide').dataset.mode==='story') check($('#sketch [data-description]'),'缺少图内说明')
     for (const [j,[s,a]] of labels.entries()) {
       check(a.x>=-2 && a.y>=-2 && a.x+a.width<=662 && a.y+a.height<=292,'文字超界 '+s)
       for (const [t,b] of labels.slice(0,j)) {
@@ -121,7 +147,7 @@ WALK = """() => {
     }
     let within=0
     while ($('#next').hasAttribute('data-within')) {
-      check(++within<8, '图内导航循环')
+      check(++within<13, '图内导航循环')
       const before=$('#sketch').innerHTML, cursor=$('.case-count').textContent
       $('#next').click()
       check(location.hash===hash && $('.case-count').textContent!==cursor, '图内导航应停留在当前页')
@@ -163,7 +189,7 @@ WALK = """() => {
 def next_slide(player):
     """从当前条件走完所有对照，再翻一页。"""
     button = player.locator('#next')
-    for _ in range(7):
+    for _ in range(13):
         within = button.get_attribute('data-within') is not None
         button.click()
         if not within:
@@ -318,11 +344,18 @@ def check_stage_notes(page, base):
                 label, result = variants[stage,i]
                 frame.get_by_role('button', name=label, exact=True).click()
                 expect(note.locator('figure')).to_contain_text(result)
+            if stage == 'infer' and i == 4:
+                frame.locator('#next').click()
+                expect(note).to_have_attribute('data-step', '4')
+                expect(note).to_contain_text('只数需要保留的量')
+                expect(note.locator('figure')).to_contain_text('512 MiB')
+                frame.locator('#prev').click()
+                expect(note).to_contain_text('共享键和值')
             if stage == 'finetune' and i == 4:
                 frame.get_by_role('button', name='宽 4', exact=True).click()
                 expect(note.locator('figure')).to_contain_text('64 / 64')
             if i < count:
-                frame.locator('#next').click()
+                next_slide(frame)
         page.get_by_role('radio', name='只看演示').check()
         expect(note).to_have_count(0)
         page.get_by_role('radio', name='本步讲解').check()
@@ -431,9 +464,9 @@ def check_actions(page, base):
     player.locator('#routes [data-act="3"]').click()
     expect(player.locator('#guide')).to_have_attribute('data-act','3')
     player.locator('[data-tap="1"]').click()
-    expect(player.get_by_role('button', name='冷饮杯上')).to_have_attribute('aria-pressed', 'true')
-    player.locator('#next').click()
-    player.locator('#next').click()
+    expect(player.get_by_role('button', name='冷饮杯上', exact=True)).to_have_attribute('aria-pressed', 'true')
+    next_slide(player)
+    next_slide(player)
     expect(player.locator('#takeaway')).to_contain_text('看不出下雨')
 
     page.goto(base+'agent')
@@ -442,24 +475,24 @@ def check_actions(page, base):
     player.locator('#directory').click()
     player.locator('#routes [data-act="5"]').click()
     # 上一个用例拒绝过模拟写入，重进阶段会保留选择。
-    player.get_by_role('button', name='仅同意这一次').click()
-    player.locator('#next').click()
-    player.locator('#next').click()
+    player.get_by_role('button', name='仅同意这一次', exact=True).click()
+    next_slide(player)
+    next_slide(player)
     expect(player.locator('#sketch')).to_contain_text('?')
     player.locator('[data-tap="2"]').click()
     expect(player.locator('#sketch')).to_contain_text('#7　记得带伞')
-    player.locator('#next').click()
+    next_slide(player)
     expect(player.locator('[data-choice][aria-pressed=true]')).to_have_count(0)
-    player.get_by_role('button', name='换成 #8').click()
+    player.get_by_role('button', name='换成 #8', exact=True).click()
     expect(player.locator('#sketch')).to_contain_text('共 2 条')
-    player.get_by_role('button', name='同号不去重').click()
+    player.get_by_role('button', name='同号不去重', exact=True).click()
     expect(player.locator('#sketch')).to_contain_text('共 2 条')
-    player.locator('#next').click()
+    next_slide(player)
     expect(player.locator('#sketch')).to_contain_text('多出一条 #7')
     player.locator('#prev').click()
-    player.get_by_role('button', name='沿用 #7').click()
+    player.get_by_role('button', name='沿用 #7', exact=True).click()
     expect(player.locator('#sketch')).to_contain_text('共 1 条')
-    player.locator('#next').click()
+    next_slide(player)
     expect(player.locator('#sketch')).to_contain_text('只响了一次')
     page.emulate_media(reduced_motion='reduce')
     print('PASS 图中点选、跨幕保留条件、断线后换号和同号重试', flush=True)
@@ -507,6 +540,14 @@ def run(args):
             results = []
             for stage in STAGES:
                 page.goto((args.dist / 'tours' / (stage+'.html')).resolve().as_uri())
+                if width == 810:
+                    steps, shots = page.evaluate(NEXT_ONLY)
+                    assert shots > steps, stage
+                    if stage == 'agent':
+                        expect(page.locator('#sketch')).to_contain_text('只响了一次')
+                    print(stage, '只用下一步', steps, '步', shots, '个画面', flush=True)
+                    page.goto('about:blank')
+                    page.goto((args.dist / 'tours' / (stage+'.html')).resolve().as_uri())
                 results.append(page.evaluate(WALK))
             acts, branches, steps = map(sum, zip(*results))
             assert (acts, branches, steps) == (44, 20, 82), results
@@ -563,7 +604,7 @@ def run(args):
             if stage == 'agent':
                 page.locator('.training-bar a').click()
             player = full if stage == 'agent' else inline
-            for _ in range(8):
+            for _ in range(14):
                 last = player.locator('#coming').text_content() == '下一阶段'
                 player.locator('#next').click()
                 if last:

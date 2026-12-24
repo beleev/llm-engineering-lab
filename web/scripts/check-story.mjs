@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { basicTour,stageTours } from '../src/data/episodes.js'
+import { adapterSample, lossAt } from '../tours/story/alignment.js'
+import { walkthrough } from '../tours/basic/walk.js'
 import { guide } from '../tours/basic/guide.js'
 import { pages } from '../tours/course/player.js'
 import { atlas } from '../tours/story/atlas.js'
@@ -16,6 +18,25 @@ import { selectDays,readClues } from '../tours/story/models.js'
 import { combine,gatherCost,restore,memorySizes } from '../tours/story/train.js'
 import { preference } from '../tours/story/finetune.js'
 import { recover } from '../tours/story/agent.js'
+
+function checkView(f,key) {
+  assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
+  assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
+  if (f.world) {
+    const nodes=f.world.nodes
+    assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
+    assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...(n.grid?.flat()??[]),...(n.via?.flat()??[]),...(n.third??[])].every(Number.isFinite)),key+' 无效三维坐标')
+    assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
+    for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
+      assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
+    }
+  }
+  const ids = [...f.picture.matchAll(/data-prop="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
+  assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
+  assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
+  assert.match(f.picture,/data-description/,key+' 缺少图内解读')
+}
 
 const tours=[basicTour,...stageTours]
 let count=0,branches=0,choices=0
@@ -62,21 +83,11 @@ for (const [i,tour] of tours.entries()) {
     assert.equal(new Set(frames.map(f=>f.act)).size,plan.acts.length)
     for (const f of frames) {
       const key=id+' / '+f.act+' / '+f.part
-      assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
-      assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
-      if (f.world) {
-        const nodes=f.world.nodes
-        assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
-        assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...(n.grid?.flat()??[]),...(n.via?.flat()??[]),...(n.third??[])].every(Number.isFinite)),key+' 无效三维坐标')
-        assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
-        for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
-          assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
-        }
+      checkView(f,key)
+      for(const detail of f.closeups??[]) {
+        assert(detail.world,key+' 缺少计算特写')
+        checkView(detail,key+' / '+detail.action)
       }
-      const ids = [...f.picture.matchAll(/data-prop="([^"]+)"/g)].map(m=>m[1])
-      assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
-      assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
-      assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
       for (const [lab,step] of Object.entries(f.labSteps??{})) {
         assert(f.labs.includes(lab) && tech.some(p=>p.scene.id===lab && p.step===step), key+' 无效深入入口 '+lab)
       }
@@ -109,6 +120,26 @@ for (const [i,tour] of tours.entries()) {
     return frames
   }
   const base=walk({})
+  // 只点下一步也能看到每个选项和它的计算过程，原始教学条件保持不变。
+  for (const f of base) {
+    const previews={}, selected={}, cases=new Set()
+    let cursor=walkthrough(f,selected,previews)
+    const first=cursor
+    while(cursor) {
+      assert(cursor.index>=0 && cursor.index<16,id+' 图内导航异常')
+      if(cursor.value!==-1 && cursor.focus==null) cases.add(cursor.value)
+      if(!cursor.next) break
+      assert(cursor.next.label,id+' 缺少下一步提示')
+      previews[cursor.key]=cursor.index+1
+      const next=walkthrough(f,selected,previews)
+      assert.equal(next.prev.value,cursor.value)
+      assert.equal(next.prev.focus,cursor.focus)
+      cursor=next
+    }
+    if(f.choice) assert.equal(cases.size,f.choice.items.length,id+' 有跳过的选择 '+f.choice.key)
+    if(f.closeups) assert.equal(first.total,cases.size*(1+f.closeups.length)+Number(!!f.choice?.pending))
+    assert.deepEqual(selected,{})
+  }
   for (const [n,f] of base.entries()) {
     if (!f.choice) continue
     choices++
@@ -204,6 +235,13 @@ assert.deepEqual([0,1,2,3].map(n=>memorySizes(n).reduce((x,y)=>x+y,0)),[112,49,3
 assert.equal(combine(false),2)
 assert.equal(combine(true),2.5)
 assert.deepEqual(restore(4),{saved:8,lost:3,cost:5})
+assert.deepEqual([1,2,4].map(r=>adapterSample(r).updated),[5,4,4])
+assert.deepEqual(adapterSample(4).parts,[2,-1,1,-1])
+assert.equal(lossAt(.2,.15),lossAt(.4,.3))
+for (let i=0;i<3;i++) {
+  const {a,b,loss}=preference(i)
+  assert.equal(lossAt(a,b),loss)
+}
 assert(preference(0).a<.4 && preference(0).loss<preference(1).loss)
 assert.equal(preference(2).margin,0)
 assert.equal(preference(2).loss,Math.log(2))

@@ -1,4 +1,6 @@
 import { play } from '../story/player.js'
+import { createSpace } from '../basic/space.js'
+import { walkthrough } from '../basic/walk.js'
 
 const $ = s => document.querySelector(s)
 const html = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -148,5 +150,5 @@ export function start(tour,book,quiz,plan,story) {
       choose(e.target)
     }
   }
-  route = play({tour,plan,story,steps:list,render:show})
+  route = play({tour,plan,story,steps:list,render:show,walkthrough,space:createSpace(sketch)})
 }
