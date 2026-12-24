@@ -244,7 +244,7 @@ h3 { margin-bottom:12px; font-size:17px; line-height:1.55; text-wrap:pretty }
 .tokens td { padding:4px 0; min-width:19px; text-align:center; font-weight:600; font-size:1.1em; background:var(--bg-card); border-radius:6px }
 .tokens td.marked { color:var(--bg-card); background:var(--ink) }
 .tokens tr:last-child td { background:none; font-size:1em }
-@container (max-width:1119px) {
+@container (width < 1000px) {
   .lesson:not(.inset):not(.paged) { height:min(55dvh,480px) }
   .lesson:not(.inset).paged .reader-body { flex:auto; overflow:visible }
   .lesson.paged section { max-width:760px; margin:auto; padding:18px var(--pad); font-size:15px }

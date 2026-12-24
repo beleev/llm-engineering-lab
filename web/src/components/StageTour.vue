@@ -75,12 +75,12 @@ const expand = computed(() => {
 .lesson .training-bar a:hover { color:var(--accent) }
 .lesson iframe { height:var(--screen-height); border-radius:16px }
 .training-tour.lesson:not(:has(.joined)) iframe { grid-column:1/-1 }
-@media (max-width:1009px) {
-  .training-tour.lesson { grid-template-columns:minmax(0,1fr); gap:10px; --screen-height:clamp(540px,66vw,650px) }
+@container (width < 900px) {
+  .training-tour.lesson { grid-template-columns:minmax(0,1fr); gap:10px; --screen-height:clamp(540px, min(69cqw, 100dvh - 210px), 650px) }
   .lesson .training-bar { grid-area:auto; gap:4px }
 }
-@media (max-width:600px) {
-  .training-tour.lesson { --screen-height:clamp(495px, calc(50vw + 310px), 590px) }
+@container (max-width:600px) {
+  .training-tour.lesson { --screen-height:clamp(495px, calc(50cqw + 325px), 590px) }
   .lesson .training-bar a { font-size:12px }
 }
 </style>

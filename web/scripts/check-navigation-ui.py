@@ -121,6 +121,17 @@ def run(base):
             page.reload(wait_until='networkidle')
             expect(page.locator('.leaf[aria-current="page"]')).to_be_visible()
             assert page.evaluate("JSON.parse(localStorage.getItem('llm-progress')).visited['agent-vector-index']")
+            # Desktop collapse is persistent. The resize handle returns at the saved width.
+            sidebar_toggle = page.locator('button[aria-controls="sidebar"]')
+            sidebar_toggle.click()
+            expect(page.locator('#sidebar')).to_be_hidden()
+            expect(page.locator('.side-resize')).to_be_hidden()
+            page.reload(wait_until='networkidle')
+            expect(sidebar_toggle).to_have_attribute('aria-expanded', 'false')
+            sidebar_toggle.click()
+            expect(page.locator('.side-resize')).to_have_attribute('aria-valuenow', '480')
+            expect(page.locator('.leaf[aria-current="page"]')).to_be_in_viewport()
+            expect(page.locator('.backdrop')).to_be_hidden()
             # Mobile drawer, theme states, keyboard closing, route focus and background click.
             for theme in ('light','dark'):
                 page.evaluate('t=>document.documentElement.dataset.theme=t',theme)
@@ -141,6 +152,8 @@ def run(base):
                     page.locator('.backdrop').click(position={'x':width-5,'y':400})
                     expect(page.locator('.hamburger')).to_have_attribute('aria-expanded','false')
                     expect(page.locator('.hamburger')).to_be_focused()
+            page.set_viewport_size({'width':1440,'height':1000})
+            expect(sidebar_toggle).to_have_attribute('aria-expanded', 'true')
             # Overview theme cards and the fast-track list use the same hierarchy on narrow screens.
             page.set_viewport_size({'width':320,'height':844})
             page.evaluate("location.hash='/agent'")

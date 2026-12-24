@@ -61,14 +61,14 @@ function seek(step) {
 .spread.lesson { grid-column:1/-1 }
 .lesson .player-error { grid-column:1/-1 }
 .lesson.joined {
-  grid-template-columns:minmax(0,1fr) clamp(360px,28.5%,540px);
+  grid-template-columns:minmax(0,1fr) clamp(340px,28.5%,540px);
   --reader-head:54px;
 }
 .lesson.joined:not(.expanded) {
-  grid-template-rows:var(--screen-height); gap:24px; align-items:stretch;
+  grid-template-rows:var(--screen-height); gap:clamp(16px,1.75cqw,24px); align-items:stretch;
 }
 .lesson.joined:not(.expanded) :slotted(iframe) { position:static; height:100% }
-@container (max-width:1119px) {
+@container (width < 1000px) {
   .lesson.joined { grid-template-columns:minmax(0,1fr); --reader-head:46px }
   .lesson.joined:not(.expanded) { grid-template-rows:var(--screen-height) auto; gap:12px }
   .lesson.joined.expanded { grid-template-rows:max(540px,65%) minmax(220px,1fr); overflow-y:auto }
@@ -77,7 +77,7 @@ function seek(step) {
   .lesson.joined.expanded { grid-template-rows:max(490px,58%) minmax(230px,1fr) }
 }
 /* 技术实验另有矩阵选格、滑杆和返回入口。 */
-@container (max-width:1119px) {
+@container (width < 1000px) {
   .lesson.experiment { --screen-height:clamp(590px,69vw,680px) }
   .lesson.experiment.joined.expanded { grid-template-rows:max(590px,67%) minmax(210px,1fr) }
 }

@@ -1,18 +1,28 @@
 <template>
-  <div class="app" :class="{ 'nav-open': navOpen, 'in-demo': route.name === 'demo', drawer: narrow, 'basic-page': route.name === 'basic' }" :style="{ '--side-w': `${sideW}px` }">
+  <div class="app" :class="{
+    'nav-open': drawerOpen, drawer: smallScreen, collapsed: !smallScreen && !sidebarOpen,
+    'in-demo': route.name === 'demo', 'basic-page': route.name === 'basic',
+  }" :style="{ '--side-w': `${sideW}px` }">
     <!-- 键盘用户的第一个 Tab 停在这里, 回车直接进正文, 不用先走完整个侧栏。
          用按钮不用 <a href="#main">: 站点是 hash 路由, 地址栏变成 #main 会被当成换页 -->
     <button type="button" class="skip-link" @click="skipToMain">跳到正文</button>
-    <!-- 窄屏: 顶栏 + 抽屉式侧栏 -->
     <header class="topbar">
-      <button ref="burger" type="button" class="hamburger" :aria-expanded="navOpen" aria-controls="sidebar"
-              title="课程目录" :aria-label="navOpen ? '关闭章节导航' : '打开章节导航'" @click="navOpen = !navOpen">{{ navOpen ? '✕' : '☰' }}</button>
-      <span v-if="route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
+      <button ref="burger" type="button" class="hamburger" :aria-expanded="sidebarOpen" aria-controls="sidebar"
+              :title="sidebarLabel" :aria-label="sidebarLabel" @click="toggleSidebar">
+        <span v-if="smallScreen" aria-hidden="true">{{ drawerOpen ? '✕' : '☰' }}</span>
+        <svg v-else aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="4" width="19" height="16" rx="3" />
+          <path d="M9 4v16" />
+          <path :d="sidebarOpen ? 'M16.5 9.5 14 12l2.5 2.5' : 'M14 9.5l2.5 2.5-2.5 2.5'" />
+        </svg>
+      </button>
+      <span v-if="smallScreen && route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
     </header>
     <div class="backdrop" @click="closeDrawer" />
 
-    <!-- 窄屏抽屉关着时整个侧栏 inert: 看不见的 90 多个链接不进 Tab 顺序, 读屏也不读 -->
-    <aside id="sidebar" class="sidebar" :inert="(narrow && !navOpen) || null">
+    <!-- 目录收起时，链接退出键盘和读屏导航。 -->
+    <aside id="sidebar" class="sidebar" :inert="!sidebarOpen || null">
       <div class="brand">
         <div class="brand-row">
           <h1>LLM 全栈教程</h1>
@@ -191,27 +201,49 @@ import { useChapterNav } from '@/composables/useChapterNav.js'
 const router = useRouter()
 const route = useRoute()
 
-// ── 学习进度 + 窄屏抽屉 ─────────────────────────────────────────────
-const progress = useProgress()
-const navOpen = ref(false)
+// 桌面目录占据独立一列，手机抽屉临时覆盖正文，两者的开关互不影响。
+const viewportWidth = ref(typeof window === 'undefined' ? 1280 : window.innerWidth)
+const smallScreen = computed(() => viewportWidth.value <= 900)
+const drawerOpen = ref(false)
+const OPEN_KEY = 'llm-side-open'
+const desktopOpen = ref((() => {
+  try {
+    const saved = localStorage.getItem(OPEN_KEY)
+    return saved === null ? null : saved === 'true'
+  } catch (_) { return null }
+})())
+// 未选过时，给 1.0 的演示和讲解预留约 1000px，选过后以读者的设置为准。
+const sidebarOpen = computed(() => smallScreen.value
+  ? drawerOpen.value
+  : desktopOpen.value ?? (route.name !== 'basic' || viewportWidth.value >= 1366))
+const sidebarLabel = computed(() => sidebarOpen.value ? '收起课程目录' : '展开课程目录')
+const onResize = () => {
+  viewportWidth.value = window.innerWidth
+  if (!smallScreen.value) drawerOpen.value = false
+}
+const toggleSidebar = () => {
+  if (smallScreen.value) {
+    drawerOpen.value = !drawerOpen.value
+    return
+  }
+  desktopOpen.value = !sidebarOpen.value
+  try { localStorage.setItem(OPEN_KEY, String(desktopOpen.value)) } catch (_) { /* 隐私模式 */ }
+}
 const burger = ref(null)
 const mainEl = ref(null)
 const skipToMain = () => mainEl.value?.focus()
 const closeDrawer = () => {
-  navOpen.value = false
+  drawerOpen.value = false
   burger.value?.focus({ preventScroll: true })
 }
 const onNavClick = async (event) => {
-  if (!narrow.value || !navOpen.value || !event.target.closest('a[href]')) return
-  navOpen.value = false
+  if (!drawerOpen.value || !event.target.closest('a[href]')) return
+  drawerOpen.value = false
   await nextTick()
   mainEl.value?.focus({ preventScroll: true })
 }
-// 第一阶段总览给演示让出整行，沿用小屏的抽屉导航和键盘行为。
-const narrowQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 900px)') : null
-const smallScreen = ref(!!narrowQuery?.matches)
-const narrow = computed(() => smallScreen.value || route.name === 'basic')
-const onNarrow = (e) => { smallScreen.value = e.matches }
+
+const progress = useProgress()
 const level = computed(() => progress.state.level)
 const levelNow = computed(() => LEVELS.find((l) => l.id === level.value) || LEVELS[LEVELS.length - 1])
 // 章节数的口径: learningPath 去掉序章 (home)
@@ -243,9 +275,8 @@ const startResize = () => {
 const readCount = computed(() => chapters.filter((p) => progress.isVisited(p.route)).length)
 watch(() => route.name, async (name) => {
   progress.visit(name)
-  const wasDrawerOpen = narrow.value && navOpen.value
-  navOpen.value = false
-  if (wasDrawerOpen) {
+  if (drawerOpen.value) {
+    drawerOpen.value = false
     await nextTick()
     mainEl.value?.focus({ preventScroll: true })
   }
@@ -260,8 +291,12 @@ const resetProgress = () => {
 const { prev, next } = useChapterNav()
 const onKey = (e) => {
   if (route.name === 'demo') return
-  if (e.key === 'Escape' && navOpen.value) {
-    closeDrawer()                 // 侧栏随即变 inert，焦点回到打开按钮
+  if (e.key === 'Escape' && sidebarOpen.value && !e.defaultPrevented) {
+    if (drawerOpen.value) closeDrawer()
+    else if (e.target.closest?.('#sidebar, .side-resize, .hamburger')) {
+      toggleSidebar()
+      burger.value?.focus({ preventScroll: true })
+    }
     return
   }
   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -277,11 +312,11 @@ const onKey = (e) => {
 }
 onMounted(() => {
   window.addEventListener('keydown', onKey)
-  narrowQuery?.addEventListener?.('change', onNarrow)
+  window.addEventListener('resize', onResize)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
-  narrowQuery?.removeEventListener?.('change', onNarrow)
+  window.removeEventListener('resize', onResize)
 })
 
 const openGroups = ref({})
@@ -309,7 +344,7 @@ watch(
 
 const revealCurrentChapter = async () => {
   await nextTick()
-  if (smallScreen.value && !navOpen.value) return
+  if (!sidebarOpen.value) return
   const sidebar = document.getElementById('sidebar')
   const active = sidebar?.querySelector('a[aria-current="page"]')
   if (!active) return
@@ -317,7 +352,7 @@ const revealCurrentChapter = async () => {
   if (row.top < frame.top) sidebar.scrollTop += row.top - frame.top - 12
   else if (row.bottom > frame.bottom) sidebar.scrollTop += row.bottom - frame.bottom + 12
 }
-watch([() => route.name, level, navOpen], revealCurrentChapter)
+watch([() => route.name, level, sidebarOpen], revealCurrentChapter)
 onMounted(revealCurrentChapter)
 
 // ── 主题切换 ──────────────────────────────────────────────────────

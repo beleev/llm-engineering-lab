@@ -92,14 +92,39 @@ def check_basic_layout(page, base):
     expect(page.get_by_role('radio', name='本步讲解')).to_be_checked()
     expect(note).to_have_count(1)
     expect(note.locator('table')).to_contain_text('编号')
-    expect(page.locator('#sidebar')).to_have_attribute('inert', '')
-    page.locator('.hamburger').click()
-    expect(page.locator('#sidebar a[aria-current="page"]')).to_be_in_viewport()
+    sidebar = page.locator('#sidebar')
+    toggle = page.locator('button[aria-controls="sidebar"]')
+
+    def check_alignment():
+        # 从导读、演示到页尾翻章，不能有第二套缩进或窄屏溢出。
+        issues = page.locator('.basic-overview').evaluate("""root => {
+            const {left,right} = root.getBoundingClientRect()
+            const blocks = root.querySelectorAll(':scope > *, .lesson-intro, .lesson.joined')
+            return [...blocks].filter(el => {
+                const r = el.getBoundingClientRect()
+                return Math.abs(r.left-left)>1 || Math.abs(r.right-right)>1 || el.scrollWidth>el.clientWidth+1
+            }).map(el => el.className)
+        }""")
+        assert not issues, issues
+
+    expect(toggle).to_have_attribute('aria-expanded', 'true')
+    current = sidebar.locator('a[aria-current="page"]')
+    expect(current).to_be_in_viewport()
+    expect(page.locator('.backdrop')).to_be_hidden()
+    assert frame.bounding_box()['x'] >= sidebar.bounding_box()['width']
+    check_alignment()
+    current.focus()
     page.keyboard.press('Escape')
-    expect(page.locator('.hamburger')).to_be_focused()
+    expect(toggle).to_be_focused()
+    expect(sidebar).to_have_attribute('inert', '')
+    expect(page.locator('.side-resize')).to_be_hidden()
+    page.reload()
+    expect(toggle).to_have_attribute('aria-expanded', 'false')
+    expect(note).to_have_count(1)
     for w, h in [(1280, 800), (1440, 900), (1920, 1080), (1024, 768), (390, 844)]:
         page.set_viewport_size({'width':w, 'height':h})
         page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+        check_alignment()
         left, right = frame.bounding_box(), reader.bounding_box()
         if w >= 1280:
             assert left['width'] >= .64*w and right['x'] >= left['x'] + left['width'], (w, left, right)
@@ -119,6 +144,12 @@ def check_basic_layout(page, base):
         assert reader.locator('.reader-body').evaluate(
             'e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1'), step
         if step == 4:
+            toggle.click()
+            expect(current).to_be_in_viewport()
+            expect(note).to_have_attribute('data-step', '4')
+            check_alignment()
+            toggle.click()
+            expect(inline.locator('#counter')).to_have_text('第 4 / 15 步')
             expect(note).to_contain_text('35.4%')
         if step == 7:
             expect(note).to_contain_text('−0.214')
@@ -138,7 +169,7 @@ def check_basic_layout(page, base):
     page.locator('.tour-bar button').click()
     expect(note).to_have_attribute('data-step', '4')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 1.0 分栏比例、15 步讲解、算例联动、三种阅读方式与折叠导航', flush=True)
+    print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、15 步讲解、算例联动与三种阅读方式', flush=True)
 
 
 def check_reading(page, base):
