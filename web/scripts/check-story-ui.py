@@ -62,7 +62,7 @@ WALK = """() => {
   }
   function layout() {
     const root = document.documentElement
-    check(root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1,'页面溢出')
+    check(root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1,'页面溢出 '+root.scrollWidth+'×'+root.scrollHeight)
     const labels = $('#guide').dataset.mode==='story' ? geometry($('#sketch')) :
       all('#sketch text').map(el=>[el.textContent,el.getBBox()])
     check(labels.length && $('#takeaway').textContent.trim(),'空画面')
@@ -119,10 +119,22 @@ WALK = """() => {
       $('#resumeStory').click()
       check(hash===location.hash && snapshot===$('#sketch').innerHTML,'实验返回错误')
     }
+    let within=0
+    while ($('#next').hasAttribute('data-within')) {
+      check(++within<8, '图内导航循环')
+      const before=$('#sketch').innerHTML, cursor=$('.case-count').textContent
+      $('#next').click()
+      check(location.hash===hash && $('.case-count').textContent!==cursor, '图内导航应停留在当前页')
+      layout()
+      $('#prev').click()
+      check(location.hash===hash && $('#sketch').innerHTML===before && $('.case-count').textContent===cursor, '上一步未恢复图内条件')
+      $('#next').click()
+    }
+    const last=$('#sketch').innerHTML
     $('#next').click()
     if (location.hash!==home) {
       $('#prev').click()
-      check(location.hash===hash && $('#sketch').innerHTML===snapshot,'后退没有复原')
+      check(location.hash===hash && $('#sketch').innerHTML===last,'后退没有复原')
       $('#next').click()
     }
   } while(location.hash!==home)
@@ -146,6 +158,17 @@ WALK = """() => {
   }
   return [acts.size,branches,steps]
 }"""
+
+
+def next_slide(player):
+    """从当前条件走完所有对照，再翻一页。"""
+    button = player.locator('#next')
+    for _ in range(7):
+        within = button.get_attribute('data-within') is not None
+        button.click()
+        if not within:
+            return
+    raise AssertionError('图内导航循环')
 
 
 def check_basic_layout(page, base):
@@ -201,13 +224,13 @@ def check_basic_layout(page, base):
         else:
             assert left['width'] >= .9*available and right['y'] >= left['y'] + left['height'], (w, left, right)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    inline.locator('#next').click()
+    next_slide(inline)
     expect(note).to_have_attribute('data-step', '2')
     expect(frame).to_be_in_viewport(ratio=.95)
     page.set_viewport_size({'width':1280,'height':800})
     for step in range(2, 27):
         if step > 2:
-            inline.locator('#next').click()
+            next_slide(inline)
         expect(note).to_have_attribute('data-step', str(step))
         expect(note.locator('figure')).to_be_visible()
         assert reader.locator('.reader-body').evaluate(
@@ -224,23 +247,23 @@ def check_basic_layout(page, base):
             for label, value in [('查询 Q','−1.161'), ('键 K','1.04'), ('值 V','0.78')]:
                 inline.get_by_role('button', name=label, exact=True).click()
                 expect(note.locator('figure')).to_contain_text(value)
-            inline.get_by_role('button', name='查询 Q').click()
+            inline.get_by_role('button', name='查询 Q', exact=True).click()
         if step == 8:
             expect(inline.locator('#sketch')).to_contain_text('92.2°')
             inline.get_by_role('button', name='l₄', exact=True).click()
             expect(inline.locator('#sketch')).to_contain_text('143.2°')
         if step == 11:
             expect(note).to_contain_text('35.4%')
-            inline.get_by_role('button', name='最近 3 格').click()
+            inline.get_by_role('button', name='最近 3 格', exact=True).click()
             expect(note).to_contain_text('50.2%')
-            inline.get_by_role('button', name='全部 4 格').click()
+            inline.get_by_role('button', name='全部 4 格', exact=True).click()
         if step == 12:
-            inline.get_by_role('button', name='第 2 列').click()
+            inline.get_by_role('button', name='第 2 列', exact=True).click()
             expect(note).to_contain_text('−0.088')
         if step == 14:
-            inline.get_by_role('button', name='只换 K').click()
+            inline.get_by_role('button', name='只换 K', exact=True).click()
             expect(note.locator('figure')).to_contain_text('18.8%')
-            inline.get_by_role('button', name='只清空 V').click()
+            inline.get_by_role('button', name='只清空 V', exact=True).click()
             expect(note.locator('figure')).to_contain_text('35.4%')
             expect(note.locator('figure')).to_contain_text('0.317')
         if step == 15:
@@ -350,7 +373,7 @@ def check_reading(page, base):
     page.goto('about:blank')
     page.goto(base + 'basic')
     expect(active).to_have_attribute('data-point', '1')
-    inline.locator('#next').click()
+    next_slide(inline)
     expect(active).to_have_attribute('data-point', '3')
     expect(active).to_contain_text('监督标签')
     with page.expect_popup() as popup:
@@ -464,7 +487,7 @@ def check_loading(page, base):
         expect(page.locator('.reader-status')).to_have_count(0)
         assert 'basic.html?v=' in page.locator(frame).get_attribute('src')
         assert 'undefined' not in page.locator('#main').inner_text()
-        page.frame_locator(frame).locator('#next').click()
+        next_slide(page.frame_locator(frame))
         expect(active).to_have_attribute('data-point', '3')
         expect(active).to_contain_text('监督标签')
     print('PASS 1.0 内嵌与展开的失败重试、旧版兼容和正文切换', flush=True)

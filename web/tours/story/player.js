@@ -55,7 +55,7 @@ function illustrate(svg, picture, motion) {
 }
 
 // 总览和技术实验共用画布与地址栏。只有主动打开实验才切换路线。
-export function play({tour, plan, story, steps, render, openDataLab, space}) {
+export function play({tour, plan, story, steps, render, openDataLab, space, walkthrough}) {
   const frame = window.frameElement
   const hosted = frame?.hasAttribute('data-loop')
   const inline = frame?.hasAttribute('data-inline')
@@ -85,7 +85,16 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
   let frames = sequence(plan, story, state.choices)
   let at = -1
   const isStory = () => at < 0
-  const current = () => frames[state.at]
+  // 章节链接、回看和正文仍按原来的主步骤定位。图内光标保存在本次阅读会话里。
+  const previews=state.previews??={}
+  let walk,preview
+  const current = () => preview??frames[state.at]
+  function select(key,value,scrubbing=false) {
+    delete previews[key]
+    state.choices[key]=value
+    frames=sequence(plan,story,state.choices)
+    goStory(state.at,scrubbing)
+  }
   const labIndex = (id, step) => steps.findIndex(s => s.scene.id===id && s.step===step)
 
   // 手机初次进入阶段时，嵌入框常有一半在屏幕外。打开目录前先让下沿可见。
@@ -128,6 +137,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
     state.at = frames[n] ? n : 0
     delete state.branch
     state.started = true
+    const main=frames[state.at]
+    walk=walkthrough?.(main,state.choices,previews)
+    preview=walk?.preview
+      ? sequence(plan,story,{...state.choices,[walk.key]:walk.value})[state.at]
+      : null
     const f = current(), next = frames[state.at+1]
     guide.dataset.mode = 'story'
     guide.dataset.scene = 'overview'
@@ -140,6 +154,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
       : tour.scenes[0].no+'　'+tour.name
     $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
+    if(walk) {
+      const part=make('span','图内 '+(walk.index+1)+'/'+walk.total)
+      part.className='case-count'
+      $(lesson?'#chapter':'#crumb').append(part)
+    }
     $('#counter').textContent = '第 '+(state.at+1)+' / '+frames.length+' 步'
     $('.track').setAttribute('aria-valuenow',state.at+1)
     $('.track').setAttribute('aria-valuemax',frames.length)
@@ -166,9 +185,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
         input.setAttribute('aria-label',label)
         // 保留同一个输入框，拖动时只替换这一帧的读数和几何体。
         input.oninput=()=>{
-          state.choices[key]=Number(input.value)
-          frames=sequence(plan,story,state.choices)
-          goStory(state.at,true)
+          select(key,Number(input.value),true)
         }
         controls.append(make('span',label),input,make('output',''))
       }
@@ -181,15 +198,15 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
       const group = document.createElement('div')
       group.setAttribute('role','group')
       group.setAttribute('aria-label',label)
-      items.forEach((item,i) => {
-        const button = link(item, () => {
-          state.choices[key] = i
-          frames = sequence(plan, story, state.choices)
-          goStory(state.at)
+      const order=walk?.order??items.map((_,i)=>i)
+      const chosen=walk?.value??state.choices[key]??f.choice.initial??0
+      order.forEach(i => {
+        const button = link(items[i], () => {
+          select(key,i)
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
         button.dataset.choice = key
-        button.setAttribute('aria-pressed', !f.choice.pending && (state.choices[key] ?? f.choice.initial ?? 0)===i)
+        button.setAttribute('aria-pressed', !f.choice.pending && chosen===i)
         group.append(button)
       })
       controls.append(group)
@@ -197,9 +214,14 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
     $('#takeaway').textContent = f.result
     $('#calc').textContent = '深入原理'
     $('#calc').hidden = false
-    $('#coming').textContent = next ? (lesson ? (state.at+1)+' / '+frames.length : '') : following ? '下一阶段' : '本阶段完成'
-    $('#prev').disabled = !state.at
-    $('#next').textContent = next ? next.action+' →' : following ? following[1]+' →' : '重新体验 ↺'
+    const within=walk?.next
+    $('#coming').textContent = next || within ? (lesson ? (state.at+1)+' / '+frames.length : '') : following ? '下一阶段' : '本阶段完成'
+    $('#prev').disabled = !state.at && !walk?.prev
+    const resume=walk && main.resume
+    const action=within?.label || (next ? resume||next.action : following?.[1])
+    $('#next').textContent = action ? action+' →' : '重新体验 ↺'
+    $('#next').toggleAttribute('data-within',!!within)
+    $('#next').title=within ? '下一步，图内查看'+action+'（→）' : '下一步（→）'
     window.scrollTo(0,0)
     announce('overview',state.at+1,chapterOf(f))
   }
@@ -211,6 +233,8 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
     const branch = plan.branches[state.branch]
     if (branch && !branch[1].includes(scene.id)) delete state.branch
     space?.hide()
+    $('#next').removeAttribute('data-within')
+    $('#next').title='下一步（→）'
     guide.dataset.mode = 'lab'
     delete guide.dataset.act
     $('#calc').textContent = tour.course ? '原理与自测' : '看计算'
@@ -246,10 +270,16 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
   }
   function move(delta) {
     if (isStory()) {
+      const stop=delta>0?walk?.next:walk?.prev
+      if(stop) {
+        previews[walk.key]=walk.index+delta
+        return goStory(state.at)
+      }
       if (delta<0 && !state.at) return
       if (state.at+delta===frames.length) {
         if (following) return notify('loop-open',following[0])
         state.choices = {}
+        for(const key of Object.keys(previews)) delete previews[key]
         frames = sequence(plan,story,state.choices)
         return goStory(0)
       }

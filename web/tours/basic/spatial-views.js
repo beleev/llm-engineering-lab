@@ -13,16 +13,17 @@ const fields=['q','k','v']
 const types=['查询 Q','键 K','值 V']
 const zero=[0,0,0]
 const coordinate=v=>scale(v,100)
+const signed=v=>(v<0?'− ':'+ ')+fmt(Math.abs(v))
 
 // 整层与特写使用同一套四条通路。z 表示输入位置，x 依次经过各个计算，y 分开三类投影。
-function lanes(s,run,selected,wide=false,prefix='hell') {
+function lanes(s,run,selected,wide=false,prefix='hell',overviewing=false) {
   const a=wide?1.8:1,x=-241*a,u=-137*a
   range(prefix.length,i=>{
     const z=lane(i), hot=i===selected
     const id='letter'+i
     s.tile(id,[x,0,z],[42,21,33],hot?gold:'#6183af')
     if(wide&&hot) s.grow('normal',0,.35)
-    if(hot) s.tag(id,wide?ids[i]:prefix,amber,-33,wide?20:26,wide?38:65)
+    if(hot&&!overviewing) s.tag(id,wide?ids[i]:prefix,amber,-33,wide?20:26,wide?38:65)
     const split=[x+48*a,0,z]
     s.rod('branch'+i,[x+20,0,z],split,hot?gold:muted,hot?3.8:2.5)
     if(wide)s.grow([x+20,0,z],.22,.42)
@@ -144,13 +145,13 @@ function traceLayer(s,t) {
   } else travel('exit',[227,0,z],[271,0,z],blue,(t-.93)/.07,7)
 }
 
-export function overview(run,prefix='hell',progress=0) {
+export function overview(run,prefix='hell',progress=0,opening) {
   const open=!run
   run??=f
   const active=prefix.length-1
   const s=stage(open?'transformer':'readout',open?-.31+.61*progress:.23,open ? 0.36+.25*Math.sin(Math.PI*progress):.49,
-    open?[69,30,603,263]:[22,24,409,256],open?660:435)
-  lanes(s,run,active,false,prefix)
+    open?[52,31,607,215]:[22,24,409,256],open?660:435)
+  lanes(s,run,active,false,prefix,open)
   s.deck('layer',2,-62,lane(active/2),550,42*prefix.length,prefix.length)
   terrain(s,run.attn,active,29,52)
   mlp(s,run,active)
@@ -162,15 +163,52 @@ export function overview(run,prefix='hell',progress=0) {
     s.rod('toHead'+i,[227,0,z],[271,0,z],hot?blue:muted,2.45,true)
   })
   if(open) {
-    s.tag('q00','拆成三路',blue,-12,-38,92)
-    s.tag('attn31','读前文',sea,10,53,78)
-    s.tag('unit00','逐行加工',violet,0,-28,95)
-    s.tag('toHead3','猜 ？',ink,30,1,62)
+    // 整座模型保留在原位，每一停只把参与这次计算的部分点亮。
+    const areas=[
+      /^(letter|branch|junction)/,
+      /^(letter3|branch3|junction3|[qkv](in3|3))/,
+      /^(q3|k\d|attn3|score)/,
+      /^(v\d|attn3|read3|add3|bypass3)/,
+      /^(h3|out3|unit3|from3|to3|in\d|back\d|sum3|skip3|add3)/,
+      /^(out3|sum3|to3|toHead3)/,
+    ]
+    const i=opening.index
+    for(const n of s.nodes) {
+      if(!areas[i].test(n.id)) n.opacity=(n.opacity??1)*(i===0?.51:.21)
+    }
     traceLayer(s,progress)
+    const mark=(id,t,c,dx,dy,w)=>s.tag(id,t,c,dx,dy,w,true)
+    if(i===0) {
+      mark('letter3','用最后的 l 来猜',amber,-29,28,145)
+      s.tag('letter0','从 h 开始读',gray,-5,-31,114)
+      s.tag('toHead3','猜哪一个？',blue,17,21,113)
+    } else if(i===1) {
+      mark('q31','Q 想找什么',blue,91,-40,117)
+      mark('k31','K 能否对上',violet,126,-2,115)
+      mark('v31','V 传出内容',sea,91,40,115)
+      s.tag('letter3','同一个 l',amber,-16,-41,97)
+    } else if(i===2) {
+      s.tag('q30','最后的 l 发问',blue,-15,-37,130)
+      mark('attn31','分给 e 的最多',sea,-19,-68,133)
+      s.tag('attn33','也会看自己',amber,64,34,112)
+    } else if(i===3) {
+      mark('value1','e₂ 带回 '+fmt(f.attn[3][1]*f.v[1][0]),sea,-17,37,147)
+      s.tag('add3','把四份加起来',ink,65,-51,140)
+    } else if(i===4) {
+      s.tag('add3','绕过这层再相加',amber,-79,-39,156)
+      mark('unit30','正数原样通过',violet,19,-30,133)
+      s.tag('unit34','负数变成 0',gray,-1,35,118)
+    } else {
+      mark('toHead3','猜了 '+vocab[maxIndex(f.probs[3])],blue,-2,-32,92)
+      s.tag('out31','用最后一行打分',ink,-92,41,151)
+    }
+    s.flow(opening.flow,[blue,violet,sea,sea,violet,amber][i])
   } else {
     const probs=run.probs[active],best=maxIndex(probs)
-    s.tag('attn'+active+maxIndex(run.attn[active]),'读前文',blue,4,38,79)
-    s.tag('toHead'+active,'打分',sea,14,-33,59)
+    const source=maxIndex(run.attn[active])
+    s.tag('attn'+active+source,'最关注第 '+(source+1)+' 格',blue,4,38,124,true)
+    s.tag('toHead'+active,'给字母打分',sea,14,-33,115)
+    s.describe('只用最后一行选概率最高的字母',prefix+' 追加 '+vocab[best]+'  →  '+prefix+vocab[best],blue)
     s.text(550,22,'下一字母',ink,184,21)
     probs.forEach((v,i)=>{
       const c=i===best?blue:i===3?sea:gray
@@ -186,9 +224,10 @@ export function overview(run,prefix='hell',progress=0) {
 export function targets() {
   const s=stage('tasks',.62,.78,[42,20,399,254])
   terrain(s,f.attn.map((r,i)=>r.map((p,j)=>j<=i ? 0.52:0)),3,62,39)
-  s.tag('attn00','h₁',blue,-41,-21,42)
-  s.tag('attn30','l₄',amber,-38,17,42)
-  s.tag('attn13pad','后文',gray,21,-28,59)
+  s.tag('attn00','先读到 h',blue,-41,-21,97)
+  s.tag('attn30','这一排读到 hell',amber,-38,20,151,true)
+  s.tag('attn13pad','挡住后文',gray,21,-28,100)
+  s.describe('每往前读一格，就多出一道预测题','输入 h e l l　→　答案 e l l o')
   s.panel('能看见 → 猜',[...ids.map((_,i)=>['hell'.slice(0,i+1),'ello'[i],colors[i]])],'四行一起算')
   return s.view()
 }
@@ -212,7 +251,7 @@ export function positions(added) {
   axes(s,72)
   const start=coordinate(w.tok[2])
   s.rod('word',zero,start,blue,2.7,true)
-  s.tag('word',added?'字母 l':'l₃ ＝ l₄',blue,-8,23,78)
+  s.tag('word',added?'字母 l':'两个 l 完全重合',blue,-8,23,added?78:151,true)
   if(added) [2,3].forEach(i=>{
     const p=coordinate(f.x[i])
     s.rod('offset'+i,start,p,colors[i],1.45,true)
@@ -220,10 +259,12 @@ export function positions(added) {
     s.rod('position'+i,zero,p,colors[i],2.45,true)
     s.grow(zero,.35,.96)
     s.face('slice'+i,zero,start,p,colors[i])
-    s.tag('position'+i,ids[i],colors[i],30,i===2?-13:14)
+    s.tag('position'+i,i===2?'第 3 格的 l':'第 4 格的 l',colors[i],36,i===2?-13:14,111)
   })
   const gap=Math.hypot(...add(f.x[2],scale(f.x[3],-1)))
   const values=added?f.x[3]:w.tok[2]
+  if(added)s.describe('字母相同，位置不同，终点就分开了','第 4 格　'+fmt(w.tok[2][0])+' '+signed(w.pos[3][0])+' ≈ '+fmt(f.x[3][0]),amber)
+  else s.describe('按字母编号查表，两次都读到同一行','第 3 格和第 4 格都查编号 2')
   s.panel(added?'位置相加后的 l₄':'两个 l 共用一行',values.map((v,j)=>['第 '+(j+1)+' 项',fmt(v),added?amber:blue]),
     '相距 '+fmt(added?gap:0),added?violet:blue)
   return s.view()
@@ -239,6 +280,7 @@ export function norm() {
   s.tag('normal','归一化后',blue,38,5,92)
   s.tag('position3','原输入',amber,59,-7,78)
   const len=a=>fmt(Math.hypot(...a))
+  s.describe('三个数除以同一尺度，箭头方向不变','第一项　'+fmt(f.x[3][0])+' ÷ '+fmt(f.first.rms[3])+' ≈ '+fmt(f.first.out[3][0]))
   s.panel('沿原方向伸长',[['原长度',len(f.x[3]),amber],['除以',fmt(f.first.rms[3])],['新长度',len(f.first.out[3]),blue]],'约为 √3')
   return s.view()
 }
@@ -246,7 +288,8 @@ export function norm() {
 export function split(i) {
   const s=stage('split',.69,.31,[46,13,394,266])
   lanes(s,f,i,true)
-  s.panel(ids[i]+' 的三条路',[['查询 Q','找谁',blue],['键 K','跟谁配',violet],['值 V','传什么',sea]],'共用 3 张权重表')
+  s.describe('同一行输入，分别乘三张不同的表',ids[i]+' 的首项　'+fields.map(k=>k.toUpperCase()+' '+fmt(f[k][i][0],2)).join('　'))
+  s.panel(ids[i]+' 的三条路',[['查询 Q','想找什么',blue],['键 K','能否对上',violet],['值 V','传出什么',sea]],'共用 3 张权重表')
   return s.view()
 }
 
@@ -271,7 +314,8 @@ export function multiply(i,m) {
   })
   s.tile('plane',[0,0,0],[181,1,187],'#b9ceef',.23)
   range(3,d=>s.tile(key+i+d,[(d-1)*62,0,129],[50,16,25],d?muted:c))
-  s.tag(key+i+'0',fmt(f[key][i][0]),c,2,28,79)
+  s.tag(key+i+'0','相加得 '+fmt(f[key][i][0]),c,20,25,146,true)
+  s.describe('左边三个数，逐个乘这一列的权重',fmt(products[0])+' '+signed(products[1])+' '+signed(products[2])+' ≈ '+fmt(f[key][i][0]),c)
   s.panel(types[m]+' 的第一项',products.map((v,j)=>['乘 '+fmt(matrix[j][0],2),fmt(v),v<0?amber:blue]),'相加  '+fmt(f[key][i][0]),c)
   return s.view()
 }
@@ -305,15 +349,18 @@ export function match(i) {
   s.tag('edge0','零分平面',blue,27,28,87)
   s.rod('query',zero,coordinate(q),blue,3.8,true)
   s.grow(zero,0,.5)
-  s.tag('query','Q₄',blue,-15,-23,48)
+  s.tag('query','Q₄ 想找什么',blue,-15,-23,125,true)
   s.ball('keyEnd',end,3,violet)
-  s.tag('keyEnd','K · '+ids[i],violet,15,i<2?24:-23,73)
+  s.tag('keyEnd','拿 '+ids[i]+' 的 K 来比',violet,15,i<2?24:-23,146)
   s.face('triangle',zero,end,foot,violet,.18)
   s.rod('drop',end,foot,gold,1.45)
   s.rod('projection',zero,foot,colors[3],3.2)
   s.ball('foot',foot,5,gold)
   const arc=j=>add(scale(x,31*Math.cos(angle*j/24)),scale(y,31*Math.sin(angle*j/24)))
   range(24,j=>s.rod('arc'+j,arc(j),arc(j+1),gold,1.3))
+  const rank=1+f.scores[3].filter(v=>v>f.scores[3][i]).length
+  s.describe(i===1?'四个键都在负侧，e 离零分平面最近':'看橙色投影，反向伸得越长分越低',
+    ids[i]+' 得 '+fmt(f.scores[3][i])+' 分，四格中排第 '+rank,violet)
   s.panel('Q₄ 与 '+ids[i]+' 的键',[['夹角',fmt(degrees,1)+'°',violet],['投影',fmt(projection),amber],
     ['点积',fmt(product)],['除以','√3']],'得分 '+fmt(f.scores[3][i]))
   return s.view()
@@ -322,11 +369,13 @@ export function match(i) {
 export function causal(run,mask) {
   const s=stage('mask',.56,.85,[25,20,395,268])
   terrain(s,run.attn,2,65,115)
-  s.tag('attn20pad','l₃ 这行',violet,-66,12,81)
+  s.tag('attn20pad','第 3 格在预测',violet,-54,12,128)
   const p=run.attn[2][3]
   s.tag(p?'attn23':'attn23pad',p?percent(p):'不可见',p?'#bd2139':gray,31,-24,77)
   const raw=run.masked[2][3]
   const denom=run.masked[2].reduce((a,b)=>a+Math.exp(b),0)
+  s.describe(['先把未来位置的分数改成负无穷','填 0 分，未来反而分走最多','不遮挡，答案就提前进了输入'][mask],
+    '取指数后　'+fmt(Math.exp(raw))+' ÷ '+fmt(denom)+' ≈ '+percent(p),mask?'#bc324f':sea)
   s.panel('l₃ 能偷看 l₄ 吗',[['分数',fmt(raw)],['取指数',fmt(Math.exp(raw))],['行总和',fmt(denom)]],
     mask?'泄露 '+percent(p):'未来份额  0%',mask?'#bc324f':sea)
   return s.view()
@@ -342,6 +391,9 @@ export function shares(run,exponent=false) {
   })
   const i=maxIndex(values[3])
   s.tag('attn3'+i,exponent?fmt(values[3][i]):percent(values[3][i]),colors[i],0,-29,79)
+  if(exponent)s.describe('负分也能变成正数，排名保持不变','字母 e　'+fmt(run.scores[3][1])+' 取指数 ≈ '+fmt(data[3][1]),sea)
+  else s.describe(['每格除以总和，才是它分到的比例','挡住 h 后，分母变小，e 占得更多','只剩两个 l 分这 100%'][run.attn[3].filter(p=>!p).length],
+    ids[i]+'　'+fmt(data[3][i])+' ÷ '+fmt(sum)+' ≈ '+percent(run.attn[3][i]),colors[i])
   s.panel(exponent?'l₄ 这行取指数':'l₄ 分给谁',values[3].map((p,j)=>[ids[j],exponent?fmt(p):percent(p),p?colors[j]:gray]),
     (exponent?'合计 ':'除以 ')+fmt(sum),sea)
   return s.view()
@@ -366,6 +418,10 @@ export function weighted(run,d) {
     })
     s.tag('pad'+i+2,ids[i],ps[i]?colors[i]:gray,0,32,42)
   })
+  const lead=maxIndex(ps),v=run.v[lead][d]
+  s.tag('item'+lead+d,terms[lead]>0?'这项拉高总和':'这项拉低总和',colors[lead],20,-36,133,true)
+  s.describe('用分到的比例，乘内容的第 '+(d+1)+' 项',
+    ids[lead]+'　'+fmt(v)+' × '+percent(ps[lead])+' ≈ '+fmt(terms[lead]),colors[lead])
   s.panel('第 '+(d+1)+' 列的贡献',terms.map((v,i)=>[ids[i],fmt(v),ps[i]?colors[i]:gray]),
     '合计  '+fmt(run.ctx[3][d]),sea)
   return s.view()
@@ -377,7 +433,7 @@ function hull(s,run,ctx=run.ctx[3]) {
   points.forEach((p,i)=>{
     const on=visible[i]
     s.ball('v'+i,p,on?7:4,on?colors[i]:muted)
-    s.tag('v'+i,ids[i],on?colors[i]:gray,i%2?29:-27,i<2?19:-17,43)
+    s.tag('v'+i,ids[i],on?colors[i]:gray,[17,-28,41,19][i],[23,-17,6,-26][i],43)
     if(!on)return
     for(let j=0;j<i;j++)if(visible[j]) {
       s.rod('hull'+i+j,p,points[j],'#679bc9',1.4)
@@ -392,7 +448,7 @@ function hull(s,run,ctx=run.ctx[3]) {
 }
 
 export function sumView(run,original) {
-  const s=stage('sum',-1.82,1.37,[35,26,391,251])
+  const s=stage('sum',.27,.63,[36,29,397,254])
   const points=hull(s,original,run.ctx[3])
   const leader=maxIndex(original.attn[3])
   const p=original.attn[3][leader]
@@ -411,14 +467,17 @@ export function sumView(run,original) {
   }
   s.rod('result',zero,current,dark,2.25,true)
   s.grow(zero,.76,1)
-  s.tag('ctx','合成点',ink,61,-38,78)
+  s.tag('ctx','加权后的结果',ink,-16,-73,135,true)
+  const share=run.attn[3][leader]
+  s.describe(share===1?'只读一个位置，终点就落在它上面':share===0?'去掉这份内容，终点留在其余点之间':'份额越多，合成点越靠近这个顶点',
+    ids[leader]+' 占 '+percent(share)+'　→　第一项 '+fmt(run.ctx[3][0]),colors[leader])
   s.panel('合成点的三个数',current.map((v,i)=>['第 '+(i+1)+' 项',fmt(v/100),blue]),
     ['范围　线段','范围　三角面','范围　四面体'][n-2],dark)
   return s.view()
 }
 
-export function contrast(run) {
-  const s=stage('probe',-1.82,1.37,[35,26,391,251])
+export function contrast(run,mode,prior) {
+  const s=stage('probe',.27,.63,[36,29,397,254])
   const points=hull(s,run),before=coordinate(f.ctx[3]),now=coordinate(run.ctx[3])
   if(run.v[1][0]===0) s.ball('oldV',coordinate(f.v[1]),5,muted,.58)
   points.forEach((p,i)=>{
@@ -429,9 +488,21 @@ export function contrast(run) {
     s.ball('previous',before,6,'#8395b3')
     s.rod('delta',before,now,gold,2.2,true)
   }
-  s.tag('ctx','合成点',ink,67,-39,77)
+  s.tag('ctx',mode?'新的合成点':'原合成点',ink,-26,-73,126,true)
   const best=maxIndex(run.probs[3])
-  s.panel('改变 e₂ 之后',[['份额',percent(run.attn[3][1]),sea],['V 第一项',fmt(run.v[1][0]),sea],
+  const p=run.attn[3][1]
+  const contribution=r=>fmt(r.v[1][0]*r.attn[3][1])
+  s.describe(['线越粗，从这个位置取的比例越大','只换键，内容不变，分到的比例变小','内容清空了，仍然占着原来的份额','挡住 e，另外三格重新分配份额'][mode],
+    mode===0?'e 的第一项　'+fmt(run.v[1][0])+' × '+percent(p)+' ≈ '+contribution(run):
+    mode===3?'h 分到　'+percent(prior.attn[3][0])+' → '+percent(run.attn[3][0]):
+    'e 的贡献　'+contribution(prior)+' → '+contribution(run),sea)
+  if(mode) {
+    const source=mode===3?0:1
+    s.compare(mode===3?'同看 h 的份额':'同看 e 的份额',
+      [[mode===3?'清空 V':'原样',prior.attn[3]],[['原样','换 K','清空 V','遮住 e'][mode],run.attn[3]]],source,colors,
+      '混合首项 '+fmt(run.ctx[3][0]),'首选 '+vocab[best]+'   '+percent(run.probs[3][best]))
+  }
+  else s.panel('改变 e₂ 之后',[['份额',percent(run.attn[3][1]),sea],['V 第一项',fmt(run.v[1][0]),sea],
     ['混合首项',fmt(run.ctx[3][0]),blue],['猜中 o',percent(run.probs[3][3]),blue]],
     '首选 '+vocab[best]+'   '+percent(run.probs[3][best]),best===5?dark:violet)
   // 对照时让镜头固定。清空 V 只移动 e₂，其他三个顶点停在原地。
@@ -450,9 +521,10 @@ export function residual(run,d) {
     s.tile('letter'+i,[-156,0,z],[27,16,32],hot?gold:muted)
     range(3,j=>s.tile('project'+i+j,[111,17*(j-1),z],[21,14,34],hot?sea:muted))
   })
-  s.tag('bypass3','相加',amber,27,26,65)
-  s.tag('letter3','原输入',amber,5,31,78)
-  s.tag('project32','Wₒ',sea,0,-27,51)
+  s.tag('bypass3','两路相加',amber,27,26,96)
+  s.tag('letter3','原样绕行',amber,5,31,97)
+  s.tag('project32','用 Wₒ 重组',sea,0,-27,119)
+  s.describe('把读到的内容，作为修正加回原输入',fmt(run.x[3][d])+' '+signed(run.projected[3][d])+' ≈ '+fmt(run.h[3][d]),amber)
   s.panel('第 '+(d+1)+' 项的两条路',[['绕行',fmt(run.x[3][d]),amber],['经 Wₒ',fmt(run.projected[3][d]),sea]],
     '相加  '+fmt(run.h[3][d]))
   return s.view()
@@ -462,8 +534,10 @@ export function feed(run,d) {
   const s=stage('feed',.42,.43,[31,19,401,259])
   mlp(s,run,3,true)
   s.tag('h30','输入',blue,-21,-26,57)
-  s.tag('unit35','6 个单元',violet,0,27,92)
+  s.tag('unit35','只让正数通过',violet,0,25,132,true)
   s.tag('sum3','加回',amber,22,28,59)
+  s.describe('本行 '+run.active[3].filter(x=>x>0).length+' 个单元传出正数，压回三项再加',
+    fmt(run.h[3][d])+' '+signed(run.down[3][d])+' ≈ '+fmt(run.block[3][d]),violet)
   s.panel('第 '+(d+1)+' 项的加工',[['先保留',fmt(run.h[3][d]),blue],['经前馈层',fmt(run.down[3][d]),sea]],
     '相加  '+fmt(run.block[3][d]),violet)
   return s.view()

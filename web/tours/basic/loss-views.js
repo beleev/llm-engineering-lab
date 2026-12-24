@@ -1,5 +1,5 @@
 import { first,round,fmt,percent } from './figures.js'
-import { forward,lossOf,softmax,targets } from './model.js'
+import { forward,lossOf,softmax,targets,rate } from './model.js'
 import { ink,blue,gray,sea,amber,violet,white } from '../story/art.js'
 import { stage,range } from './volume.js'
 
@@ -65,7 +65,9 @@ export function scoreView(score) {
   s.ball('point',at(score.delta,0,5),8,gold)
   s.tag('x15','提高 o',blue,11,29,81)
   s.tag('z15','提高 s',violet,22,-12,77)
-  s.tag('point','当前',amber,-25,-33,64)
+  s.tag('point',score.delta?'移动后':'从这里出发',amber,-25,-33,115,true)
+  s.describe(score.delta>0?'提高正确答案的分数，损失下降':score.delta<0?'降低正确答案的分数，损失上升':'沿蓝线往低处走，o 的分数会提高',
+    score.delta?'平均损失　'+fmt(first.loss,4)+' → '+fmt(score.loss,4):'梯度　('+fmt(score.p,4)+' − 1) ÷ 4 ≈ '+fmt(score.grad,4))
   s.panel('只动 o 的分数',[['改变量',fmt(score.delta,1)],['猜中 o',percent(score.p),sea],['平均损失',fmt(score.loss,4)]],
     '斜率  '+fmt(score.grad,4),blue)
   return s.view()
@@ -82,7 +84,9 @@ export function sharedView() {
   s.ball('point',at(0,0,5),8,ink)
   s.tag('x15','只改 l₃',violet,20,15,81)
   s.tag('z15','只改 l₄',blue,-20,18,81)
-  s.tag('joint15','一起改',amber,0,30,83)
+  s.tag('joint15','两个位置一起改',amber,0,30,152,true)
+  s.describe('两个位置查了同一行，梯度也要相加',
+    fmt(b.dx[2][0],4)+' + '+fmt(b.dx[3][0],4)+' ≈ '+fmt(b.grads.tok[2][0],4),amber)
   s.panel('同一个参数',[['经 l₃',fmt(b.dx[2][0],4),violet],['经 l₄',fmt(b.dx[3][0],4),blue]],
     '相加  '+fmt(b.grads.tok[2][0],4),amber)
   return s.view()
@@ -95,11 +99,13 @@ export function adamView(update,before,delta) {
   const current=at(0,0,5)
   s.ball('start',current,6,ink)
   s.rod('steep',current,at(k*g[0],k*g[1],5),blue,2.4,true)
-  s.tag('steep','负梯度',blue,19,27,75)
+  s.tag('steep','此刻最陡下坡',blue,26,31,134)
   if(!before) {
     s.rod('update',current,at(delta.x,delta.z,5),gold,3.45,true)
-    s.tag('update','Adam',amber,-37,-25,68)
+    s.tag('update','Adam 实际走法',amber,-47,-26,142,true)
   }
+  s.describe(before?'蓝箭头只用这一步的梯度找下坡':'步长乘梯度均值，再除以均方根取反',
+    before?'第一项的梯度　'+fmt(update.gradient,4):'−'+rate+' × '+fmt(update.m,4)+' ÷ '+fmt(update.rms,4)+' ≈ '+fmt(update.end-update.start,4),before?blue:amber)
   s.panel('第 '+step+' 次更新',[['原损失',fmt(delta.before,4)],['改两项',fmt(before?delta.before:delta.pair,4),amber],
     ['改全部',fmt(before?delta.before:delta.all,4),sea]],before?'等待更新':'首项 '+fmt(delta.x,4),amber)
   return s.view()
@@ -117,6 +123,9 @@ export function questionLoss() {
     })
     s.tag('loss'+i+'1','ello'[i],i===3?red:sea,0,24,39)
   })
+  s.tag('loss31','最后一题更高了',red,14,-33,150,true)
+  s.describe('柱子越低，正确答案的概率就越高',
+    '最后一题　'+percent(f.probs[3][3])+' → '+percent(after.f.probs[3][3]),red)
   s.panel('四题平均损失',[['更新前',fmt(first.loss,4),gray],['更新后',fmt(after.loss,4),sea]],
     '末题  '+percent(after.f.probs[3][3]),red)
   return s.view()
@@ -142,6 +151,8 @@ export function checkpoints(count) {
   s.tag('token0_0','起点',gray,-20,21,61)
   if(count!==20) s.tag('token20_5','20 次',gray,15,-22,69)
   const snap=round(count)
+  s.describe('沿绿色这一列，看模型有多想选 o',
+    '从没练过到第 '+count+' 次　'+percent(f.probs[3][3])+' → '+percent(snap.f.probs[3][3]),sea)
   s.panel('给定 hell',[['平均损失',fmt(snap.loss)],['读 e₂',percent(snap.f.attn[3][1]),blue],['猜 o',percent(snap.f.probs[3][3]),sea]],
     '第 '+count+' 次练习',sea)
   return s.view()

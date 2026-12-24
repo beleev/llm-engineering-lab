@@ -45,11 +45,11 @@ export const notes = {
 
 export function checkpoint(count, snapshot) {
   return note('把训练停在这一刻',
-    '每次训练都做完四道题，算一次梯度，再更新一遍参数。每排柱子来自一次模型快照。换一个练习次数，接下来写字的就是那一版。',
+    '每次训练都做完四道题，算一次梯度，再更新一遍参数。每排柱子对应一次练习。只按底部按钮会依次看到第 1、5、20 次。',
     '当前选中第 ' + count + ' 次练习', [
       ['平均损失', fmt(snapshot.loss)], ['末题 P(o)', percent(snapshot.f.probs[3][3])],
     ],
-    '接下来不再告诉模型正确答案，也不更新参数。它得从 h 开始，拿自己写出的字母继续往下猜。试着比较练习 1 次、5 次和 20 次的结果。')
+    '默认用第 20 次的模型从 h 开始续写。想换一版就直接点选次数。接下来只把它写出的字母放回输入，不再告诉它正确答案。')
 }
 
 export function generation({ prefix, next, probs, best }, index) {

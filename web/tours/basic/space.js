@@ -227,18 +227,18 @@ function interpolate(before,after,t) {
 }
 
 // 用跟随锚点的短引线标出关键数据。环看时重新排布文字，读数永远朝向屏幕。
-function place(tags,targets,project,width) {
+function place(tags,targets,project,{width,floor}) {
   const boxes=[]
   for (const tag of tags) {
     const {follow,dx,dy,w}=tag.dataset, anchor=targets.get(follow)
     if(!anchor) continue
-    const [a,b]=project(anchor.end??anchor.p)
+    const [a,b]=project(anchor.end??anchor.p).map(v=>Math.round(v*1000)/1000)
     const half=Number(w)/2
     const x=limit(a+Number(dx),half+3,width-half-3)
-    const y=limit(b+Number(dy),17,273)
+    const y=limit(b+Number(dy),17,floor-17)
     let best, cost=Infinity
     for (const i of [0,-1,1,-2,2,-3,3,-4,4]) for (const j of [0,-1,1,-2,2]) {
-      const u=limit(x+j*(half+16),half+3,width-half-3),v=limit(y+i*32,17,273)
+      const u=limit(x+j*(half+16),half+3,width-half-3),v=limit(y+i*32,17,floor-17)
       const d=(u-x)**2+(v-y)**2
       if (d>=cost||boxes.some(([px,py,r])=>Math.abs(px-u)<r+half+4&&Math.abs(py-v)<32)) continue
       best=[u,v,half]
@@ -270,7 +270,7 @@ export function createSpace(svg) {
     look(points,yaw,pitch,frame,previous,t)
     if(engine&&!lost) engine.draw(nodes)
     else fallback.innerHTML=flat(nodes,project)
-    place(tags,new Map(nodes.map(n=>[n.id,n])),project,active.width)
+    place(tags,new Map(nodes.map(n=>[n.id,n])),project,active)
   }
   function show(view,motion) {
     cancelAnimationFrame(animation)
@@ -291,7 +291,7 @@ export function createSpace(svg) {
     if(!canvas.hidden) engine.resize()
     drag=null
     const from=[yaw,pitch]
-    const to=same?[yaw+(view.orbit[0]-old.orbit[0]),limit(pitch+(view.orbit[1]-old.orbit[1]),-1.47,1.47)]:view.orbit
+    const to=same&&!animation?[view.orbit[0]+(yaw-old.orbit[0]),limit(view.orbit[1]+(pitch-old.orbit[1]),-1.47,1.47)]:view.orbit
     const oldFrame=frame
     const oldPoints=animation?bounds(before):points
     points=bounds(view.reference??view.nodes)

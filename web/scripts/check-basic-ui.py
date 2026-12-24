@@ -1,5 +1,6 @@
 """检查第一阶段交互 HTML 的离线计算、移动布局和站内章节跳转。"""
 import argparse
+import base64
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -59,6 +60,82 @@ def check_slider(page, name):
     assert page.url.endswith('#' + name)
 
 
+def check_guided(page, file):
+    """不碰图内控件，仅靠底部按钮走完所有条件，并验证自动对照不覆盖手动选择。"""
+    page.context.set_offline(True)
+    page.set_viewport_size({'width': 810, 'height': 580})
+    page.goto(file.as_uri())
+    seen = page.evaluate("""() => {
+        const $=s=>document.querySelector(s)
+        const steps={}
+        for(let i=0;i<85;i++) {
+            const n=$('.track').getAttribute('aria-valuenow')
+            const buttons=document.querySelectorAll('#control [data-choice]')
+            const title=$('#control [aria-pressed=true]')?.textContent ?? $('#control output')?.textContent
+            if(!$('#sketch [data-description]')) throw Error('缺图内说明 '+n)
+            const states=steps[n]??=[]
+            states.push(title)
+            if(title && !$('.case-count').textContent.startsWith('图内 '+states.length+'/')) throw Error('图内进度错误 '+n)
+            if(!$('#next').hasAttribute('data-within') && buttons.length) {
+                for(const b of buttons) if(!states.includes(b.textContent)) throw Error('漏看 '+b.textContent)
+            }
+            if(n==='26') break
+            $('#next').click()
+        }
+        return steps
+    }""")
+    assert list(seen) == [str(i) for i in range(1, 27)]
+    assert len(seen['1']) == 6 and len(seen['13']) == 3
+    assert seen['14'] == ['原样', '只换 K', '只清空 V', '遮住 e₂']
+    assert seen['19'] == ['输出表', '归一化', '前馈层', '注意力', '两个 l']
+    assert seen['20'] == ['更新前', '第 1 次', '第 4 次']
+    assert seen['22'] == ['1 次', '5 次', '20 次']
+    expect(page.locator('#takeaway')).to_contain_text('hello')
+    page.locator('#next').click()
+    expect(page.locator('#prev')).to_be_disabled()
+    page.locator('#control input').fill('430')
+    page.locator('#next').click()
+    page.locator('#prev').click()
+    expect(page.locator('#control input')).to_have_value('430')
+    page.goto(file.as_uri() + '#overview/13')
+    page.locator('#control input').fill('0')
+    page.locator('#prev').click()
+    expect(page.locator('#control output')).to_have_text('35.4%')
+    page.goto(file.as_uri() + '#overview/11')
+    page.get_by_role('button', name='最近 3 格', exact=True).click()
+    page.goto(file.as_uri() + '#overview/13')
+    expect(page.locator('#control output')).to_have_text('50.2%')
+    expect(page.locator('.case-count')).to_have_text('图内 1/3')
+    page.goto(file.as_uri() + '#overview/22')
+    page.get_by_role('button', name='5 次', exact=True).click()
+    page.keyboard.press('ArrowRight')
+    expect(page.locator('#control [aria-pressed=true]')).to_have_text('20 次')
+    expect(page.locator('#next')).to_contain_text('用第 5 次续写')
+    page.locator('#next').click()
+    expect(page.locator('#why')).to_contain_text('第 5 次')
+    page.goto('about:blank')
+    print('PASS 1.0 底部单键遍历、图内说明、回退及手动选择保留', flush=True)
+
+
+def same_view(canvas, original):
+    """Chrome 对同一 WebGL 帧重复截图时，抗锯齿边缘偶尔有个位色阶的舍入差。"""
+    current = canvas.screenshot()
+    if current == original:
+        return True
+    return canvas.evaluate("""async (_, images) => {
+        const [a,b]=await Promise.all(images.map(async data=>{
+            const bytes=Uint8Array.from(atob(data), ch=>ch.charCodeAt(0))
+            const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}))
+            const ctx=new OffscreenCanvas(image.width,image.height).getContext('2d')
+            ctx.drawImage(image,0,0)
+            return ctx.getImageData(0,0,image.width,image.height)
+        }))
+        if (a.width!==b.width || a.height!==b.height) return false
+        let changed=0
+        return a.data.every((v,i)=>v===b.data[i] || (Math.abs(v-b.data[i])===1 && ++changed<=4))
+    }""", [base64.b64encode(shot).decode() for shot in (original, current)])
+
+
 def check_space(page, file):
     """相机可单独旋转，前后两步复用同一画布，禁用 WebGL 仍能做对照。"""
     page.context.set_offline(True)
@@ -69,6 +146,7 @@ def check_space(page, file):
     expect(canvas).to_be_visible()
     tip = screen.locator('[data-follow="keyEnd"]')
     start = tip.get_attribute('transform')
+    original_labels = screen.inner_html()
     origin = canvas.screenshot()
     rect = screen.bounding_box()
     x, y = rect['x'] + rect['width'] / 3, rect['y'] + rect['height'] / 2
@@ -77,18 +155,20 @@ def check_space(page, file):
     page.mouse.move(x + 94, y + 28, steps=6)
     page.mouse.up()
     assert tip.get_attribute('transform') != start
-    assert canvas.screenshot() != origin
+    assert not same_view(canvas, origin)
     expect(screen).to_contain_text('−0.020')
     screen.dblclick()
     expect(tip).to_have_attribute('transform', start)
     screen.blur()
-    assert canvas.screenshot() == origin
+    assert screen.inner_html() == original_labels
+    assert same_view(canvas, origin)
     page.evaluate("window.originalCanvas = document.querySelector('canvas.spatial')")
     page.locator('#next').click()
     assert page.evaluate("window.originalCanvas === document.querySelector('canvas.spatial')")
     page.locator('#prev').click()
     expect(tip).to_have_attribute('transform', start)
-    assert canvas.screenshot() == origin
+    assert screen.inner_html() == original_labels
+    assert same_view(canvas, origin)
     # 开场可以手动走完整层。转动整层不会修改分配或触发翻页。
     page.goto(file.as_uri() + '#overview/1')
     progress = page.get_by_role('slider', name='追踪 l₄')
@@ -128,12 +208,15 @@ def check_space(page, file):
         }""")
     fallback.goto(file.as_uri() + '#overview/14')
     expect(fallback.locator('canvas.spatial')).to_be_hidden()
-    fallback.get_by_role('button', name='只换 K').click()
+    fallback.get_by_role('button', name='只换 K', exact=True).click()
     expect(fallback.locator('#sketch')).to_contain_text('18.8%')
-    fallback.get_by_role('button', name='只清空 V').click()
+    fallback.get_by_role('button', name='只清空 V', exact=True).click()
     expect(fallback.locator('#sketch')).to_contain_text('0.317')
     fallback.goto(file.as_uri() + '#overview/19')
-    expect(fallback.locator('#sketch')).to_contain_text('0.6678')
+    expect(fallback.locator('#sketch')).to_contain_text('0.0637')
+    for gradient in ['0.1216', '0.1243', '0.1218', '0.6678']:
+        fallback.locator('#next').click()
+        expect(fallback.locator('#sketch')).to_contain_text(gradient)
     expect(fallback.locator('#sketch polygon').first).to_be_visible()
     fallback.close()
     page.goto('about:blank')
@@ -350,6 +433,7 @@ def run(args):
         context.on('weberror', lambda exc: errors.append(str(exc.error)))
         page.set_default_timeout(5000)
         page.emulate_media(reduced_motion='reduce')
+        check_guided(page, args.dist.resolve() / 'tours/basic.html')
         check_space(page, args.dist.resolve() / 'tours/basic.html')
         check_offline(page, args.dist.resolve() / 'tours/basic.html')
         check_chapters(page, args.base.rstrip('/') + '/')

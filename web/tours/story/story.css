@@ -133,3 +133,16 @@ body[data-lesson] #guide[data-mode=story] #calc {
 }
 #guide[data-mode=story] #control input[type=range] { max-width:300px; min-width:64px; accent-color:var(--studio) }
 #guide[data-mode=story] #control output { min-width:4.8em; font-variant-numeric:tabular-nums; font-weight:650; color:var(--studio) }
+
+/* 图内的不同条件属于同一页，共用进度条、章节链接与底部导航。 */
+.case-count {
+  display:inline-block; vertical-align:middle; padding:2px 7px; margin-left:10px;
+  color:var(--studio); background:color-mix(in srgb,var(--studio) 8%,white);
+  border-radius:6px; font-size:12px; font-weight:650; line-height:1.5;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+#guide[data-mode=story] #next[data-within] { min-width:150px }
+@media(max-width:520px) {
+  .case-count { margin-left:5px; padding:1px 4px; font-size:11px }
+  #guide[data-mode=story] #next[data-within] { min-width:110px; padding-inline:10px }
+}
