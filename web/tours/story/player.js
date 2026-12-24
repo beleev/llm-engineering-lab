@@ -18,6 +18,8 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
   const hosted = frame?.hasAttribute('data-loop')
   const inline = frame?.hasAttribute('data-inline')
   if (inline) document.body.dataset.inline = ''
+  const lesson = tour.id === 'basic' && (hosted || inline)
+  if (lesson) document.body.dataset.lesson = ''
   const fromChapter = frame?.hasAttribute('data-chapter')
   const following = (hosted || inline) && plan.next
   const notify = (type, detail) => frame?.dispatchEvent(new CustomEvent(type, {detail}))
@@ -66,7 +68,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     const f = isStory() ? current() : null
     notify('loop-scene', {
       scene, step, chapter, pages, reading, act:f?.act, part:f?.part,
-      heading: f ? f.action : tour.name,
+      heading: f ? f.action : tour.name, note:f?.note,
       total: plan.acts.length,
     })
     if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
@@ -84,7 +86,8 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     delete guide.dataset.node
     guide.className = f.night ? 'night' : ''
     back.hidden = true
-    $('#chapter').textContent = tour.scenes[0].no+'　'+(inline ? '第 '+(state.at+1)+' / '+frames.length+' 步' : tour.name)
+    $('#chapter').textContent = lesson ? '第 '+f.act+' 幕　·　'+f.action
+      : tour.scenes[0].no+'　'+(inline ? '第 '+(state.at+1)+' / '+frames.length+' 步' : tour.name)
     $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
     $('#counter').textContent = '第 '+(state.at+1)+' / '+frames.length+' 步'
@@ -122,7 +125,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     $('#takeaway').textContent = f.result
     $('#calc').textContent = '深入原理'
     $('#calc').hidden = false
-    $('#coming').textContent = next ? '' : following ? '下一阶段' : '本阶段完成'
+    $('#coming').textContent = next ? (lesson ? (state.at+1)+' / '+frames.length : '') : following ? '下一阶段' : '本阶段完成'
     $('#prev').disabled = !state.at
     $('#next').textContent = next ? next.action+' →' : following ? following[1]+' →' : '重新体验 ↺'
     window.scrollTo(0,0)

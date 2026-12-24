@@ -1,5 +1,5 @@
 <template>
-  <article class="tour-reader" :class="{ inset: expanded }" aria-label="同步阅读">
+  <article class="tour-reader" :class="{ inset: expanded, lesson: stage === 'basic', paged }" aria-label="同步阅读">
     <header ref="heading">
       <svg viewBox="0 0 22 20" width="18" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
         <path d="M11 4Q6 1 1 3v13q5-2 10 1 5-3 10-1V3q-5-2-10 1v13"/>
@@ -9,13 +9,27 @@
     </header>
     <div v-if="!blocks.length && loading" class="reader-status" role="status">正在加载正文…</div>
     <div v-else-if="!blocks.length" class="reader-status" role="alert">正文加载失败。<button @click="load">重新加载</button></div>
-    <div v-else ref="body" :key="stage + slide.scene + (sequence ? '' : slide.step)" class="reader-body" tabindex="0"
-         aria-label="滚动正文可切换演示" @scroll="onScroll">
+    <div v-else ref="body" :key="stage + slide.scene + (paged ? '-note-' + slide.step : sequence ? '' : slide.step)" class="reader-body" tabindex="0"
+         :aria-label="paged ? '本步讲解' : '滚动正文可切换演示'" @scroll="onScroll">
       <section v-for="(block,i) in blocks" :key="block.chapter+'-'+i"
                :data-step="block.step" :data-act="block.act" :data-point="block.point" :data-chapter="block.chapter"
                :aria-current="i === current ? 'step' : undefined" :class="{ continuation: block.from }">
         <h3 v-if="block.title"><Tex :text="block.title" /></h3>
         <Prose :text="block.body" />
+        <template v-if="block.note">
+          <figure :class="{ tokens: block.note.highlight != null }">
+            <figcaption>{{ block.note.caption }}</figcaption>
+            <table>
+              <tbody>
+                <tr v-for="[label, ...values] in block.note.rows" :key="label">
+                  <th scope="row">{{ label }}</th>
+                  <td v-for="(value,j) in values" :key="j" :class="{ marked: j === block.note.highlight }">{{ value }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </figure>
+          <Prose :text="block.note.explain" />
+        </template>
         <details v-if="block.code" class="implementation">
           <summary>{{ block.codeTitle || '对照代码' }}</summary>
           <CodeBlock :code="block.code" />
@@ -37,7 +51,7 @@ import Prose from './Prose.vue'
 import CodeBlock from './CodeBlock.vue'
 import SourceSnippet from './SourceSnippet.vue'
 
-const props = defineProps({ stage: String, slide: Object, expanded: Boolean })
+const props = defineProps({ stage: String, slide: Object, expanded: Boolean, paged: Boolean })
 const emit = defineEmits(['seek'])
 const heading = ref(null)
 const body = ref(null)
@@ -71,9 +85,16 @@ const blocks = computed(() => {
   const page = article(slide.chapter)
   if (!page) return []
   const pages = sequence.value || [slide]
-  return slide.act ? storyBlocks(props.stage, pages, article) : chapterBlocks(props.stage, pages, page)
+  if (props.paged && slide.note) {
+    const { note, chapter, act, step } = slide
+    return [{ chapter, act, step, point:focus.value.point, title:note.title, body:note.body, note }]
+  }
+  const all = slide.act ? storyBlocks(props.stage, pages, article) : chapterBlocks(props.stage, pages, page)
+  // 章节直达、技术实验和旧版演示沿用原文，分步模式只取当前段。
+  return props.paged ? [all[index.value]] : all
 })
-const current = computed(() => {
+const current = computed(() => props.paged ? 0 : index.value)
+const index = computed(() => {
   if (!props.slide.act) return focus.value.point
   return sequence.value ? props.slide.step - 1 : 0
 })
@@ -83,7 +104,7 @@ const inPage = () => getComputedStyle(body.value).overflowY === 'visible'
 function align(initial = false) {
   const el = body.value
   const target = el?.children[current.value]
-  if (!target) return
+  if (!target || props.paged) return
   if (inPage()) {
     if (initial && !current.value) return
     const top = parseFloat(getComputedStyle(heading.value).top) + heading.value.offsetHeight
@@ -95,17 +116,17 @@ function align(initial = false) {
 
 // 翻页才移正文，滚动引起的换图不写回滚动位置。实验内连续几步可共用一段。
 watch([body, current], ([el], [previous]) => {
-  if (el && (!previous || !props.slide.reading)) align(!previous)
+  if (el && (el !== previous || !props.slide.reading)) align(!previous)
 }, { flush:'post' })
 
 let pending = 0, resizing = 0
 function onScroll() {
-  if (pending || !body.value) return
+  if (props.paged || pending || !body.value) return
   pending = requestAnimationFrame(() => {
     pending = 0
     const el = body.value
     // 同一帧中，旧滚动事件可能比新宽度的 ResizeObserver 回调更早到达。
-    if (!el || resizing || el.clientWidth !== width) return
+    if (props.paged || !el || resizing || el.clientWidth !== width) return
     const line = heading.value.getBoundingClientRect().bottom + 18
     if (line < 0 || el.getBoundingClientRect().top > line) return
     let step
@@ -171,7 +192,7 @@ header a { margin-left:auto; white-space:nowrap; font-size:13px }
 .reader-body { position:relative; min-height:0; overflow-wrap:anywhere; line-height:1.85; font-size:15px; overflow-anchor:none }
 .reader-body:focus-visible { outline-offset:-3px }
 section { position:relative; padding:20px var(--pad) 24px }
-.tour-reader:not(.inset) section { scroll-margin-top:calc(var(--bar) + var(--reader-head)) }
+.tour-reader:not(.inset, .lesson) section { scroll-margin-top:calc(var(--bar) + var(--reader-head)) }
 section + section { border-top:1px solid var(--border) }
 section.continuation { border-top:0; padding-top:8px }
 section:has(+ .continuation) { padding-bottom:8px }
@@ -198,5 +219,40 @@ h3 { margin-bottom:12px; font-size:17px; line-height:1.55; text-wrap:pretty }
   .tour-reader:not(.inset) section { scroll-margin-top:0 }
   section { padding-top:14px }
   section:last-child { min-height:100% }
+}
+
+/* 1.0 两种读法共享同一块空间。换成连续阅读时，只滚动右栏。 */
+.lesson { display:flex; flex-direction:column; --pad:clamp(20px,1.8vw,32px); --ink:color-mix(in srgb,#11aa91 70%,var(--text)) }
+.lesson:not(.inset) { border:1px solid var(--border); border-radius:16px }
+.lesson header { position:static; gap:8px; font-size:14px }
+.lesson header strong { font-weight:600; text-overflow:ellipsis }
+.lesson header a { font-size:12px; color:var(--text-muted) }
+.lesson header a:hover { color:var(--accent) }
+.lesson .reader-body { overflow:auto; flex:1 }
+.lesson section:last-child { min-height:100% }
+.lesson.paged section { padding:clamp(20px,2.8vh,32px) var(--pad); font-size:clamp(15px,1.12vw,18px); line-height:1.85 }
+.lesson.paged section[aria-current]::before { display:none }
+.paged h3 { font-size:clamp(20px,1.5vw,26px); margin-bottom:14px; line-height:1.45; letter-spacing:-.02em }
+.paged figure { margin:clamp(15px,2.5vh,26px) 0; border-radius:12px; padding:14px 16px; background:color-mix(in srgb,var(--ink) 7%,var(--bg-card)); color:var(--ink) }
+.paged figcaption { font-size:.87em; font-weight:600; margin-bottom:9px }
+.paged table { border-spacing:0; border-collapse:separate; width:100%; font-size:.92em; line-height:1.65; table-layout:auto }
+.paged td, .paged th { padding:5px 0; color:var(--text); border:0; background:none; white-space:normal }
+.paged th { font-weight:500; font-size:.93em; text-align:left; color:var(--text-muted); white-space:nowrap; padding-right:6px }
+.paged td { font-family:ui-monospace, 'SF Mono', monospace; text-align:right; letter-spacing:-.02em; font-variant-numeric:tabular-nums }
+.paged tr:last-child td { color:var(--ink); font-weight:600 }
+.tokens table { border-spacing:3px; margin:-3px }
+.tokens td { padding:4px 0; min-width:19px; text-align:center; font-weight:600; font-size:1.1em; background:var(--bg-card); border-radius:6px }
+.tokens td.marked { color:var(--bg-card); background:var(--ink) }
+.tokens tr:last-child td { background:none; font-size:1em }
+@container (max-width:1119px) {
+  .lesson:not(.inset):not(.paged) { height:min(55dvh,480px) }
+  .lesson:not(.inset).paged .reader-body { flex:auto; overflow:visible }
+  .lesson.paged section { max-width:760px; margin:auto; padding:18px var(--pad); font-size:15px }
+  .lesson.paged figure { max-width:400px; margin:16px auto }
+}
+@container (max-width:460px) {
+  .lesson { --pad:16px }
+  .lesson header { font-size:13px }
+  .lesson.paged figure { padding:12px }
 }
 </style>

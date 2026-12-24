@@ -11,7 +11,7 @@
         <button type="button" @click="exit" title="退出演示 (Esc)">
           <span aria-hidden="true">←</span> {{ fromChapter ? '返回本章' : '返回教程' }}
         </button>
-        <ReadingToggle v-if="stageId" />
+        <ReadingToggle v-if="stageId" :lesson="stageId === 'basic'" />
         <RouterLink v-else-if="chapter && chapter.route !== previous" :to="{ name: chapter.route }">
           <span>阅读</span><strong>{{ chapter.label }}</strong> →
         </RouterLink>

@@ -1,9 +1,10 @@
 <template>
-  <section ref="root" class="training-tour" :aria-label="tour.name + '交互演示'">
+  <section ref="root" class="training-tour" :class="{ lesson }" :aria-label="tour.name + '交互演示'">
+    <slot />
     <header class="training-bar">
-      <span v-if="slide?.total" class="position">{{ slide.act ? '第 '+ slide.act + ' / ' + slide.total + ' 幕' : '技术实验' }}</span>
-      <strong :title="slide?.heading">{{ slide?.heading || tour.name }}</strong>
-      <ReadingToggle />
+      <span v-if="!lesson && slide?.total" class="position">{{ slide.act ? '第 '+ slide.act + ' / ' + slide.total + ' 幕' : '技术实验' }}</span>
+      <strong v-if="!lesson" :title="slide?.heading">{{ slide?.heading || tour.name }}</strong>
+      <ReadingToggle :lesson="lesson" />
       <RouterLink :to="expand">展开演示 ↗</RouterLink>
     </header>
     <TourSpread :stage="stage" :slide="slide">
@@ -20,6 +21,7 @@ import TourSpread from './TourSpread.vue'
 import ReadingToggle, { reading } from './ReadingToggle.vue'
 
 const props = defineProps({ stage: { type: String, required: true } })
+const lesson = props.stage === 'basic'
 const tour = tours.find(t => t.id === props.stage)
 const session = tour.course ? stageSessions[props.stage] : basicSession
 const root = shallowRef(null)
@@ -63,5 +65,22 @@ const expand = computed(() => {
   .training-bar { flex-wrap:wrap; height:auto; gap:0 12px; padding-bottom:6px }
   .training-bar strong { order:3; flex-basis:100%; white-space:normal; margin-bottom:8px }
   .position { margin-right:auto }
+}
+.training-tour.lesson {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px 16px; align-items:center;
+  margin:0 0 32px; --screen-height:clamp(560px, calc(100dvh - 152px), 960px);
+}
+.lesson .training-bar { grid-area:1/2; position:static; height:auto; gap:18px; padding:0; flex-wrap:nowrap; justify-content:space-between }
+.lesson .training-bar a { font-size:13px; color:var(--text-muted); font-weight:500 }
+.lesson .training-bar a:hover { color:var(--accent) }
+.lesson iframe { height:var(--screen-height); border-radius:16px }
+.training-tour.lesson:not(:has(.joined)) iframe { grid-column:1/-1 }
+@media (max-width:1009px) {
+  .training-tour.lesson { grid-template-columns:minmax(0,1fr); gap:10px; --screen-height:clamp(540px,66vw,650px) }
+  .lesson .training-bar { grid-area:auto; gap:4px }
+}
+@media (max-width:600px) {
+  .training-tour.lesson { --screen-height:clamp(495px, calc(50vw + 310px), 590px) }
+  .lesson .training-bar a { font-size:12px }
 }
 </style>

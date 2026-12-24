@@ -1,38 +1,38 @@
 <template>
-  <div>
-    <h1 class="page-title">最小可跑闭环 · 用 numpy 把 Transformer 写穿</h1>
-    <ChapterIntro
-      summary="模型一次猜一个字母，猜错后沿计算路径找原因、调整参数，反复练习就能从 h 接着写出 hello。"
-      tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。
-        这一阶段用纯 numpy 手写全部五步, 并用数值差分逐项校验解析梯度, 把 Transformer 的最小训练闭环完整拆开。"
-      question="脱离 PyTorch 自动求导, 仅凭链式法则该怎样推导 RMSNorm、softmax 与残差连接的反向传播公式?
-        手写梯度即使算错也常常不会报错, 又该如何准确抓出这些隐蔽错误?"
-      :goals="[
-        '不依赖深度学习框架, 用纯 numpy 在约 20 秒内把一个 45,568 参数的微型 GPT 训到 val_loss 1.99',
-        '看清从输入 ids [B, T] 到输出 logits [B, T, V] 的张量形状变化, 以及每层前向存入 cache 的中间变量',
-        '理解 gradcheck 如何用中心差分数值梯度逐元素核查解析梯度, 定位反向实现中的错误',
-      ]"
-      :codes="[
-        { path: 'llm_basic/model.py' },
-        { path: 'llm_basic/optim.py' },
-        { path: 'llm_basic/train.py' },
-        { path: 'llm_basic/sample.py' },
-        { path: 'llm_basic/gradcheck.py' },
-      ]"
-      :prereq="prevChapter"
-      :next-step="nextChapter"
-    >
-      <div class="page-subtitle lead-group">
-        <p>
-          <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 不依赖 PyTorch, 只用 numpy 数组把前向计算 (forward)、反向求导 (backward)、Adam 参数更新和自回归采样完整写出来。
-        </p>
-        <p>
-          先把梯度在模型里的流动路径看清楚, 后续读 <RepoLink path="llm_models/" label="llm_models/" tiny /> 的 PyTorch 实现时, 就能明白 <code class="inline">autograd</code> 在底层替我们完成了哪些工作。
-        </p>
-      </div>
-    </ChapterIntro>
-
-    <StageTour stage="basic" />
+  <div class="basic-overview">
+    <StageTour stage="basic">
+      <h1 class="page-title"><span>1.0</span>最小可跑闭环 · 用 numpy 把 Transformer 写穿</h1>
+      <ChapterIntro class="lesson-intro"
+        summary="模型一次猜一个字母，猜错后沿计算路径找原因、调整参数，反复练习就能从 h 接着写出 hello。"
+        tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。
+          这一阶段用纯 numpy 手写全部五步, 并用数值差分逐项校验解析梯度, 把 Transformer 的最小训练闭环完整拆开。"
+        question="脱离 PyTorch 自动求导, 仅凭链式法则该怎样推导 RMSNorm、softmax 与残差连接的反向传播公式?
+          手写梯度即使算错也常常不会报错, 又该如何准确抓出这些隐蔽错误?"
+        :goals="[
+          '不依赖深度学习框架, 用纯 numpy 在约 20 秒内把一个 45,568 参数的微型 GPT 训到 val_loss 1.99',
+          '看清从输入 ids [B, T] 到输出 logits [B, T, V] 的张量形状变化, 以及每层前向存入 cache 的中间变量',
+          '理解 gradcheck 如何用中心差分数值梯度逐元素核查解析梯度, 定位反向实现中的错误',
+        ]"
+        :codes="[
+          { path: 'llm_basic/model.py' },
+          { path: 'llm_basic/optim.py' },
+          { path: 'llm_basic/train.py' },
+          { path: 'llm_basic/sample.py' },
+          { path: 'llm_basic/gradcheck.py' },
+        ]"
+        :prereq="prevChapter"
+        :next-step="nextChapter"
+      >
+        <div class="page-subtitle lead-group">
+          <p>
+            <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 不依赖 PyTorch, 只用 numpy 数组把前向计算 (forward)、反向求导 (backward)、Adam 参数更新和自回归采样完整写出来。
+          </p>
+          <p>
+            先把梯度在模型里的流动路径看清楚, 后续读 <RepoLink path="llm_models/" label="llm_models/" tiny /> 的 PyTorch 实现时, 就能明白 <code class="inline">autograd</code> 在底层替我们完成了哪些工作。
+          </p>
+        </div>
+      </ChapterIntro>
+    </StageTour>
 
     <StageContents stage-id="basic" />
 
@@ -428,6 +428,31 @@ const diffs = [
 </script>
 
 <style scoped>
+.basic-overview > :not(.training-tour) { max-width:1184px; margin-inline:auto }
+.page-title {
+  min-height:38px; margin:0; padding-left:52px; display:flex; align-items:center;
+  gap:12px; font-size:clamp(18px,1.65vw,26px); line-height:1.35; letter-spacing:-.02em;
+}
+.page-title span { color:var(--accent); font-variant-numeric:tabular-nums }
+.lesson-intro { grid-column:1/-1; margin:0 }
+@media (min-width:1010px) {
+  .lesson-intro:not(:has([open])) { display:flex; align-items:center }
+  .lesson-intro:not(:has([open])) :deep(.intro-thesis) { flex:1; border:0 }
+  .lesson-intro :deep(.intro-thesis) { padding:10px 16px }
+  .lesson-intro :deep(summary) { white-space:nowrap }
+}
+@media (max-width:1009px) {
+  .lesson-intro :deep(.intro-thesis) { padding:8px 12px }
+  .lesson-intro :deep(.thesis-row) { flex-direction:row; gap:8px; font-size:13px }
+  .lesson-intro :deep(summary) { padding:5px 12px; font-size:12px }
+}
+@media (max-width:600px) {
+  .page-title { padding-left:48px; gap:8px; font-size:17px; align-items:baseline }
+  .lesson-intro :deep(.intro-thesis .thesis-row) { display:block }
+  .lesson-intro :deep(.thesis-text), .lesson-intro :deep(.thesis-text p:first-child) { display:inline }
+  .lesson-intro :deep(.thesis-label) { margin-right:6px; padding:2px 5px }
+}
+
 table.pipeline,
 table.pairs,
 table.diff-table {

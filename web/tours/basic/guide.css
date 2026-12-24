@@ -260,3 +260,40 @@
   #question { font-size:20px }
   #chapters details div { grid-template-columns:1fr }
 }
+
+/* 1.0 站内宽屏样片。独立 HTML 与各技术实验仍使用原布局。 */
+body[data-lesson] #guide[data-mode=lab] #directory { flex:none; white-space:nowrap }
+body[data-lesson] #guide[data-mode=story] { --pad:3.4vw; height:100dvh; min-height:0 }
+body[data-lesson] #guide[data-mode=story] :is(.place,#rail) { display:none }
+body[data-lesson] #guide[data-mode=story] #chapter::before { display:none }
+body[data-lesson] #guide[data-mode=story] #chapter { font-size:14px; color:var(--tone); font-weight:600 }
+body[data-lesson] #guide[data-mode=story] .guide-top { min-height:45px; border-bottom:1px solid var(--edge); background:none }
+body[data-lesson] #guide[data-mode=story] .paper { width:100%; padding:clamp(13px,2.8vh,30px) 4% 0; min-height:0 }
+body[data-lesson] #guide[data-mode=story] #question { font-size:clamp(23px,min(3.6vw,4.7vh),48px) }
+body[data-lesson] #guide[data-mode=story] #why { font-size:clamp(15px,min(2vw,2.5vh),21px); margin-top:6px }
+body[data-lesson] #guide[data-mode=story] .canvas { max-width:1280px; min-height:0 }
+body[data-lesson] #guide[data-mode=story] #drawing { min-height:0; padding-block:clamp(9px,2.3vh,24px) }
+body[data-lesson] #guide[data-mode=story] .finding { width:min(100%,1100px); padding:10px 16px; font-size:clamp(15px,2.2vh,19px); border-radius:10px }
+body[data-lesson] #guide[data-mode=story] .guide-actions { position:relative; padding-block:11px; margin-top:clamp(12px,2.3vh,22px) }
+body[data-lesson] #guide[data-mode=story] .track { display:block; height:3px; background:none; position:absolute; inset:auto 0 0; z-index:1 }
+body[data-lesson] #guide[data-mode=story] #coming {
+  display:block; position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap;
+  color:var(--faint); font:500 13px var(--mono); font-variant-numeric:tabular-nums;
+}
+@media(max-width:720px) {
+  body[data-lesson] #guide[data-mode=story] .guide-top { min-height:38px }
+  body[data-lesson] #guide[data-mode=story] #chapter { font-size:12px }
+  body[data-lesson] #guide[data-mode=story] #directory { font-size:12px }
+  body[data-lesson] #guide[data-mode=story] .paper { padding-top:14px }
+  body[data-lesson] #guide[data-mode=story] #question { font-size:clamp(18px,5.5vw,25px) }
+  body[data-lesson] #guide[data-mode=story] #why { font-size:14px }
+  body[data-lesson] #guide[data-mode=story] .finding { font-size:14px; padding:8px 10px }
+  body[data-lesson] #guide[data-mode=story] #calc { font-size:13px; padding-left:8px }
+  body[data-lesson] #guide[data-mode=story] .guide-actions { padding-block:9px; gap:5px; margin-top:10px }
+  body[data-lesson] #guide[data-mode=story] #coming { position:static; transform:none; font-size:12px; margin:auto }
+  body[data-lesson] #guide[data-mode=story] #next { font-size:14px; padding:10px 12px; min-width:0 }
+}
+@media(max-width:390px) {
+  body[data-lesson] #guide[data-mode=story] #coming { font-size:11px }
+  body[data-lesson] #guide[data-mode=story] :is(#next,#prev) { font-size:13px }
+}

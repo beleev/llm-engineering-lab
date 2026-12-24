@@ -81,6 +81,66 @@ WALK = """() => {
 }"""
 
 
+def check_basic_layout(page, base):
+    """1.0 分步讲解只占一屏，换读法不会重新开始。"""
+    page.goto('about:blank')
+    page.goto(base + 'basic')
+    frame = page.locator('iframe[data-inline]')
+    inline = page.frame_locator('iframe[data-inline]')
+    reader = page.locator('.training-tour .tour-reader')
+    note = reader.locator('.reader-body section')
+    expect(page.get_by_role('radio', name='本步讲解')).to_be_checked()
+    expect(note).to_have_count(1)
+    expect(note.locator('table')).to_contain_text('编号')
+    expect(page.locator('#sidebar')).to_have_attribute('inert', '')
+    page.locator('.hamburger').click()
+    expect(page.locator('#sidebar a[aria-current="page"]')).to_be_in_viewport()
+    page.keyboard.press('Escape')
+    expect(page.locator('.hamburger')).to_be_focused()
+    for w, h in [(1280, 800), (1440, 900), (1920, 1080), (1024, 768), (390, 844)]:
+        page.set_viewport_size({'width':w, 'height':h})
+        page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+        left, right = frame.bounding_box(), reader.bounding_box()
+        if w >= 1280:
+            assert left['width'] >= .64*w and right['x'] >= left['x'] + left['width'], (w, left, right)
+            assert abs(left['height'] - right['height']) < 2 and left['y']+left['height'] <= h, (w, left, right)
+        else:
+            assert left['width'] >= .9*w and right['y'] >= left['y'] + left['height'], (w, left, right)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    inline.locator('#next').click()
+    expect(note).to_have_attribute('data-step', '2')
+    expect(frame).to_be_in_viewport(ratio=.95)
+    page.set_viewport_size({'width':1280,'height':800})
+    for step in range(2, 16):
+        if step > 2:
+            inline.locator('#next').click()
+        expect(note).to_have_attribute('data-step', str(step))
+        expect(note.locator('figure')).to_be_visible()
+        assert reader.locator('.reader-body').evaluate(
+            'e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1'), step
+        if step == 4:
+            expect(note).to_contain_text('35.4%')
+        if step == 7:
+            expect(note).to_contain_text('−0.214')
+        if step == 11:
+            inline.get_by_role('button', name='5 次', exact=True).click()
+            expect(note).to_contain_text('第 5 次练习')
+    expect(note).to_contain_text('hlllo')
+    page.get_by_role('radio', name='连续阅读').check()
+    expect(note).to_have_count(15)
+    expect(note.last).to_be_in_viewport()
+    note.nth(3).evaluate('el => el.parentElement.scrollTop = el.offsetTop')
+    expect(inline.locator('#counter')).to_have_text('第 4 / 15 步')
+    page.get_by_role('radio', name='本步讲解').check()
+    expect(note).to_have_attribute('data-step', '4')
+    page.locator('.training-bar a').click()
+    expect(page.locator('.expanded .tour-reader section')).to_have_attribute('data-step', '4')
+    page.locator('.tour-bar button').click()
+    expect(note).to_have_attribute('data-step', '4')
+    page.set_viewport_size({'width':1380,'height':860})
+    print('PASS 1.0 分栏比例、15 步讲解、算例联动、三种阅读方式与折叠导航', flush=True)
+
+
 def check_reading(page, base):
     """主线用同一篇正文，翻页与滚动都能定位，目录只在演示里出现。"""
     reader = page.locator('.training-tour .tour-reader')
@@ -93,6 +153,8 @@ def check_reading(page, base):
         expect(page.locator('.chapter-intro .thesis-label').first).to_have_text('本章一句话')
         expect(page.locator('.story-index, .tour-reader .bridge')).to_have_count(0)
         sections = reader.locator('section')
+        if stage == 'basic':
+            page.get_by_role('radio', name='连续阅读').check()
         expect(sections).to_have_count(count)
         page.locator('.page-enter-active').wait_for(state='detached')
         page.evaluate('document.fonts.ready')
@@ -131,11 +193,11 @@ def check_reading(page, base):
     expect(article).to_have_url(base + 'basic/data#point-3')
     expect(article.locator('#point-3')).to_be_in_viewport()
     article.close()
-    page.locator('.reading-toggle input').uncheck()
+    page.get_by_role('radio', name='只看演示').check()
     expect(reader).to_have_count(0)
     expect(inline.locator('#question')).to_contain_text('四道题')
     expect(page.locator('.training-bar')).to_be_in_viewport()
-    page.locator('.reading-toggle input').check()
+    page.get_by_role('radio', name='本步讲解').check()
     expect(active).to_have_attribute('data-point', '3')
     page.goto(base + 'infer')
     expect(inline.locator('#chapter')).to_contain_text('5.0')
@@ -174,6 +236,7 @@ def check_loading(page, base):
         delete event.detail.pages
         delete event.detail.total
         delete event.detail.heading
+        delete event.detail.note
     }, true)""")
     for route, frame in [('basic', 'iframe[data-inline]'), ('demo?episode=basic&scene=overview', 'iframe[data-loop]')]:
         page.goto('about:blank')
@@ -217,6 +280,7 @@ def run(args):
         page.context.set_offline(False)
         page.set_viewport_size({'width': 1380, 'height': 860})
         base = args.base.rstrip('/') + '/#/'
+        check_basic_layout(page, base)
         check_reading(page, base)
         page.goto(base + 'basic')
         inline = page.frame_locator('iframe[data-inline]')
@@ -256,7 +320,10 @@ def run(args):
         expect(page).to_have_url(base+'basic/data')
         page.goto(base+'basic')
         for i, stage in enumerate(STAGES[1:], 1):
-            expect(inline.locator('#chapter')).to_contain_text(f'{i}.0')
+            if i == 1:
+                expect(inline.locator('#chapter')).to_contain_text('第 1 幕')
+            else:
+                expect(inline.locator('#chapter')).to_contain_text(f'{i}.0')
             inline.locator('#directory').click()
             inline.locator('#routes button[data-act]').last.click()
             if stage == 'agent':

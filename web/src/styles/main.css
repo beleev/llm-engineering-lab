@@ -614,15 +614,22 @@ div.lab-note > * + * { margin-top: 6px; }
 
 /* ---- 窄屏顶栏 + 抽屉 ---- */
 .topbar, .backdrop { display: none; }
+.app.drawer { grid-template-columns: 1fr; }
+.drawer .side-resize { display: none; }
+.drawer .topbar { min-width: 0; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 20; padding: 8px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
+.drawer .topbar-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drawer .hamburger { width: 40px; padding: 0; font-size: 16px; }
+.drawer .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform 0.2s ease-out; box-shadow: var(--shadow); }
+.drawer.nav-open .sidebar { transform: none; }
+.drawer.nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.5); }
+.basic-page { --page-gutter: clamp(14px, 2.5vw, 32px); --head-pad: clamp(12px, 2vh, 22px) }
+.basic-page .main { min-width:0; max-width:none; padding:var(--head-pad) var(--page-gutter) 48px }
+.basic-page .topbar {
+  position:absolute; top:var(--head-pad); left:var(--page-gutter); padding:0;
+  min-width:0; border:0; background:transparent;
+}
+.basic-page .hamburger { width:38px; height:38px; border-radius:10px; background:var(--bg-card) }
 @media (max-width: 900px) {
-  .app { grid-template-columns: 1fr; }
-  .side-resize { display: none; }
-  .topbar { min-width: 0; display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 20; padding: 8px 16px; background: var(--bg-elev); border-bottom: 1px solid var(--border); }
-  .topbar-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hamburger { width: 40px; padding: 0; font-size: 16px; }
-  .sidebar { position: fixed; z-index: 40; left: 0; top: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform 0.2s ease-out; box-shadow: var(--shadow); }
-  .nav-open .sidebar { transform: none; }
-  .nav-open .backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.5); }
   .lab-body { grid-template-columns: 1fr; }
   .ctl { grid-template-columns: 1fr auto; }
   .ctl input[type="range"] { grid-column: 1 / -1; grid-row: 2; }

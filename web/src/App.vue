@@ -1,13 +1,13 @@
 <template>
-  <div class="app" :class="{ 'nav-open': navOpen, 'in-demo': route.name === 'demo' }" :style="{ '--side-w': `${sideW}px` }">
+  <div class="app" :class="{ 'nav-open': navOpen, 'in-demo': route.name === 'demo', drawer: narrow, 'basic-page': route.name === 'basic' }" :style="{ '--side-w': `${sideW}px` }">
     <!-- 键盘用户的第一个 Tab 停在这里, 回车直接进正文, 不用先走完整个侧栏。
          用按钮不用 <a href="#main">: 站点是 hash 路由, 地址栏变成 #main 会被当成换页 -->
     <button type="button" class="skip-link" @click="skipToMain">跳到正文</button>
     <!-- 窄屏: 顶栏 + 抽屉式侧栏 -->
     <header class="topbar">
       <button ref="burger" type="button" class="hamburger" :aria-expanded="navOpen" aria-controls="sidebar"
-              :aria-label="navOpen ? '关闭章节导航' : '打开章节导航'" @click="navOpen = !navOpen">{{ navOpen ? '✕' : '☰' }}</button>
-      <span class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
+              title="课程目录" :aria-label="navOpen ? '关闭章节导航' : '打开章节导航'" @click="navOpen = !navOpen">{{ navOpen ? '✕' : '☰' }}</button>
+      <span v-if="route.name !== 'basic'" class="topbar-title">{{ route.meta.title || 'LLM 全栈教程' }}</span>
     </header>
     <div class="backdrop" @click="closeDrawer" />
 
@@ -161,7 +161,7 @@
     <main id="main" ref="mainEl" class="main" tabindex="-1">
       <router-view name="tour" />
       <router-view v-slot="{ Component, route }">
-        <div v-if="route.meta.chapter && route.name !== 'home'" class="breadcrumb">
+        <div v-if="route.meta.chapter && route.name !== 'home' && route.name !== 'basic'" class="breadcrumb">
           <router-link v-if="route.meta.groupTitle" :to="{ name: route.meta.stage }">阶段 {{ route.meta.number.split('.')[0] }}</router-link>
           <template v-else>{{ route.meta.chapter }}</template>
           <template v-if="route.meta.groupTitle"> / {{ route.meta.groupTitle }} / {{ route.meta.number }}</template>
@@ -207,10 +207,11 @@ const onNavClick = async (event) => {
   await nextTick()
   mainEl.value?.focus({ preventScroll: true })
 }
-// 侧栏是不是抽屉形态, 和 main.css 里的 900px 断点保持一致
+// 第一阶段总览给演示让出整行，沿用小屏的抽屉导航和键盘行为。
 const narrowQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 900px)') : null
-const narrow = ref(!!narrowQuery?.matches)
-const onNarrow = (e) => { narrow.value = e.matches }
+const smallScreen = ref(!!narrowQuery?.matches)
+const narrow = computed(() => smallScreen.value || route.name === 'basic')
+const onNarrow = (e) => { smallScreen.value = e.matches }
 const level = computed(() => progress.state.level)
 const levelNow = computed(() => LEVELS.find((l) => l.id === level.value) || LEVELS[LEVELS.length - 1])
 // 章节数的口径: learningPath 去掉序章 (home)
@@ -308,7 +309,7 @@ watch(
 
 const revealCurrentChapter = async () => {
   await nextTick()
-  if (narrow.value && !navOpen.value) return
+  if (smallScreen.value && !navOpen.value) return
   const sidebar = document.getElementById('sidebar')
   const active = sidebar?.querySelector('a[aria-current="page"]')
   if (!active) return
