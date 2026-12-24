@@ -22,6 +22,9 @@
                 :title="episode ? episode.name + ' 交互演示' : '明天去杭州，要带伞吗？交互演示'"
                 :inert="!showing" :tabindex="showing ? 0 : -1" allowfullscreen
                 @loop-ready="start" @loop-exit="exit" @loop-scene="onScene" @loop-open="openChapter" />
+        <template #loading>
+          <span v-if="showing && !ready" class="loading" role="status">正在加载演示…</span>
+        </template>
       </TourSpread>
       <!-- 封面上沿可能已在视口之外。点击时先无滚动地聚焦，保留路由要记录的阅读位置。 -->
       <RouterLink v-if="!showing" :to="{ name: 'demo' }" class="cover"
@@ -37,7 +40,6 @@
           开始交互演示
         </span>
       </RouterLink>
-      <span v-else-if="!ready" class="loading" role="status">正在加载演示…</span>
     </div>
   </section>
 </template>

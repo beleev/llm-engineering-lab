@@ -1,3 +1,7 @@
+/* 总览页外层已经显示当前幕，画布只标出步数。展开和离线仍有独立导航。 */
+body[data-inline] #guide[data-mode=story] :is(.place,#rail) { display:none }
+body[data-inline] #guide[data-mode=story] #chapter { color:var(--faint); font-size:13px; font-weight:550 }
+body[data-inline] #guide[data-mode=story] #chapter::before { display:none }
 /* 故事、支线、按章阅读共用画布和一个前进键。 */
 #guide[data-mode=story] #pathline { display:none }
 #guide[data-mode=story] #question { max-width:100%; font-size:clamp(23px,min(3.6vw,4.2vh),38px); text-wrap:balance }

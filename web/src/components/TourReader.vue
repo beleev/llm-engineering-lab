@@ -1,122 +1,202 @@
 <template>
-  <aside v-if="chapter" class="tour-reader" :aria-label="'同步阅读 · ' + chapter.label">
-    <header>
-      <svg viewBox="0 0 22 20" width="19" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+  <article class="tour-reader" :class="{ inset: expanded }" aria-label="同步阅读">
+    <header ref="heading">
+      <svg viewBox="0 0 22 20" width="18" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
         <path d="M11 4Q6 1 1 3v13q5-2 10 1 5-3 10-1V3q-5-2-10 1v13"/>
       </svg>
       <strong :title="chapter.label">{{ chapter.number }}　{{ chapter.label }}</strong>
-      <RouterLink :to="origin" target="_blank" rel="noopener" title="在新标签页打开完整章节">原文 ↗</RouterLink>
+      <RouterLink :to="origin" target="_blank" rel="noopener" title="在新标签页打开完整章节">完整章节 ↗</RouterLink>
     </header>
-    <div v-if="error" class="reader-status" role="alert">正文加载失败。<button @click="load">重新加载</button></div>
-    <div v-else-if="!page" class="reader-status" role="status">正在加载正文…</div>
-    <article v-else ref="body" class="reader-body" tabindex="0" :aria-label="chapter.label + '正文'" @scroll="trackScroll">
-      <section v-for="(block,i) in blocks" :key="i" :data-point="i" :aria-current="i === focus.point ? 'step' : undefined">
-        <p v-if="i === focus.point && focus.note" class="bridge" aria-live="polite">{{ focus.note }}</p>
-        <h3><span v-if="i && i <= page.points?.length" class="point-num">{{ i }}</span><Tex :text="block.title" /></h3>
+    <div v-if="!blocks.length && loading" class="reader-status" role="status">正在加载正文…</div>
+    <div v-else-if="!blocks.length" class="reader-status" role="alert">正文加载失败。<button @click="load">重新加载</button></div>
+    <div v-else ref="body" :key="stage + slide.scene + (sequence ? '' : slide.step)" class="reader-body" tabindex="0"
+         aria-label="滚动正文可切换演示" @scroll="onScroll">
+      <section v-for="(block,i) in blocks" :key="block.chapter+'-'+i"
+               :data-step="block.step" :data-act="block.act" :data-point="block.point" :data-chapter="block.chapter"
+               :aria-current="i === current ? 'step' : undefined" :class="{ continuation: block.from }">
+        <h3 v-if="block.title"><Tex :text="block.title" /></h3>
         <Prose :text="block.body" />
+        <details v-if="block.code" class="implementation">
+          <summary>{{ block.codeTitle || '对照代码' }}</summary>
+          <CodeBlock :code="block.code" />
+        </details>
+        <SourceSnippet v-if="block.source" :src="block.source" />
       </section>
-    </article>
-    <button v-if="away" class="return-point" type="button" @click="align">回到本步</button>
-  </aside>
+    </div>
+  </article>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { chapterByRoute } from '@/data/models.js'
 import { loadTopics, topicPages } from '@/data/topics/index.js'
-import { readingAt } from '@/data/tourReading.js'
+import { chapterBlocks, readingAt, storyBlocks } from '@/data/tourReading.js'
 import intros from 'virtual:tour-model-intros'
 import Tex from './Tex.vue'
 import Prose from './Prose.vue'
+import CodeBlock from './CodeBlock.vue'
+import SourceSnippet from './SourceSnippet.vue'
 
-const props = defineProps({ stage: String, slide: Object })
-const chapter = computed(() => chapterByRoute[props.slide.chapter])
-const page = computed(() => intros[props.slide.chapter] || topicPages[props.slide.chapter])
-const error = ref(false)
+const props = defineProps({ stage: String, slide: Object, expanded: Boolean })
+const emit = defineEmits(['seek'])
+const heading = ref(null)
+const body = ref(null)
+const loading = ref(false)
 async function load() {
   const stage = props.stage
-  error.value = false
-  if (page.value) return
+  loading.value = true
   try {
     await loadTopics(stage)
-  } catch {
-    if (stage === props.stage) error.value = true
+  } catch (error) {
+    console.error('同步阅读加载失败', error)
+  } finally {
+    if (stage === props.stage) loading.value = false
   }
 }
-watch([() => props.stage, () => props.slide.chapter], load, { immediate:true })
-const blocks = computed(() => {
-  const { tldr, question, points = [], sections = [] } = page.value || {}
-  return [
-    { title: '本章一句话', body: tldr },
-    ...points,
-    ...sections.filter(s => s.tldr).map(s => ({ title:s.title, body:s.tldr })),
-    ...(question ? [{ title:'关键问题', body:question }] : []),
-  ]
-})
+watch(() => props.stage, load, { immediate:true })
+const article = id => intros[id] || topicPages[id]
+const chapter = computed(() => chapterByRoute[props.slide.chapter])
 const focus = computed(() => readingAt(props.stage, props.slide))
 const origin = computed(() => ({
   name: props.slide.chapter,
   hash: focus.value.point ? '#point-' + focus.value.point : '',
 }))
+// 旧播放器只发当前步，直接展示对应段落，不等整条路线。
+const sequence = computed(() => {
+  const pages = props.slide.pages
+  return pages?.length && pages.every(p => article(p.chapter)) ? pages : null
+})
+const blocks = computed(() => {
+  const slide = props.slide
+  const page = article(slide.chapter)
+  if (!page) return []
+  const pages = sequence.value || [slide]
+  return slide.act ? storyBlocks(props.stage, pages, article) : chapterBlocks(props.stage, pages, page)
+})
+const current = computed(() => {
+  if (!props.slide.act) return focus.value.point
+  return sequence.value ? props.slide.step - 1 : 0
+})
 
-// 只移动正文窗格。读到同一段时，切选项或继续翻页都不抢走读者的位置。
-const body = ref(null)
-const away = ref(false)
-function currentTop() {
-  return body.value?.querySelector('[aria-current]')?.offsetTop ?? 0
+// 宽屏总览用整页滚动，展开和窄屏用正文自己的滚动区。两种布局只认同一条阅读线。
+const inPage = () => getComputedStyle(body.value).overflowY === 'visible'
+function align(initial = false) {
+  const el = body.value
+  const target = el?.children[current.value]
+  if (!target) return
+  if (inPage()) {
+    if (initial && !current.value) return
+    const top = parseFloat(getComputedStyle(heading.value).top) + heading.value.offsetHeight
+    window.scrollBy({ top:target.getBoundingClientRect().top - top, behavior:'instant' })
+  } else {
+    el.scrollTop = target.offsetTop
+  }
 }
-function trackScroll() {
-  if (body.value) away.value = Math.abs(body.value.scrollTop - currentTop()) > body.value.clientHeight * .75
+
+// 翻页才移正文，滚动引起的换图不写回滚动位置。实验内连续几步可共用一段。
+watch([body, current], ([el], [previous]) => {
+  if (el && (!previous || !props.slide.reading)) align(!previous)
+}, { flush:'post' })
+
+let pending = 0, resizing = 0
+function onScroll() {
+  if (pending || !body.value) return
+  pending = requestAnimationFrame(() => {
+    pending = 0
+    const el = body.value
+    // 同一帧中，旧滚动事件可能比新宽度的 ResizeObserver 回调更早到达。
+    if (!el || resizing || el.clientWidth !== width) return
+    const line = heading.value.getBoundingClientRect().bottom + 18
+    if (line < 0 || el.getBoundingClientRect().top > line) return
+    let step
+    for (const section of el.children) {
+      if (section.getBoundingClientRect().top > line) break
+      if (section.dataset.step) step = Number(section.dataset.step)
+    }
+    if (!step) return
+    const slide = props.slide
+    const same = slide.act ? slide.step === step
+      : readingAt(props.stage, { chapter:slide.chapter, step }).point === focus.value.point
+    if (!same) emit('seek', step)
+  })
 }
-function align() {
-  if (body.value) body.value.scrollTop = currentTop()
-  away.value = false
-}
-watch([page, () => focus.value.point, () => props.slide.act], align, { flush:'post' })
-// 横竖屏切换和调整侧栏宽度都会让正文重排，重新定位同一段。
-const observer = new ResizeObserver(align)
+
+let width
+const observer = new ResizeObserver(([entry]) => {
+  const next = entry.target.clientWidth
+  // 切换分栏时布局和字号可能分两帧更新，结束后再对齐原来的一步。
+  if (width && next !== width) {
+    cancelAnimationFrame(resizing)
+    resizing = requestAnimationFrame(() => {
+      resizing = 0
+      align(true)
+    })
+  }
+  width = next
+})
 watch(body, el => {
   observer.disconnect()
+  cancelAnimationFrame(resizing)
+  resizing = 0
+  width = 0
   if (el) observer.observe(el)
 }, { flush:'post' })
-onBeforeUnmount(() => observer.disconnect())
+function onPageScroll() {
+  if (body.value && inPage()) onScroll()
+}
+onMounted(() => window.addEventListener('scroll', onPageScroll, { passive:true }))
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onPageScroll)
+  observer.disconnect()
+  cancelAnimationFrame(pending)
+  cancelAnimationFrame(resizing)
+})
 </script>
 
 <style scoped>
 .tour-reader {
-  min-width:0; min-height:0; position:relative; display:flex; flex-direction:column;
-  background:var(--bg-card); border-left:1px solid var(--border); color:var(--text);
-  --pad:clamp(18px,2vw,32px); --ink:color-mix(in srgb, var(--left) 62%, var(--text));
+  min-width:0; min-height:0; color:var(--text); background:var(--bg-card);
+  border:1px solid var(--border); border-radius:14px;
+  --pad:clamp(18px,1.8vw,32px); --ink:color-mix(in srgb, var(--left) 62%, var(--text));
 }
-header { display:flex; flex-shrink:0; align-items:center; gap:9px; min-height:49px; padding:6px var(--pad); border-bottom:1px solid var(--border); font-size:14px }
+header {
+  position:sticky; top:var(--bar); z-index:2; display:flex; align-items:center; gap:9px;
+  height:var(--reader-head); flex-shrink:0; padding:6px var(--pad); background:var(--bg-card);
+  border-radius:14px 14px 0 0; border-bottom:1px solid var(--border); font-size:14px;
+}
 header svg { flex:none; color:var(--ink) }
 header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 header a { margin-left:auto; white-space:nowrap; font-size:13px }
 .reader-status { padding:var(--pad) }
-.reader-body { position:relative; overflow:auto; min-height:0; flex:1; padding-inline:var(--pad); overflow-wrap:anywhere; line-height:1.85; font-size:15px; overflow-anchor:none }
+.reader-body { position:relative; min-height:0; overflow-wrap:anywhere; line-height:1.85; font-size:15px; overflow-anchor:none }
 .reader-body:focus-visible { outline-offset:-3px }
-section { padding-block:18px 23px }
+section { position:relative; padding:20px var(--pad) 24px }
+.tour-reader:not(.inset) section { scroll-margin-top:calc(var(--bar) + var(--reader-head)) }
 section + section { border-top:1px solid var(--border) }
-section[aria-current] { border-top-color:transparent }
-section:last-child { min-height:100% }
-.bridge {
-  white-space:pre-line; background:color-mix(in srgb, var(--left) 8%, var(--bg-card));
-  padding:12px 14px; border-left:3px solid var(--ink); margin-bottom:20px; border-radius:0 8px 8px 0;
-  font-size:14px; line-height:1.8;
+section.continuation { border-top:0; padding-top:8px }
+section:has(+ .continuation) { padding-bottom:8px }
+section[aria-current]::before {
+  content:''; position:absolute; top:14px; left:-1px; bottom:14px; width:3px; border-radius:3px; background:var(--ink);
 }
+section:last-child { min-height:calc(var(--screen-height) - var(--reader-head)) }
 h3 { margin-bottom:12px; font-size:17px; line-height:1.55; text-wrap:pretty }
-.point-num { vertical-align:2px; margin-right:7px }
 .reader-body :deep(.prose > * + *) { margin-top:.8em }
 .reader-body :deep(.prose li + li) { margin-top:.4em }
 .reader-body :deep(.prose :is(ul,ol)) { padding-left:1.25em }
 .reader-body :deep(.tex-row) { overflow-x:auto }
-.return-point {
-  position:absolute; right:16px; bottom:14px; padding:6px 14px; border-radius:20px; color:var(--ink);
-  background:var(--bg-elev); box-shadow:var(--shadow); min-height:34px;
-}
+.implementation { margin-top:14px; font-size:13px }
+.implementation summary { color:var(--accent); cursor:pointer; padding:4px 0 }
+.implementation :deep(pre) { overflow-x:auto; font-size:12px; padding:12px }
+.inset { display:flex; flex-direction:column; border:0; border-left:1px solid var(--border); border-radius:0 }
+.inset header { position:static }
+.inset .reader-body { overflow:auto; flex:1 }
+.inset section:last-child { min-height:100% }
 @container (max-width:839px) {
-  .tour-reader { border-left:0; border-top:1px solid var(--border) }
-  header { min-height:40px }
-  section { padding-top:12px }
+  .tour-reader { display:flex; flex-direction:column; border-left:0; border-top:1px solid var(--border) }
+  header { position:static }
+  .reader-body { overflow:auto; flex:1 }
+  .tour-reader:not(.inset) section { scroll-margin-top:0 }
+  section { padding-top:14px }
+  section:last-child { min-height:100% }
 }
 </style>

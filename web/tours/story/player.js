@@ -17,6 +17,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
   const frame = window.frameElement
   const hosted = frame?.hasAttribute('data-loop')
   const inline = frame?.hasAttribute('data-inline')
+  if (inline) document.body.dataset.inline = ''
   const fromChapter = frame?.hasAttribute('data-chapter')
   const following = (hosted || inline) && plan.next
   const notify = (type, detail) => frame?.dispatchEvent(new CustomEvent(type, {detail}))
@@ -50,22 +51,23 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     if (top<0 || bottom>window.parent.innerHeight) frame.scrollIntoView({block:'center',behavior:'instant'})
   }
 
-  function outline() {
-    if (!inline) return
-    notify('loop-outline', {
-      title: plan.title,
-      acts: frames.filter(f => f.part === 1).map(f => ({
-        title: f.name, chapter: tour.scenes.find(s => s.id === f.labs[0]).chapter,
-      })),
-    })
-  }
-
+  // 页面阅读顺序取自当前分支。只传定位信息，不把图和实验状态复制到正文。
+  const chapterOf = f => tour.scenes.find(s => s.id === f.labs[0]).chapter
+  let reading = false, pages, previousFrames, previousScene
   function announce(scene, step, chapter) {
     if (hosted && frame.lab) session.resume = {scene,step}
-    // 幕内选项能改变后续步数。外层目录按幕号跳转，正文按「幕 + 幕内步」定位。
+    if (frame && (previousScene !== scene || previousFrames !== frames)) {
+      previousScene = scene
+      previousFrames = frames
+      pages = isStory()
+        ? frames.map((f,i) => ({ chapter:chapterOf(f), act:f.act, part:f.part, step:i+1 }))
+        : steps.filter(s => s.scene.id === scene).map(s => ({ chapter, step:s.step }))
+    }
     const f = isStory() ? current() : null
     notify('loop-scene', {
-      scene, step, chapter, act: f?.act, part: f?.part, proof: f?.proof,
+      scene, step, chapter, pages, reading, act:f?.act, part:f?.part,
+      heading: f ? f.action : tour.name,
+      total: plan.acts.length,
     })
     if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
   }
@@ -82,7 +84,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     delete guide.dataset.node
     guide.className = f.night ? 'night' : ''
     back.hidden = true
-    $('#chapter').textContent = tour.scenes[0].no+'　'+tour.name
+    $('#chapter').textContent = tour.scenes[0].no+'　'+(inline ? '第 '+(state.at+1)+' / '+frames.length+' 步' : tour.name)
     $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
     $('#counter').textContent = '第 '+(state.at+1)+' / '+frames.length+' 步'
@@ -108,7 +110,6 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
         const button = link(item, () => {
           state.choices[key] = i
           frames = sequence(plan, story, state.choices)
-          outline()
           goStory(state.at)
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
@@ -125,7 +126,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     $('#prev').disabled = !state.at
     $('#next').textContent = next ? next.action+' →' : following ? following[1]+' →' : '重新体验 ↺'
     window.scrollTo(0,0)
-    announce('overview',state.at+1,steps.find(s=>s.scene.id===f.labs[0]).scene.chapter)
+    announce('overview',state.at+1,chapterOf(f))
   }
 
   function goLab(index) {
@@ -174,7 +175,6 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
         if (following) return notify('loop-open',following[0])
         state.choices = {}
         frames = sequence(plan,story,state.choices)
-        outline()
         return goStory(0)
       }
       return goStory(state.at+delta)
@@ -279,18 +279,19 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     else return
     e.preventDefault()
   })
+  if (hosted || inline) {
+    frame.addEventListener('loop-read', ({detail}) => {
+      if ($('dialog[open]') || detail.scene !== previousScene) return
+      reading = true
+      try { jump(detail.scene, detail.step) }
+      finally { reading = false }
+    })
+  }
   if (hosted) {
     frame.addEventListener('loop-view',({detail})=>jump(detail.scene,detail.step))
     notify('loop-ready')
     document.body.focus({preventScroll:true})
   } else if (inline) {
-    frame.addEventListener('loop-act', ({detail}) => {
-      const start = frames.findIndex(f => f.act === detail)
-      if (start < 0) return
-      document.querySelectorAll('dialog[open]').forEach(d => d.close())
-      goStory(start)
-    })
-    outline()
     jump(session.resume?.scene ?? tour.start,session.resume?.step)
     delete session.resume
   } else {

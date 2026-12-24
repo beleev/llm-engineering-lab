@@ -87,5 +87,6 @@ export function episodeRoute(episode, scene, step=1) {
 }
 
 export function episodeUrl(episode) {
-  return import.meta.env.BASE_URL + 'tours/' + episode.id + '.html'
+  const version = import.meta.env.TOUR_VERSIONS?.[episode.id] || 'dev'
+  return import.meta.env.BASE_URL + 'tours/' + episode.id + '.html?v=' + version
 }

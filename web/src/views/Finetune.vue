@@ -1,18 +1,8 @@
 <template>
   <div>
     <h1 class="page-title">任务适配 · 从 SFT / LoRA 到 DPO / GRPO / 蒸馏</h1>
-    <div class="page-subtitle lead-group">
-      <p>
-        预训练基座只学会了顺着上文续写, 微调与对齐要解决的是<strong>如何用尽量少的数据、显存和训练链路, 把基座塑造成遵循指令且符合偏好的模型</strong>。
-      </p>
-      <p>
-        <RepoLink path="llm_finetune/" label="llm_finetune/" tiny /> 实现了这一阶段最核心的 16 种算法。本页先立起监督微调 (SFT)、低秩适配 (LoRA) 与直接偏好优化 (DPO) 三根支柱, 后续章节再进一步展开 QLoRA / DoRA、无参考模型偏好对齐、可验证奖励强化学习 (GRPO 家族) 以及知识蒸馏。
-      </p>
-    </div>
-
-    <StageTour stage="finetune" />
-
     <ChapterIntro
+      summary="从续写游记到回答「要带伞吗」，模型要先看示范，再从回答的好坏中学习。"
       tldr="- SFT (监督微调): 只对回复区间计算交叉熵损失, 把用户提问位置屏蔽为 -100, 教会基座按指令格式作答。
 - LoRA (低秩适配): 冻结预训练权重, 仅训练并联的低秩小矩阵 $A$ 与 $B$, 将可训练参数压到原模型的千分之几, 推理前合并回主干即可实现零额外延迟。
 - DPO (直接偏好优化): 利用成对好坏回复相对参考模型的对数概率比直接做二分类优化, 省去经典 RLHF 中单独训练奖励模型与在线强化采样的流程。"
@@ -30,7 +20,18 @@
       ]"
       :prereq="prevChapter"
       :next-step="{ name: 'finetune-sft', label: '下一章 · SFT 数据与 loss' }"
-    />
+    >
+      <div class="page-subtitle lead-group">
+        <p>
+          预训练基座只学会了顺着上文续写, 微调与对齐要解决的是<strong>如何用尽量少的数据、显存和训练链路, 把基座塑造成遵循指令且符合偏好的模型</strong>。
+        </p>
+        <p>
+          <RepoLink path="llm_finetune/" label="llm_finetune/" tiny /> 实现了这一阶段最核心的 16 种算法。本页先立起监督微调 (SFT)、低秩适配 (LoRA) 与直接偏好优化 (DPO) 三根支柱, 后续章节再进一步展开 QLoRA / DoRA、无参考模型偏好对齐、可验证奖励强化学习 (GRPO 家族) 以及知识蒸馏。
+        </p>
+      </div>
+    </ChapterIntro>
+
+    <StageTour stage="finetune" />
 
     <StageContents stage-id="finetune" />
 

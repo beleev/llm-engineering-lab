@@ -82,26 +82,44 @@ WALK = """() => {
 
 
 def check_reading(page, base):
-    """核验页内目录、正文锚点、展开返回、手机排列和手写章节。"""
-    reader = page.locator('.tour-reader')
+    """主线用同一篇正文，翻页与滚动都能定位，目录只在演示里出现。"""
+    reader = page.locator('.training-tour .tour-reader')
     active = reader.locator('section[aria-current]')
     inline = page.frame_locator('iframe[data-inline]')
-    acts = page.locator('.story-index button')
-    for stage, count in zip(STAGES, (6, 7, 8, 7, 8, 8)):
+    for stage, count, acts in zip(STAGES, (15, 9, 11, 9, 13, 11), (6, 7, 8, 7, 8, 8)):
+        page.goto('about:blank')
         page.goto(base + stage)
-        expect(acts).to_have_count(count)
+        expect(page.locator('.page-title + .chapter-intro')).to_have_count(1)
+        expect(page.locator('.chapter-intro .thesis-label').first).to_have_text('本章一句话')
+        expect(page.locator('.story-index, .tour-reader .bridge')).to_have_count(0)
+        sections = reader.locator('section')
+        expect(sections).to_have_count(count)
+        page.locator('.page-enter-active').wait_for(state='detached')
+        page.evaluate('document.fonts.ready')
+        page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+        seen = set()
         for i in range(count):
-            button = acts.nth(i)
-            button.click()
-            expect(button).to_have_attribute('aria-current', 'step')
-            expect(inline.locator('#guide')).to_have_attribute('data-act', str(i+1))
-            expect(reader.locator('header')).to_contain_text(button.locator('small').inner_text())
-            expect(active.locator('.bridge')).not_to_be_empty()
+            section = sections.nth(i)
+            section.evaluate("el => el.scrollIntoView({block:'start',behavior:'instant'})")
+            expect(section).to_have_attribute('aria-current', 'step')
+            act = section.get_attribute('data-act')
+            seen.add(act)
+            expect(inline.locator('#guide')).to_have_attribute('data-act', act)
+            expect(inline.locator('#counter')).to_have_text(f'第 {i+1} / {count} 步')
             expect(active.locator('.prose')).not_to_be_empty()
-            assert reader.evaluate("""el => {
+            layout = reader.evaluate("""el => {
                 const body=el.querySelector('.reader-body'), point=el.querySelector('[aria-current]')
-                return Math.abs(body.scrollTop-point.offsetTop)<3 && body.scrollWidth<=body.clientWidth+1
-            }"""), (stage, i+1)
+                const delta=point.getBoundingClientRect().top - el.querySelector('header').getBoundingClientRect().bottom
+                return [delta, body.scrollWidth, body.clientWidth]
+            }""")
+            assert abs(layout[0]) < 3 and layout[1] <= layout[2]+1, (stage, i+1, layout)
+        assert len(seen) == acts, stage
+        if stage == 'models':
+            for source in reader.locator('details.source').all():
+                source.locator('summary').click()
+                expect(source.locator('pre')).not_to_be_empty()
+                source.locator('summary').click()
+    page.goto('about:blank')
     page.goto(base + 'basic')
     expect(active).to_have_attribute('data-point', '1')
     inline.locator('#next').click()
@@ -116,28 +134,65 @@ def check_reading(page, base):
     page.locator('.reading-toggle input').uncheck()
     expect(reader).to_have_count(0)
     expect(inline.locator('#question')).to_contain_text('四道题')
+    expect(page.locator('.training-bar')).to_be_in_viewport()
     page.locator('.reading-toggle input').check()
     expect(active).to_have_attribute('data-point', '3')
     page.goto(base + 'infer')
-    acts.nth(3).click()
+    expect(inline.locator('#chapter')).to_contain_text('5.0')
+    inline.locator('#directory').click()
+    inline.locator('#routes [data-act="4"]').click()
     inline.get_by_role('button', name='8 格一页', exact=True).click()
-    expect(active.locator('.bridge')).to_contain_text('一页 8 格')
+    expect(active).to_contain_text('PagedAttention')
     page.locator('.training-bar a').click()
-    reader = page.locator('.expanded .tour-reader')
-    active = reader.locator('section[aria-current]')
-    expect(active.locator('.bridge')).to_contain_text('一页 8 格')
+    expanded = page.locator('.expanded .tour-reader')
+    current = expanded.locator('section[aria-current]')
+    expect(current).to_contain_text('PagedAttention')
     screen = page.locator('iframe[data-loop]')
+    full = page.frame_locator('iframe[data-loop]')
+    expect(full.locator('[aria-pressed=true]')).to_have_text('8 格一页')
     box = screen.bounding_box()
-    assert box['height'] > 530 and reader.bounding_box()['x'] >= box['width'] - 1
+    assert box['height'] > 530 and expanded.bounding_box()['x'] >= box['width'] - 1
+    expanded.locator('[data-step="7"]').evaluate("el => el.parentElement.scrollTop=el.offsetTop")
+    expect(full.locator('#guide')).to_have_attribute('data-act', '5')
+    full.locator('#prev').click()
+    expect(current).to_have_attribute('data-step', '6')
     page.set_viewport_size({'width':390,'height':844})
-    expect(active.locator('.bridge')).to_be_in_viewport()
-    assert reader.bounding_box()['y'] >= screen.bounding_box()['height']
-    page.frame_locator('iframe[data-loop]').locator('#next').click()
-    expect(active).to_contain_text('调度')
+    expect(current).to_be_in_viewport()
+    assert expanded.bounding_box()['y'] >= screen.bounding_box()['height']
+    full.locator('#next').click()
+    expect(current).to_have_attribute('data-step', '7')
+    expect(current).to_be_in_viewport()
     page.locator('.tour-bar button').click()
-    expect(acts.nth(4)).to_have_attribute('aria-current', 'step')
+    expect(active).to_have_attribute('data-act', '5')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 44 幕目录与正文对应、原文定位、同步开关、展开与手机布局', flush=True)
+    print('PASS 44 幕、68 步正文双向定位、代码、原文链接、同步开关、展开与手机布局', flush=True)
+
+
+def check_loading(page, base):
+    """首次请求失败后可重试。旧版只上报当前步时，不等待不存在的分镜列表。"""
+    page.add_init_script("""document.addEventListener('loop-scene', event => {
+        delete event.detail.pages
+        delete event.detail.total
+        delete event.detail.heading
+    }, true)""")
+    for route, frame in [('basic', 'iframe[data-inline]'), ('demo?episode=basic&scene=overview', 'iframe[data-loop]')]:
+        page.goto('about:blank')
+        page.route('**/tours/basic.html*', lambda req: req.fulfill(status=503, content_type='text/html', body='Unavailable'), times=1)
+        page.goto(base + route)
+        retry = page.get_by_role('button', name='重新加载演示')
+        expect(retry).to_be_visible()
+        expect(page.locator('.loading')).to_have_count(0)
+        retry.click()
+        active = page.locator('.tour-reader section[aria-current]')
+        expect(active).to_have_attribute('data-point', '1')
+        expect(active.locator('.prose')).not_to_be_empty()
+        expect(page.locator('.reader-status')).to_have_count(0)
+        assert 'basic.html?v=' in page.locator(frame).get_attribute('src')
+        assert 'undefined' not in page.locator('#main').inner_text()
+        page.frame_locator(frame).locator('#next').click()
+        expect(active).to_have_attribute('data-point', '3')
+        expect(active).to_contain_text('监督标签')
+    print('PASS 1.0 内嵌与展开的失败重试、旧版兼容和正文切换', flush=True)
 
 
 def run(args):
@@ -217,10 +272,13 @@ def run(args):
         inline.locator('#directory').click()
         inline.locator('#routes [data-act="5"]').click()
         inline.get_by_role('button', name='拒绝写入', exact=True).click()
-        expect(page.locator('.story-index button').last).to_contain_text('没有响')
+        inline.locator('#directory').click()
+        expect(inline.locator('#routes [data-act="8"]')).to_contain_text('没有响')
+        page.keyboard.press('Escape')
         for _ in range(3):
             inline.locator('#next').click()
         expect(inline.locator('#takeaway')).to_contain_text('没有设置提醒')
+        check_loading(page, base)
         browser.close()
         assert not errors, errors
         print('PASS 选择、实验往返、支线、展开与收起、阶段衔接、拒绝后恢复')

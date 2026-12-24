@@ -1,17 +1,6 @@
 <template>
   <div>
     <ChapterTitle>位置编码 · 从 Sinusoidal 到 RoPE 再到 M-RoPE</ChapterTitle>
-    <div class="page-subtitle lead-group">
-      <p>
-        注意力本身只看内容、不看顺序: Q 和 K 做内积算出相关性分数, 式子里没有「谁在前谁在后」。
-        如果不注入位置信息, 把句子里的词打乱顺序, 每个词算出的注意力输出完全不变。
-      </p>
-      <p>
-        <strong>RoPE 的做法是按位置把 Q 和 K 各转一个角度: 做完 <Tex text="$Q\cdot K$" /> 内积后绝对位置自动抵消, 分数只取决于两个 token 隔了多远</strong>。
-        拖动下方滑条就能直观看到这一几何性质。
-      </p>
-    </div>
-
     <ChapterIntro
       tldr="- 演进主线: 位置信息的注入位置逐步后移, 从输入层的 token embedding 直接移进注意力层内部的 Q/K 内积运算。
 - Sinusoidal / Learnable (2017 / 2018): 为每个绝对位置序号分配固定或可训练的向量, 直接加到 token embedding 上。
@@ -31,6 +20,17 @@
       :prereq="prevChapter"
       :next-step="nextChapter"
     />
+
+    <div class="page-subtitle lead-group">
+      <p>
+        注意力本身只看内容、不看顺序: Q 和 K 做内积算出相关性分数, 式子里没有「谁在前谁在后」。
+        如果不注入位置信息, 把句子里的词打乱顺序, 每个词算出的注意力输出完全不变。
+      </p>
+      <p>
+        <strong>RoPE 的做法是按位置把 Q 和 K 各转一个角度: 做完 <Tex text="$Q\cdot K$" /> 内积后绝对位置自动抵消, 分数只取决于两个 token 隔了多远</strong>。
+        拖动下方滑条就能直观看到这一几何性质。
+      </p>
+    </div>
 
     <EvolutionChain
       title="演进逻辑链 · 位置信息注入点如何逐步移入注意力层"

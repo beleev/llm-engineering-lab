@@ -1,6 +1,27 @@
 <template>
   <div>
     <ChapterTitle>注意力的四代演进</ChapterTitle>
+    <ChapterIntro
+      tldr="- 核心公式不变: 八年来注意力的主干计算始终是 $\mathrm{softmax}(QK^\top / \sqrt{d_k})V$。
+  每步用当前位置的 Q 与历史位置的 K 做点积打分, 归一化成权重后再对 V 加权求和。
+- 演进焦点在于怎么存 K/V、怎么省计算:
+  - MHA: 每个查询头独立保留一套 K/V, 表达力最足但缓存最大。
+  - GQA: 多个查询头共享一组 K/V, 直接按每组头数成倍压缩缓存。
+  - MLA: 不存完整 K/V, 改存低维潜在向量 $c_{kv}$ 与共享旋转位置向量, 用时再投影还原。
+  - DSA: 在 MLA 缓存之上先用轻量打分器筛出 top-k 个候选位置, 把超长上下文的注意力计算从 $O(T^2)$ 降到 $O(T\cdot k)$。
+- 直观量级: 同样宽度 $d_{\text{model}}=4096$ 的单层里, 每新增 1 个 token 的缓存可从 MHA 的 16 KiB 一路压到 MLA 的约 1.1 KiB。"
+      question="自回归解码每生成一个 token 都要读取此前所有 token 的 K 和 V。
+在不损害模型质量的前提下, 每层每个 token 缓存的状态还能怎样继续压缩?"
+      :goals="[
+        '说清 MHA、GQA、MLA 与 DSA 各自省掉的是显存还是计算开销',
+        '定量算出查询头数、KV 头数、低秩压缩维与稀疏 top-k 变化时的 KV cache 大小',
+        '对照源码定位四代注意力在 forward 实现中的关键差异',
+      ]"
+      :codes="[{ path: 'llm_models/layers/core/attention.py' }]"
+      :prereq="prevChapter"
+      :next-step="nextChapter"
+    />
+
     <div class="page-subtitle lead-group">
       <p>
         语言模型的自回归生成逐个 token 推进。每生成一个新 token, 注意力层都要读取此前所有历史 token 的 K 向量 (用来匹配相关性) 和 V 向量 (用来加权汇总内容)。
@@ -22,27 +43,6 @@
         <li><b>DeepSeek-V3:</b> 68.6 KiB (单层只缓存 576 个元素, 共 61 层)。</li>
       </ul>
     </div>
-
-    <ChapterIntro
-      tldr="- 核心公式不变: 八年来注意力的主干计算始终是 $\mathrm{softmax}(QK^\top / \sqrt{d_k})V$。
-  每步用当前位置的 Q 与历史位置的 K 做点积打分, 归一化成权重后再对 V 加权求和。
-- 演进焦点在于怎么存 K/V、怎么省计算:
-  - MHA: 每个查询头独立保留一套 K/V, 表达力最足但缓存最大。
-  - GQA: 多个查询头共享一组 K/V, 直接按每组头数成倍压缩缓存。
-  - MLA: 不存完整 K/V, 改存低维潜在向量 $c_{kv}$ 与共享旋转位置向量, 用时再投影还原。
-  - DSA: 在 MLA 缓存之上先用轻量打分器筛出 top-k 个候选位置, 把超长上下文的注意力计算从 $O(T^2)$ 降到 $O(T\cdot k)$。
-- 直观量级: 同样宽度 $d_{\text{model}}=4096$ 的单层里, 每新增 1 个 token 的缓存可从 MHA 的 16 KiB 一路压到 MLA 的约 1.1 KiB。"
-      question="自回归解码每生成一个 token 都要读取此前所有 token 的 K 和 V。
-在不损害模型质量的前提下, 每层每个 token 缓存的状态还能怎样继续压缩?"
-      :goals="[
-        '说清 MHA、GQA、MLA 与 DSA 各自省掉的是显存还是计算开销',
-        '定量算出查询头数、KV 头数、低秩压缩维与稀疏 top-k 变化时的 KV cache 大小',
-        '对照源码定位四代注意力在 forward 实现中的关键差异',
-      ]"
-      :codes="[{ path: 'llm_models/layers/core/attention.py' }]"
-      :prereq="prevChapter"
-      :next-step="nextChapter"
-    />
 
     <EvolutionChain
       title="演进逻辑链 · 四代注意力的瓶颈与解法"

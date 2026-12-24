@@ -1,19 +1,8 @@
 <template>
   <div>
     <h1 class="page-title">规模化训练 · 把单机训练循环拆解为分布式系统</h1>
-    <div class="page-subtitle lead-group">
-      <p>
-        <RepoLink path="llm_train/" label="llm_train/" tiny /> 用 numpy 小张量复现分布式训练框架的核心机制。
-        代码里用 Python 列表的每个元素模拟一个 rank (即分布式训练中的单个计算进程与设备), 让跨卡通信与张量分片的每一步都在内存里直接可见。
-      </p>
-      <p>
-        每个演示脚本末尾都用 <code class="inline">assert</code> 做数值对齐校验: 无论怎样切分 batch、网络层、模型状态或降低计算精度, 算出的 <code class="inline">loss</code>、<code class="inline">grad</code> 和参数更新都必须与单卡基线一致。
-      </p>
-    </div>
-
-    <StageTour stage="train" />
-
     <ChapterIntro
+      summary="一张显卡装不下整个模型时，可以让多张卡分摊存储和计算，再把各自学到的结果合起来。"
       tldr="单张显卡的显存容量和算力吞吐都不足以独立训完大模型, 规模化训练把单步任务沿四个维度拆到多张卡上协同执行:
         - 切分 batch: 多卡并行处理不同样本分片, 同步归约平均梯度。
         - 切分模型参数: 按层内矩阵行列 (TP) 或层间阶段 (PP) 拆分权重, 分摊模型与激活显存。
@@ -34,7 +23,19 @@
       ]"
       :prereq="prevChapter"
       :next-step="nextChapter"
-    />
+    >
+      <div class="page-subtitle lead-group">
+        <p>
+          <RepoLink path="llm_train/" label="llm_train/" tiny /> 用 numpy 小张量复现分布式训练框架的核心机制。
+          代码里用 Python 列表的每个元素模拟一个 rank (即分布式训练中的单个计算进程与设备), 让跨卡通信与张量分片的每一步都在内存里直接可见。
+        </p>
+        <p>
+          每个演示脚本末尾都用 <code class="inline">assert</code> 做数值对齐校验: 无论怎样切分 batch、网络层、模型状态或降低计算精度, 算出的 <code class="inline">loss</code>、<code class="inline">grad</code> 和参数更新都必须与单卡基线一致。
+        </p>
+      </div>
+    </ChapterIntro>
+
+    <StageTour stage="train" />
 
     <StageContents stage-id="train" />
 

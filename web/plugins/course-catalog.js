@@ -12,14 +12,21 @@ const intros = 'virtual:tour-model-intros'
 // 这五章手写在 Vue 里。同步阅读直接复用 ChapterIntro，与正文共用公式和措辞。
 function modelIntros(ctx) {
   const result = {}
-  for (const view of ['Attention', 'Position', 'Blocks', 'MoE', 'Diffusion']) {
+  const examples = {
+    Attention: 'core/attention.py:ScaledDotProductAttention',
+    Position: 'core/position_encoding.py:apply_rotary_pos_emb',
+    Blocks: 'core/blocks.py:PreLNBlock',
+    MoE: 'sparse/moe.py:MixtralMoE',
+    Diffusion: 'diffusion/adaln.py:AdaLNZeroBlock',
+  }
+  for (const [view, ref] of Object.entries(examples)) {
     const path = join(src, 'views', view + '.vue')
     ctx.addWatchFile(path)
     const { descriptor } = parse(readFileSync(path, 'utf8'), { filename: path })
     const intro = descriptor.template.ast.children[0].children.find(n => n.tag === 'ChapterIntro')
     const value = key => intro?.props.find(p => p.name === key)?.value?.content
     if (!value('tldr')) throw new Error(view + ' 缺少可供同步阅读的章节导读')
-    result[view.toLowerCase()] = { tldr: value('tldr'), question: value('question') }
+    result[view.toLowerCase()] = { tldr: value('tldr'), example: 'llm_models/layers/' + ref }
   }
   return 'export default ' + JSON.stringify(result)
 }

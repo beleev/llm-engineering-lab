@@ -1,6 +1,24 @@
 <template>
   <div>
     <ChapterTitle>扩散生成 · DDPM 与 Flow Matching</ChapterTitle>
+    <ChapterIntro
+      tldr="扩散生成将复杂的单步采样转化为多步迭代去噪, 主流实现经历了两代演进:
+        - DDPM (2020): 按余弦曲线逐步混入高斯噪声, 网络回归所加噪声 $\varepsilon$; 推理时借助 DDIM 等采样器分约 50 步还原图像。
+        - Flow Matching (2023): 在原图 $x_0$ 与噪声 $\varepsilon$ 之间构造直线插值路径, 网络回归路径切向速度 $v = \varepsilon - x_0$; 由于轨迹平直, 用欧拉法二十余步即可完成采样 (如 SD3 默认 28 步)。"
+      question="训练目标只从预测噪声 $\varepsilon$ 改为预测速度 $v$, 为什么推理步数能从 50 步降到 28 步? 「直线路径」在几何上改变了什么?"
+      :goals="[
+        '理清扩散模型的训练与采样闭环: 正向按系数混入噪声, 反向沿去噪方向逐步迭代还原',
+        '对比 $\\varepsilon$-prediction 与 v-prediction 的几何轨迹差异, 理解平直路径为何允许更大的采样步长',
+        '掌握 DiT 通过 adaLN-Zero 注入时间步与条件信息的方式, 以及零初始化如何让残差块从恒等映射平滑起步',
+      ]"
+      :codes="[
+        { path: 'llm_models/layers/diffusion/adaln.py', label: 'adaln.py · AdaLNZeroBlock' },
+        { path: 'llm_models/training/diffusion.py', label: 'training/diffusion.py' },
+      ]"
+      :prereq="prevChapter"
+      :next-step="nextChapter"
+    />
+
     <div class="page-subtitle lead-group">
       <p>
         扩散模型 (diffusion model) 是当前图像与视频生成的主流路线。直接从纯随机噪声一步映射出清晰图像非常困难, 但把一张略带噪点的图像擦干净一点要容易得多; 扩散模型正是把单步生成拆解为几十步渐进式去噪。
@@ -19,24 +37,6 @@
         </li>
       </ol>
     </div>
-
-    <ChapterIntro
-      tldr="扩散生成将复杂的单步采样转化为多步迭代去噪, 主流实现经历了两代演进:
-        - DDPM (2020): 按余弦曲线逐步混入高斯噪声, 网络回归所加噪声 $\varepsilon$; 推理时借助 DDIM 等采样器分约 50 步还原图像。
-        - Flow Matching (2023): 在原图 $x_0$ 与噪声 $\varepsilon$ 之间构造直线插值路径, 网络回归路径切向速度 $v = \varepsilon - x_0$; 由于轨迹平直, 用欧拉法二十余步即可完成采样 (如 SD3 默认 28 步)。"
-      question="训练目标只从预测噪声 $\varepsilon$ 改为预测速度 $v$, 为什么推理步数能从 50 步降到 28 步? 「直线路径」在几何上改变了什么?"
-      :goals="[
-        '理清扩散模型的训练与采样闭环: 正向按系数混入噪声, 反向沿去噪方向逐步迭代还原',
-        '对比 $\\varepsilon$-prediction 与 v-prediction 的几何轨迹差异, 理解平直路径为何允许更大的采样步长',
-        '掌握 DiT 通过 adaLN-Zero 注入时间步与条件信息的方式, 以及零初始化如何让残差块从恒等映射平滑起步',
-      ]"
-      :codes="[
-        { path: 'llm_models/layers/diffusion/adaln.py', label: 'adaln.py · AdaLNZeroBlock' },
-        { path: 'llm_models/training/diffusion.py', label: 'training/diffusion.py' },
-      ]"
-      :prereq="prevChapter"
-      :next-step="nextChapter"
-    />
 
     <EvolutionChain
       title="演进逻辑链 · 单步映射太难, 拆成多步渐进还原"

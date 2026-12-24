@@ -1,4 +1,5 @@
 import { atlas } from '../tours/story/atlas.js'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { tourQuiz } from './tourQuiz.js'
@@ -41,8 +42,20 @@ export function renderTour(episode) {
 }
 
 export default function interactiveTours() {
+  const documents = new Map()
   return {
     name: 'interactive-tours',
+    config(_, { command }) {
+      if (command !== 'build') return
+      // 下载版保留固定文件名，站内按实际 HTML 版本加载，避免新页面读到旧播放器。
+      const versions = {}
+      for (const episode of tours) {
+        const html = renderTour(episode)
+        documents.set(episode.id, html)
+        versions[episode.id] = createHash('sha256').update(html).digest('hex').slice(0, 12)
+      }
+      return { define: { 'import.meta.env.TOUR_VERSIONS': JSON.stringify(versions) } }
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url.split('?')[0]
@@ -54,8 +67,8 @@ export default function interactiveTours() {
       })
     },
     generateBundle() {
-      for (const e of tours) {
-        this.emitFile({ type: 'asset', fileName: `tours/${e.id}.html`, source: renderTour(e) })
+      for (const [id, source] of documents) {
+        this.emitFile({ type: 'asset', fileName: 'tours/' + id + '.html', source })
       }
     },
   }

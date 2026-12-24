@@ -1,56 +1,61 @@
 <template>
-  <div class="chapter-intro">
+  <div class="chapter-intro" :class="{ compact: !!summary }">
     <!-- 核心一句话 + 关键问题 -->
     <div class="intro-thesis">
       <div class="thesis-row">
         <span class="thesis-label">本章一句话</span>
-        <Prose class="thesis-text" :text="tldr" />
+        <Prose class="thesis-text" :text="summary || tldr" />
       </div>
-      <div v-if="question" class="thesis-row">
+    </div>
+    <component :is="summary ? 'details' : 'div'" class="intro-extra">
+      <summary v-if="summary">关键问题、学习目标与代码</summary>
+      <Prose v-if="summary" class="overview-text" :text="tldr" />
+      <slot />
+      <div v-if="question" class="thesis-row question">
         <span class="thesis-label q">关键问题</span>
         <Prose class="thesis-text" :text="question" />
       </div>
-    </div>
 
-    <!-- 学完本章你能做什么 (可选) -->
-    <div v-if="goals.length" class="intro-goals">
-      <span class="goals-label">读完本章你能</span>
-      <ul class="goals-list">
-        <li v-for="g in goals" :key="g">
-          <span class="goal-check" aria-hidden="true">✓</span>
-          <Tex :text="g" />
-        </li>
-      </ul>
-    </div>
+      <!-- 学完本章你能做什么 (可选) -->
+      <div v-if="goals.length" class="intro-goals">
+        <span class="goals-label">读完本章你能</span>
+        <ul class="goals-list">
+          <li v-for="g in goals" :key="g">
+            <span class="goal-check" aria-hidden="true">✓</span>
+            <Tex :text="g" />
+          </li>
+        </ul>
+      </div>
 
-    <!-- 元信息: 代码路径 + 上一章 + 下一章 -->
-    <div class="intro-meta">
-      <div v-if="codeRefs.length" class="meta-block">
-        <span class="meta-label">对应代码</span>
-        <span class="meta-codes">
-          <RepoLink
-            v-for="r in codeRefs"
-            :key="r.path + (r.line || '')"
-            :path="r.path"
-            :line="r.line"
-            :label="r.label"
-            tiny
-          />
-        </span>
+      <!-- 元信息: 代码路径 + 上一章 + 下一章 -->
+      <div class="intro-meta">
+        <div v-if="codeRefs.length" class="meta-block">
+          <span class="meta-label">对应代码</span>
+          <span class="meta-codes">
+            <RepoLink
+              v-for="r in codeRefs"
+              :key="r.path + (r.line || '')"
+              :path="r.path"
+              :line="r.line"
+              :label="r.label"
+              tiny
+            />
+          </span>
+        </div>
+        <div v-if="before" class="meta-block">
+          <span class="meta-label">上一章</span>
+          <router-link :to="{ name: before.name }" class="meta-link">
+            ← {{ before.label }}
+          </router-link>
+        </div>
+        <div v-if="after" class="meta-block">
+          <span class="meta-label">下一章</span>
+          <router-link :to="{ name: after.name }" class="meta-link">
+            {{ after.label }} →
+          </router-link>
+        </div>
       </div>
-      <div v-if="before" class="meta-block">
-        <span class="meta-label">上一章</span>
-        <router-link :to="{ name: before.name }" class="meta-link">
-          ← {{ before.label }}
-        </router-link>
-      </div>
-      <div v-if="after" class="meta-block">
-        <span class="meta-label">下一章</span>
-        <router-link :to="{ name: after.name }" class="meta-link">
-          {{ after.label }} →
-        </router-link>
-      </div>
-    </div>
+    </component>
   </div>
 </template>
 
@@ -63,6 +68,7 @@ import { parseRef } from '@/utils/repo.js'
 import { useChapterNav } from '@/composables/useChapterNav.js'
 
 const props = defineProps({
+  summary: String,
   tldr:     { type: String, required: true },
   question: { type: String, default: '' },
   // 字符串写法: 单条, 或用 ' · ' / ',' 分隔多条 (路径里不含逗号或中点)
@@ -131,7 +137,16 @@ const codeRefs = computed(() => {
   font-size: 14px;
   line-height: 1.7;
 }
-.thesis-row + .thesis-row { margin-top: 8px; }
+.question { padding:0 18px 12px; border-bottom:1px dashed var(--border) }
+.chapter-intro:not(.compact) .intro-thesis { border-bottom:0; padding-bottom:8px }
+.compact { margin:14px 0 20px }
+.intro-extra summary { cursor:pointer; padding:8px 18px; font-size:13px; color:var(--text-muted) }
+.intro-extra summary:hover { color:var(--accent) }
+.overview-text, .intro-extra :slotted(.page-subtitle) { padding:8px 18px; margin:0 0 8px }
+@media(max-width:600px) {
+  .thesis-row { flex-direction:column; gap:6px }
+  .intro-thesis { padding:12px 14px }
+}
 .thesis-label {
   flex: 0 0 auto;
   font-size: 10px;

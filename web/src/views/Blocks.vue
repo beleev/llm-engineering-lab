@@ -1,19 +1,6 @@
 <template>
   <div>
     <ChapterTitle>Block 组装器</ChapterTitle>
-    <div class="page-subtitle lead-group">
-      <p>
-        现代 Transformer 模型由几十个结构相同的 block 堆叠而成。每个 block 包含注意力 (attn) 与前馈网络 (ffn) 两个子层, 各自搭配归一化层 (norm), 并由位置编码 (pos) 为注意力注入序列位置关系。
-      </p>
-      <p>
-        本仓库在代码组织上的核心设计是: <strong>不同主流模型的架构差异几乎都收敛在构造参数 (实例化 block 时传入的子模块组件) 上, 很少需要重写底层骨架类</strong>。
-      </p>
-      <p>
-        在下方零件库的四个槽位中各选一项, 就能拼出对应的主流模型架构。底层通用骨架只有一份实现:
-        <RepoLink path="llm_models/layers/core/blocks.py:PreLNBlock" label="llm_models/layers/core/blocks.py::PreLNBlock(attn, ffn, norm_cls)" tiny />。
-      </p>
-    </div>
-
     <ChapterIntro
       tldr="- Pre-LN 残差主干: 现代大模型由几十层结构相同的 Pre-LN Block 堆叠而成。
   残差主干全程只做加法, 让反向梯度无损传回底层; 注意力与前馈网络作为旁路分支接在归一化之后。
@@ -31,6 +18,19 @@
       :prereq="prevChapter"
       :next-step="nextChapter"
     />
+
+    <div class="page-subtitle lead-group">
+      <p>
+        现代 Transformer 模型由几十个结构相同的 block 堆叠而成。每个 block 包含注意力 (attn) 与前馈网络 (ffn) 两个子层, 各自搭配归一化层 (norm), 并由位置编码 (pos) 为注意力注入序列位置关系。
+      </p>
+      <p>
+        本仓库在代码组织上的核心设计是: <strong>不同主流模型的架构差异几乎都收敛在构造参数 (实例化 block 时传入的子模块组件) 上, 很少需要重写底层骨架类</strong>。
+      </p>
+      <p>
+        在下方零件库的四个槽位中各选一项, 就能拼出对应的主流模型架构。底层通用骨架只有一份实现:
+        <RepoLink path="llm_models/layers/core/blocks.py:PreLNBlock" label="llm_models/layers/core/blocks.py::PreLNBlock(attn, ffn, norm_cls)" tiny />。
+      </p>
+    </div>
 
     <EvolutionChain
       title="演进逻辑链 · 稳定残差主干与组件模块化"

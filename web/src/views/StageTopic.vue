@@ -7,13 +7,13 @@
 <template>
   <div v-if="page">
     <ChapterTitle>{{ page.title }}</ChapterTitle>
-    <Prose class="page-subtitle" :text="page.subtitle" />
-
     <ChapterIntro
       :tldr="page.tldr"
       :question="page.question"
       :code="page.code"
     />
+
+    <Prose class="page-subtitle" :text="page.subtitle" />
 
     <nav v-if="page.related?.length" class="card related-topics" aria-label="前置知识与相关实验">
       <p class="related-title">前置知识与相关实验</p>

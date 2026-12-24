@@ -1,14 +1,8 @@
 <template>
   <div>
     <h1 class="page-title">推理与部署优化 · 从能生成到高吞吐服务</h1>
-    <p class="page-subtitle">
-      <RepoLink path="llm_infer/" label="llm_infer/" tiny /> 聚焦于把训练好的自回归模型部署为线上推理服务。
-      模型依然按 token 逐步生成, 但工程目标从「收敛训练损失」转向了「压低首 token 延迟、提高并发吞吐、控制显存峰值与约束输出结构」。
-    </p>
-
-    <StageTour stage="infer" />
-
     <ChapterIntro
+      summary="把算过的内容留下来，按需分配空间，更多人就能同时收到回答。"
       :tldr="tldr"
       question="为什么训练阶段的主要开销在反向传播, 而线上推理的瓶颈却往往落在 KV cache 容量、动态调度与显存带宽上?"
       :goals="[
@@ -24,7 +18,14 @@
       ]"
       :prereq="prevChapter"
       :next-step="{ name: 'infer-kv-memory', label: '下一章 · KV 与缓存内存' }"
-    />
+    >
+      <p class="page-subtitle">
+        <RepoLink path="llm_infer/" label="llm_infer/" tiny /> 聚焦于把训练好的自回归模型部署为线上推理服务。
+        模型依然按 token 逐步生成, 但工程目标从「收敛训练损失」转向了「压低首 token 延迟、提高并发吞吐、控制显存峰值与约束输出结构」。
+      </p>
+    </ChapterIntro>
+
+    <StageTour stage="infer" />
 
     <StageContents stage-id="infer" />
 

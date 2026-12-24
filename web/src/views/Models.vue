@@ -1,18 +1,8 @@
 <template>
   <div>
     <h1 class="page-title">常见模型结构 · 将主流模型拆解为四类组件</h1>
-    <div class="page-subtitle lead-group">
-      <p>阶段 1 已在 <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 中手写了全部算子的前向和反向梯度, 跑通了底层训练闭环。</p>
-      <p>
-        阶段 2 在 <RepoLink path="llm_models/" label="llm_models/" tiny /> 中切换到 PyTorch,
-        把 attention、FFN、norm 与 position 四类组件装进统一的 Block, 再堆叠出 Transformer、MoE、多模态与扩散模型。
-      </p>
-      <p><strong>替换任意组件只需修改前向计算逻辑, 反向求导交由 PyTorch autograd 自动完成</strong>, 因此同一套代码骨架就能容纳二十多种主流架构。</p>
-    </div>
-
-    <StageTour stage="models" />
-
     <ChapterIntro
+      summary="把照片切成小块，模型就能根据问题找到画面里的线索，再把线索写进回答。"
       tldr="主流模型的整体骨架基本一致, 架构差异主要集中在 4 个可插拔槽位上:
 - Attention: 决定生成阶段每个 token 的 KV cache 大小, 历代变体都在压缩 K/V 缓存与注意力计算开销。
 - FFN: 决定是否引入门控分支 (SwiGLU), 以及是否拆成多个专家并只激活其中少数几个 (MoE)。
@@ -32,7 +22,18 @@
       ]"
       :prereq="prevChapter"
       :next-step="nextChapter"
-    />
+    >
+      <div class="page-subtitle lead-group">
+        <p>阶段 1 已在 <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 中手写了全部算子的前向和反向梯度, 跑通了底层训练闭环。</p>
+        <p>
+          阶段 2 在 <RepoLink path="llm_models/" label="llm_models/" tiny /> 中切换到 PyTorch,
+          把 attention、FFN、norm 与 position 四类组件装进统一的 Block, 再堆叠出 Transformer、MoE、多模态与扩散模型。
+        </p>
+        <p><strong>替换任意组件只需修改前向计算逻辑, 反向求导交由 PyTorch autograd 自动完成</strong>, 因此同一套代码骨架就能容纳二十多种主流架构。</p>
+      </div>
+    </ChapterIntro>
+
+    <StageTour stage="models" />
 
     <StageContents stage-id="models" />
 

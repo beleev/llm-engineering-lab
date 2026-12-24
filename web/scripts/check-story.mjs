@@ -4,7 +4,7 @@ import { guide } from '../tours/basic/guide.js'
 import { pages } from '../tours/course/player.js'
 import { atlas } from '../tours/story/atlas.js'
 import { sequence } from '../tours/story/frames.js'
-import { readingAt, readingByAct } from '../src/data/tourReading.js'
+import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data/tourReading.js'
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
 import { readClues } from '../tours/story/models.js'
 import { combine,restore } from '../tours/story/train.js'
@@ -23,15 +23,20 @@ for (const [i,tour] of tours.entries()) {
     const focus = readingAt(id, slide)
     const article = articles[slide.chapter]
     if (slide.act) {
-      assert(readingByAct[id][slide.act-1][slide.part-1], slide.chapter+' 缺少分步阅读')
-      assert(focus.note, slide.chapter+' 缺少看图提示')
+      assert(readingByAct[id][slide.act-1][slide.part-1] != null, slide.chapter+' 缺少分步阅读')
     }
     if (focus.point) assert(article?.points[focus.point-1]?.body, slide.chapter+' 找不到正文要点 '+focus.point)
     else assert(article?.tldr || manual.has(slide.chapter), slide.chapter+' 找不到导读')
   }
   for (const scene of tour.scenes.filter(s=>s.entry)) {
     const steps = tour.course ? tech.filter(s => s.scene === scene).map(s => s.step) : guide[scene.id].map(p => p.id)
-    for (const step of steps) checkReading({ chapter:scene.chapter, step })
+    const article = manual.has(scene.chapter) ? { tldr:scene.chapter } : articles[scene.chapter]
+    const slides = steps.map(step=>({ chapter:scene.chapter, step }))
+    const blocks = chapterBlocks(id, slides, article)
+    for (const slide of slides) {
+      checkReading(slide)
+      assert(blocks[readingAt(id, slide).point].step != null, scene.chapter+' 无法从正文返回实验')
+    }
   }
   const main=[...new Set(plan.acts.map(([,labs])=>labs[0]))]
   const deep=plan.acts.flatMap(([,labs])=>labs.slice(1))
@@ -56,6 +61,28 @@ for (const [i,tour] of tours.entries()) {
       const scene=f.labs[0],step=f.step??1
       checkReading({ ...f, chapter:tour.scenes.find(s => s.id === scene).chapter })
       assert(tour.course ? tech.some(p=>p.scene.id===scene && p.step===step) : guide[scene].some(p=>p.id===step),key+' 无效入口')
+    }
+    const refs = frames.map((f,i) => ({
+      act:f.act, part:f.part, chapter:tour.scenes.find(s=>s.id===f.labs[0]).chapter, step:i+1,
+    }))
+    const article = chapter => manual.has(chapter) ? { tldr:chapter } : articles[chapter]
+    const joined = new Map()
+    const code = new Set()
+    for (const block of storyBlocks(id,refs,article)) {
+      const { chapter,point,body } = block
+      const key = chapter + '/' + point
+      assert(body?.trim(), key+' 缺少段落')
+      if (block.code) {
+        assert(!code.has(chapter), chapter+' 重复展示了代码')
+        code.add(chapter)
+      }
+      if (!joined.has(key)) joined.set(key, [])
+      joined.get(key).push(body)
+    }
+    for (const [key,parts] of joined) {
+      const [chapter,n] = key.split('/')
+      const page = article(chapter)
+      assert.equal(parts.join('\n'), Number(n) ? page.points[n-1].body : page.tldr, key+' 段落重复或遗漏')
     }
     return frames
   }

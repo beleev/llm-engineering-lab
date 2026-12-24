@@ -1,18 +1,8 @@
 <template>
   <div>
     <h1 class="page-title">最小可跑闭环 · 用 numpy 把 Transformer 写穿</h1>
-    <div class="page-subtitle lead-group">
-      <p>
-        <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 不依赖 PyTorch, 只用 numpy 数组把前向计算 (forward)、反向求导 (backward)、Adam 参数更新和自回归采样完整写出来。
-      </p>
-      <p>
-        先把梯度在模型里的流动路径看清楚, 后续读 <RepoLink path="llm_models/" label="llm_models/" tiny /> 的 PyTorch 实现时, 就能明白 <code class="inline">autograd</code> 在底层替我们完成了哪些工作。
-      </p>
-    </div>
-
-    <StageTour stage="basic" />
-
     <ChapterIntro
+      summary="模型一次猜一个字母，猜错后沿计算路径找原因、调整参数，反复练习就能从 h 接着写出 hello。"
       tldr="语言模型的训练主循环可以浓缩成五步: 取数据 (get_batch)、前向预测 (forward)、计算损失 (loss)、反向求梯度 (backward) 和更新参数 (adam_step)。
         这一阶段用纯 numpy 手写全部五步, 并用数值差分逐项校验解析梯度, 把 Transformer 的最小训练闭环完整拆开。"
       question="脱离 PyTorch 自动求导, 仅凭链式法则该怎样推导 RMSNorm、softmax 与残差连接的反向传播公式?
@@ -31,7 +21,18 @@
       ]"
       :prereq="prevChapter"
       :next-step="nextChapter"
-    />
+    >
+      <div class="page-subtitle lead-group">
+        <p>
+          <RepoLink path="llm_basic/" label="llm_basic/" tiny /> 不依赖 PyTorch, 只用 numpy 数组把前向计算 (forward)、反向求导 (backward)、Adam 参数更新和自回归采样完整写出来。
+        </p>
+        <p>
+          先把梯度在模型里的流动路径看清楚, 后续读 <RepoLink path="llm_models/" label="llm_models/" tiny /> 的 PyTorch 实现时, 就能明白 <code class="inline">autograd</code> 在底层替我们完成了哪些工作。
+        </p>
+      </div>
+    </ChapterIntro>
+
+    <StageTour stage="basic" />
 
     <StageContents stage-id="basic" />
 
