@@ -22,27 +22,29 @@
       :next-step="nextChapter"
     />
 
-    <div class="page-subtitle lead-group">
-      <p>
-        语言模型的自回归生成逐个 token 推进。每生成一个新 token, 注意力层都要读取此前所有历史 token 的 K 向量 (用来匹配相关性) 和 V 向量 (用来加权汇总内容)。
-      </p>
-      <p>
-        在因果掩码下, 历史位置的 K 和 V 在后续步骤中不会再变, 推理引擎只需算一次并把它们缓存在显存里, 这就是 KV cache。
-      </p>
-      <p>
-        当上下文拉长到 128K 个 token 时, KV cache 占用的显存甚至超过模型权重本身, 而且每生成一个新 token 都要把整份缓存重读一遍。
-      </p>
-      <p>
-        从 MHA 到 MQA、GQA、MLA, 再到 DSA, 四代演进始终围绕同一目标:
-        <strong>在不损失模型质量的前提下, 持续压缩每层每个 token 需要缓存的状态与计算开销。</strong>
-      </p>
-      <p>在三款代表性开源模型中, 单个 token 跨全部层的 KV cache 总量为:</p>
-      <ul class="pts">
-        <li><b>LLaMA-2-7B:</b> 512 KiB (单层 K 与 V 各 4096 个元素, fp16 下每元素 2 字节, 单层 16 KiB, 共 32 层)。</li>
-        <li><b>LLaMA-3-8B:</b> 128 KiB (K/V 减为 8 个头, 每头 128 维)。</li>
-        <li><b>DeepSeek-V3:</b> 68.6 KiB (单层只缓存 576 个元素, 共 61 层)。</li>
-      </ul>
-    </div>
+    <TourRecap>
+      <div class="page-subtitle lead-group">
+        <p>
+          语言模型的自回归生成逐个 token 推进。每生成一个新 token, 注意力层都要读取此前所有历史 token 的 K 向量 (用来匹配相关性) 和 V 向量 (用来加权汇总内容)。
+        </p>
+        <p>
+          在因果掩码下, 历史位置的 K 和 V 在后续步骤中不会再变, 推理引擎只需算一次并把它们缓存在显存里, 这就是 KV cache。
+        </p>
+        <p>
+          当上下文拉长到 128K 个 token 时, KV cache 占用的显存甚至超过模型权重本身, 而且每生成一个新 token 都要把整份缓存重读一遍。
+        </p>
+        <p>
+          从 MHA 到 MQA、GQA、MLA, 再到 DSA, 四代演进始终围绕同一目标:
+          <strong>在不损失模型质量的前提下, 持续压缩每层每个 token 需要缓存的状态与计算开销。</strong>
+        </p>
+        <p>在三款代表性开源模型中, 单个 token 跨全部层的 KV cache 总量为:</p>
+        <ul class="pts">
+          <li><b>LLaMA-2-7B:</b> 512 KiB (单层 K 与 V 各 4096 个元素, fp16 下每元素 2 字节, 单层 16 KiB, 共 32 层)。</li>
+          <li><b>LLaMA-3-8B:</b> 128 KiB (K/V 减为 8 个头, 每头 128 维)。</li>
+          <li><b>DeepSeek-V3:</b> 68.6 KiB (单层只缓存 576 个元素, 共 61 层)。</li>
+        </ul>
+      </div>
+    </TourRecap>
 
     <EvolutionChain
       title="演进逻辑链 · 四代注意力的瓶颈与解法"
@@ -380,6 +382,7 @@
 
 <script setup>
 import ChapterTitle from '@/components/ChapterTitle.vue'
+import TourRecap from '@/components/TourRecap.vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { topicPages } from '@/data/models.js'
 import Tex from '@/components/Tex.vue'

@@ -21,16 +21,18 @@
       :next-step="nextChapter"
     />
 
-    <div class="page-subtitle lead-group">
-      <p>
-        注意力本身只看内容、不看顺序: Q 和 K 做内积算出相关性分数, 式子里没有「谁在前谁在后」。
-        如果不注入位置信息, 把句子里的词打乱顺序, 每个词算出的注意力输出完全不变。
-      </p>
-      <p>
-        <strong>RoPE 的做法是按位置把 Q 和 K 各转一个角度: 做完 <Tex text="$Q\cdot K$" /> 内积后绝对位置自动抵消, 分数只取决于两个 token 隔了多远</strong>。
-        拖动下方滑条就能直观看到这一几何性质。
-      </p>
-    </div>
+    <TourRecap>
+      <div class="page-subtitle lead-group">
+        <p>
+          注意力本身只看内容、不看顺序: Q 和 K 做内积算出相关性分数, 式子里没有「谁在前谁在后」。
+          如果不注入位置信息, 把句子里的词打乱顺序, 每个词算出的注意力输出完全不变。
+        </p>
+        <p>
+          <strong>RoPE 的做法是按位置把 Q 和 K 各转一个角度: 做完 <Tex text="$Q\cdot K$" /> 内积后绝对位置自动抵消, 分数只取决于两个 token 隔了多远</strong>。
+          拖动下方滑条就能直观看到这一几何性质。
+        </p>
+      </div>
+    </TourRecap>
 
     <EvolutionChain
       title="演进逻辑链 · 位置信息注入点如何逐步移入注意力层"
@@ -338,6 +340,7 @@
 
 <script setup>
 import ChapterTitle from '@/components/ChapterTitle.vue'
+import TourRecap from '@/components/TourRecap.vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { topicPages } from '@/data/models.js'
 import LabMount from '@/components/LabMount.vue'

@@ -19,24 +19,26 @@
       :next-step="nextChapter"
     />
 
-    <div class="page-subtitle lead-group">
-      <p>
-        扩散模型 (diffusion model) 是当前图像与视频生成的主流路线。直接从纯随机噪声一步映射出清晰图像非常困难, 但把一张略带噪点的图像擦干净一点要容易得多; 扩散模型正是把单步生成拆解为几十步渐进式去噪。
-      </p>
-      <ul class="pts">
-        <li><b>训练阶段:</b> 向真实图像混入已知噪声, 让网络学习从加噪图像中预测噪声或去噪方向。</li>
-        <li><b>生成阶段:</b> 从纯随机噪声出发, 分多步迭代扣除预测出的噪声成分。</li>
-      </ul>
-      <p>下方实验台可以按两步对照观察:</p>
-      <ol class="pts">
-        <li>拖动 timestep 滑条, 观察原图 <Tex text="$x_0$" /> 如何随时间步逐步退化为纯噪声。</li>
-        <li>
-          切换调度器, 对比
-          <strong>DDPM (预测噪声 ε, 采用 cosine 调度)</strong> 与
-          <strong>Flow Matching (预测速度 v, 在原图与噪声间线性插值)</strong> 两条路线的差异。
-        </li>
-      </ol>
-    </div>
+    <TourRecap>
+      <div class="page-subtitle lead-group">
+        <p>
+          扩散模型 (diffusion model) 是当前图像与视频生成的主流路线。直接从纯随机噪声一步映射出清晰图像非常困难, 但把一张略带噪点的图像擦干净一点要容易得多; 扩散模型正是把单步生成拆解为几十步渐进式去噪。
+        </p>
+        <ul class="pts">
+          <li><b>训练阶段:</b> 向真实图像混入已知噪声, 让网络学习从加噪图像中预测噪声或去噪方向。</li>
+          <li><b>生成阶段:</b> 从纯随机噪声出发, 分多步迭代扣除预测出的噪声成分。</li>
+        </ul>
+        <p>下方实验台可以按两步对照观察:</p>
+        <ol class="pts">
+          <li>拖动 timestep 滑条, 观察原图 <Tex text="$x_0$" /> 如何随时间步逐步退化为纯噪声。</li>
+          <li>
+            切换调度器, 对比
+            <strong>DDPM (预测噪声 ε, 采用 cosine 调度)</strong> 与
+            <strong>Flow Matching (预测速度 v, 在原图与噪声间线性插值)</strong> 两条路线的差异。
+          </li>
+        </ol>
+      </div>
+    </TourRecap>
 
     <EvolutionChain
       title="演进逻辑链 · 单步映射太难, 拆成多步渐进还原"
@@ -231,6 +233,7 @@
 
 <script setup>
 import ChapterTitle from '@/components/ChapterTitle.vue'
+import TourRecap from '@/components/TourRecap.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'

@@ -29,3 +29,9 @@
 [播放器](player.js) 负责步骤切换、键盘、触摸、讲稿与讲者台。开发预览和生产构建都使用 [同一套打包逻辑](../plugins/tours.js)，每集只嵌入自己需要的代码。原序章仍由独立的 [Loop.html](../src/assets/Loop.html) 提供。
 
 在 `web` 目录运行 `npm run check:tours` 和 `npm run build:tours`。双击 `dist/tours/kv.html` 可离线检查整集，在文件地址末尾加 `#pages/2` 可直接进入分页演示的第二步。站内对应地址为 `#/demo?episode=kv&scene=pages&step=2`。浏览器回归步骤见 [验证指南](../../docs/validation.md)。
+
+## 章节要点的回看图
+
+在 `web` 目录运行 `npm run build`，再运行 `python scripts/capture-recaps.py --channel chrome`。脚本通过 Playwright 打开本地的离线演示，按 `scripts/recap-frames.mjs` 的分镜与章节映射截取 WebP 图片，生成 `src/data/recaps.json`。使用 Playwright 自带的 Chromium 时省略 `--channel chrome`。
+
+修改分镜或实验后，重新截图并将变更的图片和索引一起提交。运行 `npm run check:tours` 检查章节归属、步号和资源完整性。再运行 `npm run build` 打包新图。

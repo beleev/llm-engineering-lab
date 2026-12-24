@@ -73,12 +73,14 @@
       <p class="lead">
         共 {{ page.points.length }} 条核心脉络, 从问题背景逐步展开到计算机制、实测数据与适用边界; 标有「重点」的是本章最关键的一条。
       </p>
-      <ol class="points-list">
-        <li v-for="(p, i) in page.points" :key="p.title" :id="'point-' + (i+1)" class="card point-card" :class="{ key: p.key }">
-          <h3><span class="point-num">{{ i + 1 }}</span><Tex :text="p.title" /> <span v-if="p.key" class="key-tag">重点</span></h3>
-          <Prose class="desc" :text="p.body" lead />
-        </li>
-      </ol>
+      <TourRecap>
+        <ol class="points-list">
+          <li v-for="(p, i) in page.points" :key="p.title" :id="'point-' + (i+1)" class="card point-card" :class="{ key: p.key }">
+            <h3><span class="point-num">{{ i + 1 }}</span><Tex :text="p.title" /> <span v-if="p.key" class="key-tag">重点</span></h3>
+            <Prose class="desc" :text="p.body" lead />
+          </li>
+        </ol>
+      </TourRecap>
     </section>
 
     <!-- 3 动手验证: 放在要点之后, 读者已经知道名词是什么 -->
@@ -152,6 +154,7 @@
 
 <script setup>
 import ChapterTitle from '@/components/ChapterTitle.vue'
+import TourRecap from '@/components/TourRecap.vue'
 import { computed } from 'vue'
 import TopicSupplement from '@/components/TopicSupplement.vue'
 import { useRoute } from 'vue-router'

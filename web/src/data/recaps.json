@@ -1,0 +1,1698 @@
+{
+  "basic-data": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "给每个字母一个编号"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 3,
+      "title": "答案就藏在原文里"
+    },
+    {
+      "scene": "data",
+      "step": 1.1,
+      "order": 2,
+      "point": 2,
+      "title": "分词与词表"
+    },
+    {
+      "scene": "data",
+      "step": 2,
+      "order": 3,
+      "point": 3,
+      "title": "错位取样"
+    }
+  ],
+  "basic-forward": [
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "同一行字母表，两种位置"
+    },
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 4,
+      "title": "把相关程度换成份额"
+    },
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 3,
+      "title": "给原来的信息留一条路"
+    },
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 2,
+      "title": "猜错一次，罚多少？"
+    },
+    {
+      "scene": "forward",
+      "step": 1.2,
+      "order": 3,
+      "point": 2,
+      "title": "形状变化"
+    },
+    {
+      "scene": "forward",
+      "step": 3,
+      "order": 7,
+      "point": 4,
+      "title": "三张矩阵"
+    },
+    {
+      "scene": "forward",
+      "step": 5,
+      "order": 14,
+      "point": 4,
+      "title": "因果遮罩"
+    },
+    {
+      "scene": "forward",
+      "step": 6,
+      "order": 16,
+      "point": 4,
+      "title": "自注意力"
+    },
+    {
+      "scene": "forward",
+      "step": 9.1,
+      "order": 23,
+      "point": 3,
+      "title": "前馈与 ReLU"
+    },
+    {
+      "scene": "forward",
+      "step": 11,
+      "order": 29,
+      "point": 4,
+      "title": "堆层与感受野"
+    },
+    {
+      "scene": "forward",
+      "step": 12,
+      "order": 30,
+      "point": 1,
+      "title": "保存中间结果"
+    }
+  ],
+  "basic-backward": [
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 1,
+      "title": "从结果反推该改哪里"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 2,
+      "title": "两条路径，共用一个参数"
+    },
+    {
+      "scene": "backward",
+      "step": 1.1,
+      "order": 2,
+      "point": 1,
+      "title": "梯度"
+    },
+    {
+      "scene": "backward",
+      "step": 2.1,
+      "order": 4,
+      "point": 1,
+      "title": "链式法则"
+    },
+    {
+      "scene": "backward",
+      "step": 3.1,
+      "order": 7,
+      "point": 2,
+      "title": "三路汇合"
+    },
+    {
+      "scene": "backward",
+      "step": 6,
+      "order": 10,
+      "point": 3,
+      "title": "数值校验"
+    }
+  ],
+  "basic-optim-sample": [
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 1,
+      "title": "把方向变成步长"
+    },
+    {
+      "scene": "overview",
+      "step": 10,
+      "order": 10,
+      "point": 1,
+      "title": "平均进步，单题可能退步"
+    },
+    {
+      "scene": "overview",
+      "step": 11,
+      "order": 11,
+      "point": 2,
+      "title": "把训练停在这一刻"
+    },
+    {
+      "scene": "overview",
+      "step": 12,
+      "order": 12,
+      "point": 2,
+      "title": "只选概率最高的字母"
+    },
+    {
+      "scene": "overview",
+      "step": 13,
+      "order": 13,
+      "point": 2,
+      "title": "把上一步的选择写回去"
+    },
+    {
+      "scene": "overview",
+      "step": 14,
+      "order": 14,
+      "point": 2,
+      "title": "为什么会连写两个 l？"
+    },
+    {
+      "scene": "overview",
+      "step": 15,
+      "order": 15,
+      "point": 2,
+      "title": "写完了，算学会了吗？"
+    },
+    {
+      "scene": "optim",
+      "step": 1.2,
+      "order": 3,
+      "point": 1,
+      "title": "Adam 的历史"
+    },
+    {
+      "scene": "optim",
+      "step": 2.2,
+      "order": 8,
+      "point": 3,
+      "title": "预热与余弦调度"
+    },
+    {
+      "scene": "optim",
+      "step": 4,
+      "order": 10,
+      "point": 2,
+      "title": "温度与候选范围"
+    }
+  ],
+  "models-multimodal": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "先检查它能看到什么"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "换一张图做对照"
+    },
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "把图块变成向量"
+    },
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 4,
+      "title": "图片排在问题之前"
+    },
+    {
+      "scene": "models-multimodal",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "一张图怎样和一句话排在一起？"
+    }
+  ],
+  "position": [
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 0,
+      "title": "水珠落在什么地方"
+    },
+    {
+      "scene": "position",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "两根指针一起转，关系变了吗？"
+    }
+  ],
+  "attention": [
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 0,
+      "title": "拿问题去匹配线索"
+    },
+    {
+      "scene": "attention",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "四个问题，要留几份笔记？"
+    },
+    {
+      "scene": "attention",
+      "step": 5,
+      "order": 5,
+      "point": 0,
+      "title": "窗口只有三格，能读到句首吗？"
+    },
+    {
+      "scene": "attention",
+      "step": 8,
+      "order": 8,
+      "point": 0,
+      "title": "同一个方向，放大后会怎样？"
+    }
+  ],
+  "blocks": [
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 0,
+      "title": "把线索加回问题"
+    },
+    {
+      "scene": "blocks",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "改写一个词，原来的意思怎么留下？"
+    }
+  ],
+  "models-generation": [
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 1,
+      "title": "追问时复用旧结果"
+    },
+    {
+      "scene": "models-generation",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "已经读过的词，下一步还要算吗？"
+    }
+  ],
+  "models-dsa": [
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 1,
+      "title": "先缩小查找范围"
+    },
+    {
+      "scene": "models-dsa",
+      "step": 2,
+      "order": 2,
+      "point": 4,
+      "title": "先找候选，哪些格子值得细读？"
+    }
+  ],
+  "models-hyper-connections": [
+    {
+      "scene": "models-hyper-connections",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "两条路之间交换信息，会越传越大吗？"
+    }
+  ],
+  "models-compressed-attention": [
+    {
+      "scene": "models-compressed-attention",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "四格合成一条，半条能读吗？"
+    }
+  ],
+  "models-mamba": [
+    {
+      "scene": "models-mamba",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "一格记忆能记住多久前的雨？"
+    }
+  ],
+  "models-hybrid-family": [
+    {
+      "scene": "models-hybrid-family",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "天气变了，地点也要一起忘吗？"
+    }
+  ],
+  "models-mtp": [
+    {
+      "scene": "models-mtp",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "能在一次训练里多猜两格吗？"
+    }
+  ],
+  "models-byte-latent": [
+    {
+      "scene": "models-byte-latent",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "哪些字节值得单独算一次？"
+    }
+  ],
+  "moe": [
+    {
+      "scene": "moe",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "四位专家，每个词要找几位？"
+    }
+  ],
+  "models-moe-balance": [
+    {
+      "scene": "models-moe-balance",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "怎样把拥挤的队伍分开？"
+    }
+  ],
+  "models-gptoss": [
+    {
+      "scene": "models-gptoss",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "没有一个词相关，可以少读一点吗？"
+    }
+  ],
+  "models-conditional-depth": [
+    {
+      "scene": "models-conditional-depth",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "每个词都得经过每一层吗？"
+    }
+  ],
+  "models-unified-multimodal": [
+    {
+      "scene": "models-unified-multimodal",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "图块能互看，文字能偷看下文吗？"
+    }
+  ],
+  "diffusion": [
+    {
+      "scene": "diffusion",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "杂点里怎样出现一把伞？"
+    }
+  ],
+  "models-llada": [
+    {
+      "scene": "models-llada",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "填空可以从句尾开始吗？"
+    }
+  ],
+  "models-block-diffusion": [
+    {
+      "scene": "models-block-diffusion",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "怎样让填好的前半句不再返工？"
+    }
+  ],
+  "models-var": [
+    {
+      "scene": "models-var",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "先画轮廓，还是一行一行画？"
+    }
+  ],
+  "train-data-packing": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "先数有几篇不同的游记"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 4,
+      "title": "灰格也占着位置"
+    },
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 5,
+      "title": "同一行也要分清文章"
+    },
+    {
+      "scene": "train-data-packing",
+      "step": 2,
+      "order": 2,
+      "point": 4,
+      "title": "把短文拼到一起，能省几行？"
+    }
+  ],
+  "train-memory": [
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 1,
+      "title": "把每个参数的账算全"
+    },
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 2,
+      "title": "先把更新记录分开"
+    },
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 2,
+      "title": "合起来仍有完整模型"
+    },
+    {
+      "scene": "train-memory",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "权重只有 14 GB，训练怎么要 112 GB？"
+    },
+    {
+      "scene": "train-memory",
+      "step": 6,
+      "order": 6,
+      "point": 3,
+      "title": "少存中间结果，反向时从哪里找？"
+    }
+  ],
+  "train-batch-ddp": [
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 4,
+      "title": "一张卡该算几票"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 2,
+      "title": "用整批结果做校验"
+    },
+    {
+      "scene": "train-batch-ddp",
+      "step": 2,
+      "order": 2,
+      "point": 4,
+      "title": "两张卡各报一个平均，能直接再平均吗？"
+    }
+  ],
+  "train-pipeline-schedules": [
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 2,
+      "title": "等空位和存结果是两笔账"
+    },
+    {
+      "scene": "train-pipeline-schedules",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "前后向交替，省的是哪笔开销？"
+    }
+  ],
+  "train-fault-tolerance": [
+    {
+      "scene": "overview",
+      "step": 10,
+      "order": 10,
+      "point": 1,
+      "title": "恢复要从完整存档开始"
+    },
+    {
+      "scene": "train-fault-tolerance",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "存得越勤，浪费的时间越少吗？"
+    }
+  ],
+  "train-eval": [
+    {
+      "scene": "overview",
+      "step": 11,
+      "order": 11,
+      "point": 3,
+      "title": "分数变高，再看题目"
+    },
+    {
+      "scene": "train-eval",
+      "step": 3,
+      "order": 3,
+      "point": 4,
+      "title": "抽几次能遇到正确答案？"
+    }
+  ],
+  "train-scaling": [
+    {
+      "scene": "train-scaling",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "算力不变，模型越大越好吗？"
+    }
+  ],
+  "train-model-parallel": [
+    {
+      "scene": "train-model-parallel",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "模型放不下，沿哪条缝切开？"
+    }
+  ],
+  "train-moe-seq": [
+    {
+      "scene": "train-moe-seq",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "交换词和交换历史有什么区别？"
+    }
+  ],
+  "train-ulysses": [
+    {
+      "scene": "train-ulysses",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "怎样让每个头都读到整句？"
+    }
+  ],
+  "train-precision-stability": [
+    {
+      "scene": "train-precision-stability",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "一个大数怎么让小数全变成零？"
+    }
+  ],
+  "train-lr-schedule": [
+    {
+      "scene": "train-lr-schedule",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "训练临时加长，哪些步骤还能用？"
+    }
+  ],
+  "train-muon": [
+    {
+      "scene": "train-muon",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "为什么一个方向走得快，另一个几乎不动？"
+    }
+  ],
+  "train-collectives-loop": [
+    {
+      "scene": "train-collectives-loop",
+      "step": 4,
+      "order": 4,
+      "point": 0,
+      "title": "没有中心卡，四张卡怎样知道同一个和？"
+    }
+  ],
+  "finetune-sft": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "告诉模型轮到谁说话"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 3,
+      "title": "问号也要参加预测"
+    },
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "沿着标签找边界"
+    },
+    {
+      "scene": "finetune-sft",
+      "step": 2,
+      "order": 2,
+      "point": 3,
+      "title": "模型该学写问题，还是学回答？"
+    }
+  ],
+  "finetune-lora": [
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 1,
+      "title": "旁路有多窄"
+    },
+    {
+      "scene": "finetune-lora",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "不重写原矩阵，能改掉回答吗？"
+    },
+    {
+      "scene": "finetune-lora",
+      "step": 6,
+      "order": 6,
+      "point": 0,
+      "title": "方向转了，长度也必须变吗？"
+    }
+  ],
+  "finetune-rlhf": [
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 1,
+      "title": "给一对回答排顺序"
+    },
+    {
+      "scene": "finetune-rlhf",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "两个分数都加十分，偏好会变吗？"
+    },
+    {
+      "scene": "finetune-rlhf",
+      "step": 5,
+      "order": 5,
+      "point": 2,
+      "title": "同一道题采四次，谁值得鼓励？"
+    }
+  ],
+  "finetune-dpo": [
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 3,
+      "title": "分差和概率一起看"
+    },
+    {
+      "scene": "finetune-dpo",
+      "step": 3,
+      "order": 3,
+      "point": 3,
+      "title": "分差越来越好，好回答就更多了吗？"
+    }
+  ],
+  "finetune-rlvr": [
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 1,
+      "title": "让天气反过来"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 2,
+      "title": "回答有没有跟着变"
+    },
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 3,
+      "title": "补一道没有证据的题"
+    },
+    {
+      "scene": "finetune-rlvr",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "永远答 0，也能拿高分吗？"
+    }
+  ],
+  "finetune-qlora": [
+    {
+      "scene": "finetune-qlora",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "只用四位存储，怎么还能训练？"
+    }
+  ],
+  "finetune-knowledge-update": [
+    {
+      "scene": "finetune-knowledge-update",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "修改一条事实，旁边的知识也变了吗？"
+    }
+  ],
+  "finetune-simpo-orpo": [
+    {
+      "scene": "finetune-simpo-orpo",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "长回答每个字都更准，为什么还会输？"
+    }
+  ],
+  "finetune-rlaif": [
+    {
+      "scene": "finetune-rlaif",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "如果裁判只检查礼貌，会教出什么？"
+    }
+  ],
+  "finetune-prm": [
+    {
+      "scene": "finetune-prm",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "结果碰巧对了，哪里算错了？"
+    }
+  ],
+  "finetune-ppo": [
+    {
+      "scene": "finetune-ppo",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "最后才有奖励，第一步该分多少？"
+    }
+  ],
+  "finetune-grpo-variants": [
+    {
+      "scene": "finetune-grpo-variants",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "答对了，概率就能一直往上提吗？"
+    }
+  ],
+  "finetune-rollout-mismatch": [
+    {
+      "scene": "finetune-rollout-mismatch",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "采样时很少见的词，训练时怎么办？"
+    }
+  ],
+  "finetune-reasoning": [
+    {
+      "scene": "finetune-reasoning",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "多给几步，什么时候才够用？"
+    }
+  ],
+  "finetune-onpolicy-distill": [
+    {
+      "scene": "finetune-onpolicy-distill",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "学生走错一步，老师在哪里纠正？"
+    }
+  ],
+  "finetune-merge": [
+    {
+      "scene": "finetune-merge",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "两份微调模型相加，会多加什么？"
+    }
+  ],
+  "finetune-qat": [
+    {
+      "scene": "finetune-qat",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "只能落在整数格，怎样迈出小步？"
+    }
+  ],
+  "finetune-runs": [
+    {
+      "scene": "finetune-runs",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "训练目标换了，要交付的文件也要换吗？"
+    }
+  ],
+  "infer-scheduler": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "从空白的回答开始"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "第一个字来自哪里"
+    },
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 1,
+      "title": "写完就把页交回来"
+    },
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 4,
+      "title": "把分开的页按序读"
+    },
+    {
+      "scene": "overview",
+      "step": 11,
+      "order": 11,
+      "point": 3,
+      "title": "显存有空，计算也有空吗"
+    },
+    {
+      "scene": "overview",
+      "step": 12,
+      "order": 12,
+      "point": 3,
+      "title": "给正在回答的人留一格"
+    },
+    {
+      "scene": "infer-scheduler",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "短请求结束后，新人还要等吗？"
+    },
+    {
+      "scene": "infer-scheduler",
+      "step": 4,
+      "order": 4,
+      "point": 3,
+      "title": "长问题进场，会让正在回答的人停多久？"
+    }
+  ],
+  "infer-kv-memory": [
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "旧的九格会变吗"
+    },
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 2,
+      "title": "把上一步的结果留下"
+    },
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 3,
+      "title": "空着的格子归谁"
+    },
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 3,
+      "title": "最后一页装满了吗"
+    },
+    {
+      "scene": "infer-kv-memory",
+      "step": 3,
+      "order": 3,
+      "point": 3,
+      "title": "还有三页空着，为什么要排队？"
+    }
+  ],
+  "infer-prefix-radix": [
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 1,
+      "title": "只复用连续相同的开头"
+    },
+    {
+      "scene": "overview",
+      "step": 10,
+      "order": 10,
+      "point": 3,
+      "title": "共享后还要几页"
+    },
+    {
+      "scene": "infer-prefix-radix",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "改一个字，后面的缓存还能借吗？"
+    }
+  ],
+  "infer-engine": [
+    {
+      "scene": "overview",
+      "step": 13,
+      "order": 13,
+      "point": 4,
+      "title": "把首字和后续字分开量"
+    },
+    {
+      "scene": "infer-engine",
+      "step": 3,
+      "order": 3,
+      "point": 3,
+      "title": "省下的计算，最后能对上账吗？"
+    }
+  ],
+  "infer-kv-footprint": [
+    {
+      "scene": "infer-kv-footprint",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "一本长对话，占了多少显存？"
+    }
+  ],
+  "infer-attention-sinks": [
+    {
+      "scene": "infer-attention-sinks",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "缓存只有五格，最早的一格要留吗？"
+    }
+  ],
+  "infer-kv-offload": [
+    {
+      "scene": "infer-kv-offload",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "从慢存储搬回来，还是重新算？"
+    }
+  ],
+  "infer-hybrid-state": [
+    {
+      "scene": "infer-hybrid-state",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "草稿只对到第五格，怎样退回来？"
+    }
+  ],
+  "infer-decode-control": [
+    {
+      "scene": "infer-decode-control",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "草稿写成「帽子」，哪些字还能留下？"
+    },
+    {
+      "scene": "infer-decode-control",
+      "step": 6,
+      "order": 6,
+      "point": 0,
+      "title": "温度升高以后，候选集会变大吗？"
+    }
+  ],
+  "infer-structured-output": [
+    {
+      "scene": "infer-structured-output",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "开头合法，整块就可以写吗？"
+    }
+  ],
+  "infer-tree-speculation": [
+    {
+      "scene": "infer-tree-speculation",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "草稿走岔了，能顺便验另一条路吗？"
+    }
+  ],
+  "infer-diffusion-decoding": [
+    {
+      "scene": "infer-diffusion-decoding",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "两个位置各自填对，合起来却错了？"
+    }
+  ],
+  "infer-test-time-compute": [
+    {
+      "scene": "infer-test-time-compute",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "多问几次，票最多的就正确吗？"
+    }
+  ],
+  "infer-compute": [
+    {
+      "scene": "infer-compute",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "不存整张分数表，答案还能一样吗？"
+    },
+    {
+      "scene": "infer-compute",
+      "step": 5,
+      "order": 5,
+      "point": 0,
+      "title": "每次只算一小步，时间花在哪里？"
+    }
+  ],
+  "infer-quant-awq": [
+    {
+      "scene": "infer-quant-awq",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "同样舍入一点，哪一行更值得保护？"
+    }
+  ],
+  "infer-rotation-fp4": [
+    {
+      "scene": "infer-rotation-fp4",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "把尖峰分散，匹配得分还一样吗？"
+    }
+  ],
+  "infer-sparse-decode": [
+    {
+      "scene": "infer-sparse-decode",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "能不能先排除不值得读的历史块？"
+    }
+  ],
+  "infer-moe-serving": [
+    {
+      "scene": "infer-moe-serving",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "有三张卡，为什么还要等同一位专家？"
+    }
+  ],
+  "infer-multi-replica-routing": [
+    {
+      "scene": "infer-multi-replica-routing",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "缓存命中最多的机器，回复就最快吗？"
+    }
+  ],
+  "infer-agentic-serving": [
+    {
+      "scene": "infer-agentic-serving",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "等工具的这段时间，要一直留着显存吗？"
+    }
+  ],
+  "agent-planning": [
+    {
+      "scene": "overview",
+      "step": 1,
+      "order": 1,
+      "point": 1,
+      "title": "先找出委托的条件"
+    },
+    {
+      "scene": "overview",
+      "step": 2,
+      "order": 2,
+      "point": 4,
+      "title": "让车票填两个空"
+    },
+    {
+      "scene": "agent-planning",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "列入待办的操作，就能执行吗？"
+    }
+  ],
+  "agent-loop": [
+    {
+      "scene": "overview",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "给查询贴上编号"
+    },
+    {
+      "scene": "overview",
+      "step": 4,
+      "order": 4,
+      "point": 2,
+      "title": "先对编号，再查内容"
+    },
+    {
+      "scene": "agent-loop",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "还没有天气数据，助手下一步做什么？"
+    }
+  ],
+  "agent-evidence-chain": [
+    {
+      "scene": "overview",
+      "step": 5,
+      "order": 5,
+      "point": 2,
+      "title": "拿车票和预报做交叉核对"
+    },
+    {
+      "scene": "agent-evidence-chain",
+      "step": 2,
+      "order": 2,
+      "point": 2,
+      "title": "两份资料怎样一起支持结论？"
+    }
+  ],
+  "agent-guardrails": [
+    {
+      "scene": "overview",
+      "step": 6,
+      "order": 6,
+      "point": 2,
+      "title": "网页能提供哪些信息"
+    },
+    {
+      "scene": "agent-guardrails",
+      "step": 2,
+      "order": 2,
+      "point": 1,
+      "title": "网页上写着的命令，可以照做吗？"
+    }
+  ],
+  "agent-tools-permissions": [
+    {
+      "scene": "overview",
+      "step": 7,
+      "order": 7,
+      "point": 2,
+      "title": "只批准这一次操作"
+    },
+    {
+      "scene": "agent-tools-permissions",
+      "step": 3,
+      "order": 3,
+      "point": 2,
+      "title": "模型想写日历，谁来开门？"
+    }
+  ],
+  "agent-state-subagents": [
+    {
+      "scene": "overview",
+      "step": 8,
+      "order": 8,
+      "point": 1,
+      "title": "发出请求前先留底"
+    },
+    {
+      "scene": "overview",
+      "step": 9,
+      "order": 9,
+      "point": 1,
+      "title": "分清断线的两种后果"
+    },
+    {
+      "scene": "agent-state-subagents",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "重启后，怎么知道上一步写没写？"
+    }
+  ],
+  "agent-runtime-reliability": [
+    {
+      "scene": "overview",
+      "step": 10,
+      "order": 10,
+      "point": 2,
+      "title": "用原编号核对"
+    },
+    {
+      "scene": "agent-runtime-reliability",
+      "step": 2,
+      "order": 2,
+      "point": 2,
+      "title": "请求超时，再发一次会重复吗？"
+    }
+  ],
+  "agent-full-loop": [
+    {
+      "scene": "overview",
+      "step": 11,
+      "order": 11,
+      "point": 3,
+      "title": "用日历结果验收"
+    },
+    {
+      "scene": "agent-full-loop",
+      "step": 3,
+      "order": 3,
+      "point": 1,
+      "title": "从一句提醒到一张可信回执，还差几步？"
+    }
+  ],
+  "agent-system-design": [
+    {
+      "scene": "agent-system-design",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "哪些事照表做，哪一步交给模型？"
+    }
+  ],
+  "agent-extensibility": [
+    {
+      "scene": "agent-extensibility",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "出行手册什么时候才需要读？"
+    }
+  ],
+  "agent-mcp": [
+    {
+      "scene": "agent-mcp",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "接入天气服务，要先交换什么？"
+    }
+  ],
+  "agent-tool-discovery": [
+    {
+      "scene": "agent-tool-discovery",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "有 100 个工具，每次都要读说明吗？"
+    }
+  ],
+  "agent-sandbox": [
+    {
+      "scene": "agent-sandbox",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "只允许读行程，边界要画在哪里？"
+    }
+  ],
+  "agent-programmatic-actions": [
+    {
+      "scene": "agent-programmatic-actions",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "程序每次都算对，结果就可靠吗？"
+    }
+  ],
+  "agent-verifiable-reasoning": [
+    {
+      "scene": "agent-verifiable-reasoning",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "前两点都吻合，规律就确定了吗？"
+    }
+  ],
+  "agent-context-memory": [
+    {
+      "scene": "agent-context-memory",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "明明存过「杭州」，为什么找不到？"
+    }
+  ],
+  "agent-context-engineering": [
+    {
+      "scene": "agent-context-engineering",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "窗口只剩十格，先挪走什么？"
+    }
+  ],
+  "agent-prompt-caching": [
+    {
+      "scene": "agent-prompt-caching",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "每轮都发同一段文字，费用会一样吗？"
+    }
+  ],
+  "agent-memory-lifecycle": [
+    {
+      "scene": "agent-memory-lifecycle",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "这次住西湖边，以后都要这样订吗？"
+    }
+  ],
+  "agent-rag": [
+    {
+      "scene": "agent-rag",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "两份搜索结果，怎样合成一份？"
+    }
+  ],
+  "agent-knowledge-organization": [
+    {
+      "scene": "agent-knowledge-organization",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "行程、地点和天气应该怎样连？"
+    }
+  ],
+  "agent-vector-index": [
+    {
+      "scene": "agent-vector-index",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "不扫遍所有点，怎样靠近目标？"
+    }
+  ],
+  "agent-async-runtime": [
+    {
+      "scene": "agent-async-runtime",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "按下停止，旧回复还能冒出来吗？"
+    }
+  ],
+  "agent-long-horizon": [
+    {
+      "scene": "agent-long-horizon",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "窗口满了，新助手先读什么？"
+    }
+  ],
+  "agent-a2a": [
+    {
+      "scene": "agent-a2a",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "对方反问一句，委派就失败了吗？"
+    }
+  ],
+  "agent-orchestrator": [
+    {
+      "scene": "agent-orchestrator",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "两个助手同时查，主助手要读多少？"
+    }
+  ],
+  "agent-agent-society": [
+    {
+      "scene": "agent-agent-society",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "一轮占了便宜，六轮之后呢？"
+    }
+  ],
+  "agent-completion-verification": [
+    {
+      "scene": "agent-completion-verification",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "助手说「已设置」，能交付了吗？"
+    }
+  ],
+  "agent-evals": [
+    {
+      "scene": "agent-evals",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "三次中成功一次，和次次成功差多远？"
+    }
+  ],
+  "agent-eval-suite": [
+    {
+      "scene": "agent-eval-suite",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "裁判给了高分，和人工一致吗？"
+    }
+  ],
+  "agent-trajectory-learning": [
+    {
+      "scene": "agent-trajectory-learning",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "一次任务记录能变成几种教材？"
+    }
+  ],
+  "agent-agent-training": [
+    {
+      "scene": "agent-agent-training",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "助手哪一步收到了训练信号？"
+    }
+  ],
+  "agent-agentic-rl": [
+    {
+      "scene": "agent-agentic-rl",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "最后答错，前面问对了能得分吗？"
+    }
+  ],
+  "agent-midtraining": [
+    {
+      "scene": "agent-midtraining",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "新领域学好了，旧本领还在吗？"
+    }
+  ],
+  "agent-self-distillation": [
+    {
+      "scene": "agent-self-distillation",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "老师知道结果，学生上线时能看到吗？"
+    }
+  ],
+  "agent-learning-loop": [
+    {
+      "scene": "agent-learning-loop",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "出行规则变了，怎样知道助手跟上了？"
+    }
+  ],
+  "agent-skill-evolution": [
+    {
+      "scene": "agent-skill-evolution",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "一次成功经验能直接写进手册吗？"
+    }
+  ],
+  "agent-meta-optimization": [
+    {
+      "scene": "agent-meta-optimization",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "在旧记录里拿到高分，换棵树呢？"
+    }
+  ],
+  "agent-coding-agent": [
+    {
+      "scene": "agent-coding-agent",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "改完日期逻辑，哪一次才算修好？"
+    }
+  ],
+  "agent-computer-use": [
+    {
+      "scene": "agent-computer-use",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "按钮换了位置，原来的坐标还可靠吗？"
+    }
+  ],
+  "agent-visual-grounding": [
+    {
+      "scene": "agent-visual-grounding",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "看见目标到落下点击，中间发生了什么？"
+    }
+  ],
+  "agent-voice-interaction": [
+    {
+      "scene": "agent-voice-interaction",
+      "step": 3,
+      "order": 3,
+      "point": 0,
+      "title": "用户插话时，旧声音还会播多久？"
+    }
+  ],
+  "agent-embodied-control": [
+    {
+      "scene": "agent-embodied-control",
+      "step": 2,
+      "order": 2,
+      "point": 0,
+      "title": "地面变滑，照旧走四步会怎样？"
+    }
+  ]
+}

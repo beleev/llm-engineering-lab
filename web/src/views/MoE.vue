@@ -20,17 +20,19 @@
       :next-step="nextChapter"
     />
 
-    <div class="page-subtitle lead-group">
-      <p>
-        Transformer 层里的前馈网络 (FFN) 承载了模型绝大部分参数容量。但在传统稠密结构里, 每个 token 都必须算遍全部 FFN 参数, 想靠扩参数提升容量, 单 token 的计算成本也会同比例增加。
-      </p>
-      <p>
-        混合专家模型 (MoE) 把单个大 FFN 拆成 E 个独立的专家网络, 再用轻量级路由器 (router) 为每个 token 挑出得分最高的 k 个专家参与计算, 把「总参数容量」与「单步激活算力」解耦。
-      </p>
-      <p>
-        本页并排对比工业界最主流的两条路由路线: <strong>Mixtral (大粒度专家 + softmax 竞争 + 辅助均衡损失)</strong> 与 <strong>DeepSeek-V3 (细粒度专家 + 常驻共享专家 + 无辅助损失偏置均衡)</strong>。
-      </p>
-    </div>
+    <TourRecap>
+      <div class="page-subtitle lead-group">
+        <p>
+          Transformer 层里的前馈网络 (FFN) 承载了模型绝大部分参数容量。但在传统稠密结构里, 每个 token 都必须算遍全部 FFN 参数, 想靠扩参数提升容量, 单 token 的计算成本也会同比例增加。
+        </p>
+        <p>
+          混合专家模型 (MoE) 把单个大 FFN 拆成 E 个独立的专家网络, 再用轻量级路由器 (router) 为每个 token 挑出得分最高的 k 个专家参与计算, 把「总参数容量」与「单步激活算力」解耦。
+        </p>
+        <p>
+          本页并排对比工业界最主流的两条路由路线: <strong>Mixtral (大粒度专家 + softmax 竞争 + 辅助均衡损失)</strong> 与 <strong>DeepSeek-V3 (细粒度专家 + 常驻共享专家 + 无辅助损失偏置均衡)</strong>。
+        </p>
+      </div>
+    </TourRecap>
 
     <EvolutionChain
       title="演进逻辑链 · 参数容量与激活算力解耦"
@@ -317,6 +319,7 @@
 
 <script setup>
 import ChapterTitle from '@/components/ChapterTitle.vue'
+import TourRecap from '@/components/TourRecap.vue'
 import LabMount from '@/components/LabMount.vue'
 import QuizCard from '@/components/QuizCard.vue'
 import { ref, computed, watch } from 'vue'

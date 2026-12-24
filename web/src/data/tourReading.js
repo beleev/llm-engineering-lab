@@ -24,7 +24,7 @@ const labPoints = {
     if (step === 1.3 || (step >= 7.2 && step < 10)) return 3
     return 2
   },
-  'basic-backward': step => step >= 2.2 && step < 6 ? 2 : 1,
+  'basic-backward': step => step === 6 ? 3 : step >= 2.2 ? 2 : 1,
   'basic-optim-sample': step => step >= 4 ? 2 : step > 2 && step < 3 ? 3 : 1,
   'models-multimodal': [2, 1, 4],
   'models-generation': [2, 1, 1, 1],
