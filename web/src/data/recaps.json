@@ -77,7 +77,7 @@
       "step": 9,
       "order": 9,
       "point": 4,
-      "title": "每行代表一次查询"
+      "title": "0 分也能分到一份"
     },
     {
       "scene": "overview",
@@ -105,14 +105,14 @@
       "step": 13,
       "order": 13,
       "point": 1,
-      "title": "沿三个方向分别相加"
+      "title": "混合有边界"
     },
     {
       "scene": "overview",
       "step": 14,
       "order": 14,
       "point": 4,
-      "title": "把匹配和取值分开"
+      "title": "空内容也会占份额"
     },
     {
       "scene": "overview",
@@ -235,7 +235,7 @@
       "step": 20,
       "order": 20,
       "point": 1,
-      "title": "记住过去的梯度"
+      "title": "眼前的斜坡和过去的梯度"
     },
     {
       "scene": "overview",

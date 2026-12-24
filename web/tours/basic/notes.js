@@ -45,7 +45,7 @@ export const notes = {
 
 export function checkpoint(count, snapshot) {
   return note('把训练停在这一刻',
-    '每次训练都做完四道题，算一次梯度，再更新一遍参数。图上的每个点都保存了当时的模型。换一个练习次数，接下来写字的就是那一版。',
+    '每次训练都做完四道题，算一次梯度，再更新一遍参数。每排柱子来自一次模型快照。换一个练习次数，接下来写字的就是那一版。',
     '当前选中第 ' + count + ' 次练习', [
       ['平均损失', fmt(snapshot.loss)], ['末题 P(o)', percent(snapshot.f.probs[3][3])],
     ],

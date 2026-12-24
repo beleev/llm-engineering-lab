@@ -8,8 +8,9 @@ import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
 import { kvBytes,kvHeads } from '../tours/calculations.js'
 import { matchInfo } from '../tours/basic/spatial-views.js'
-import { adamStep,probeScore,probeKV,windowRun } from '../tours/story/basic.js'
-import { maxIndex } from '../tours/basic/figures.js'
+import { sharedLoss,scoreLoss,pairUpdate } from '../tours/basic/loss-views.js'
+import { adamStep,probeScore,probeKV,probeMask,moveShare,windowRun } from '../tours/story/basic.js'
+import { first,maxIndex } from '../tours/basic/figures.js'
 import { rate,vocab } from '../tours/basic/model.js'
 import { selectDays,readClues } from '../tours/story/models.js'
 import { combine,gatherCost,restore,memorySizes } from '../tours/story/train.js'
@@ -66,7 +67,7 @@ for (const [i,tour] of tours.entries()) {
       if (f.world) {
         const nodes=f.world.nodes
         assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
-        assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...n.rot].every(Number.isFinite)),key+' 无效三维坐标')
+        assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...(n.grid?.flat()??[]),...(n.via?.flat()??[]),...(n.third??[])].every(Number.isFinite)),key+' 无效三维坐标')
         assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
         for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
           assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
@@ -133,6 +134,11 @@ for(const i of [0,1,2,3]) {
   assert(Math.abs(pair.qLength*pair.projection/Math.sqrt(3)-base.scores[3][i])<1e-12)
   assert(Math.abs(Math.cos(pair.angle)*Math.hypot(...pair.k)-pair.projection)<1e-12)
 }
+// 填 0 会让第 4 格的指数变为 1。它在这里比原来的负分还高。
+assert.deepEqual(probeMask(0).attn,base.attn)
+assert(probeMask(1).attn[2][3]>probeMask(2).attn[2][3])
+assert.equal(probeMask(1).attn[2][3].toFixed(3),'0.301')
+const removed=probeKV(3)
 const swapped=probeKV(1), cleared=probeKV(2)
 assert.deepEqual(swapped.v,base.v)
 assert.equal(swapped.attn[3][1],swapped.attn[3][3])
@@ -140,7 +146,33 @@ assert.equal(swapped.attn[3][1].toFixed(3),'0.188')
 assert.deepEqual(cleared.attn,base.attn)
 assert.equal(cleared.ctx[3][0].toFixed(3),'0.317')
 assert.deepEqual(probeKV(0).ctx,base.ctx)
+assert.deepEqual(probeKV(0).probs,base.probs)
+assert.equal(removed.attn[3][1],0)
+assert.equal(vocab[maxIndex(removed.probs[3])],'p')
+assert.equal(removed.probs[3][4].toFixed(3),'0.268')
+assert.equal(removed.probs[3][2].toFixed(3),'0.230')
+assert.equal(vocab[maxIndex(cleared.probs[3])],'s')
+for(const [d,v] of cleared.ctx[3].entries()) {
+  assert(Math.abs(v-removed.ctx[3][d]*(1-base.attn[3][1]))<1e-12)
+}
+// 验证两种截面标出的斜率，以及只更新两项和更新全部参数的差异。
+const slope=fn=>(fn(1e-6)-fn(-1e-6))/2e-6
+assert(Math.abs(slope(x=>scoreLoss(x,0))-probeScore(0).grad)<1e-8)
+assert(Math.abs(slope(x=>sharedLoss(x,x))-first.b.grads.tok[2][0])<1e-8)
+const fourthPair=pairUpdate(4)
+assert(fourthPair.pair>fourthPair.before && fourthPair.all<fourthPair.before)
+assert.equal(basic().flat().filter(f=>f.world).length,26)
 for (const span of [0,1,2]) {
+  const current=windows[span],leader=maxIndex(current.attn[3])
+  assert.deepEqual(moveShare(current,1000).ctx[3],current.v[leader])
+  for(const tick of [0,293,777,1000]) {
+    const moved=moveShare(current,tick)
+    assert(moved.attn[3].every((p,i)=>p>=0 && (i>=span||p===0)))
+    assert(Math.abs(moved.attn[3].reduce((a,b)=>a+b)-1)<1e-12)
+    const p=moved.attn[3][leader]
+    const start=moveShare(current,0).ctx[3]
+    moved.ctx[3].forEach((v,d)=>assert(Math.abs(start[d]*(1-p)+p*current.v[leader][d]-v)<1e-12))
+  }
   const sumView=basic({span}).flat().find(f=>f.world?.name==='sum').world
   const chain=sumView.nodes.filter(n=>n.id.startsWith('contrib'))
   const total=sumView.nodes.find(n=>n.id==='result')

@@ -122,7 +122,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
     const item = e.target.closest('[data-tap]')
     if (isStory() && item) controls.querySelectorAll('[data-choice]')[Number(item.dataset.tap)]?.click()
   })
-  function goStory(n) {
+  function goStory(n,scrubbing=false) {
     const motion = !reading && guide.dataset.mode==='story' && Math.abs(n-state.at)<=1
     at = -1
     state.at = frames[n] ? n : 0
@@ -151,13 +151,32 @@ export function play({tour, plan, story, steps, render, openDataLab, space}) {
     sketch.setAttribute('viewBox','0 0 660 290')
     sketch.setAttribute('role','img')
     sketch.setAttribute('aria-label',f.title+' '+f.result)
-    if (f.world) space.show(f.world, motion)
+    if (f.world) space.show(f.world, motion && !scrubbing)
     else {
       space?.hide()
       illustrate(sketch, f.picture, motion)
     }
-    controls.replaceChildren()
-    if (f.choice) {
+    if (!scrubbing) controls.replaceChildren()
+    if (f.dial) {
+      if (!scrubbing) {
+        const {key,label}=f.dial
+        const input=make('input','')
+        input.type='range'
+        input.max=1000
+        input.setAttribute('aria-label',label)
+        // 保留同一个输入框，拖动时只替换这一帧的读数和几何体。
+        input.oninput=()=>{
+          state.choices[key]=Number(input.value)
+          frames=sequence(plan,story,state.choices)
+          goStory(state.at,true)
+        }
+        controls.append(make('span',label),input,make('output',''))
+      }
+      const input=controls.querySelector('input')
+      input.value=f.dial.value
+      input.setAttribute('aria-valuetext',f.dial.text)
+      controls.querySelector('output').textContent=f.dial.text
+    } else if (f.choice) {
       const {key, label, items} = f.choice
       const group = document.createElement('div')
       group.setAttribute('role','group')

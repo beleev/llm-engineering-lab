@@ -59,9 +59,17 @@ export function normBackward(dy,{x,g,rms}) {
 export function attention(q,k,v,causal=true,windowSize=Infinity) {
   const scores=map(times(q,transpose(k)),s=>s/Math.sqrt(width))
   const masked=map(scores,(s,i,j)=>causal && (j>i || i-j>=windowSize) ? -Infinity : s)
+  return {scores,...mixValues(masked,v)}
+}
+
+// 对照实验也复用真实的 softmax、值混合和后续计算。
+export function mixValues(masked,v) {
   const attn=masked.map(softmax)
-  const ctx=times(attn,v)
-  return {scores,masked,attn,ctx}
+  return {masked,attn,ctx:mixAttention(attn,v)}
+}
+
+export function mixAttention(attn,v) {
+  return times(attn,v)
 }
 
 // 一个块的输入、输出形状相同，可以把上一块的结果直接送给下一块。
@@ -69,6 +77,10 @@ export function blockForward(w,x,causal=true,windowSize=Infinity) {
   const first=normalize(x,w.norm1)
   const [q,k,v]=[w.wq,w.wk,w.wv].map(weight=>times(first.out,weight))
   const {scores,masked,attn,ctx}=attention(q,k,v,causal,windowSize)
+  return {first,q,k,v,scores,masked,attn,ctx,...finishBlock(w,x,ctx)}
+}
+
+export function finishBlock(w,x,ctx) {
   const projected=times(ctx,w.wo)
   const h=add(x,projected)
   const second=normalize(h,w.norm2)
@@ -76,7 +88,7 @@ export function blockForward(w,x,causal=true,windowSize=Infinity) {
   const active=map(up,z=>Math.max(0,z))
   const down=bias(times(active,w.w2),w.b2)
   const block=add(h,down)
-  return {first,q,k,v,scores,masked,attn,ctx,projected,h,second,up,active,down,block}
+  return {projected,h,second,up,active,down,block}
 }
 
 export function readout(w,block) {

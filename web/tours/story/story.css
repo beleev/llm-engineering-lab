@@ -131,3 +131,5 @@ body[data-lesson] #guide[data-mode=story] #calc {
   #guide[data-mode=story] #control [data-choice] { padding:7px 9px; font-size:13px }
   #guide[data-mode=story] #control [role=group]:has(:nth-child(4)) [data-choice] { padding-inline:5px }
 }
+#guide[data-mode=story] #control input[type=range] { max-width:300px; min-width:64px; accent-color:var(--studio) }
+#guide[data-mode=story] #control output { min-width:4.8em; font-variant-numeric:tabular-nums; font-weight:650; color:var(--studio) }
