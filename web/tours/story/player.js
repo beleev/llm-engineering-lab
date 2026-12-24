@@ -150,7 +150,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     sketch.onpointerdown = sketch.onpointermove = null
     sketch.setAttribute('viewBox','0 0 660 290')
     sketch.setAttribute('role','img')
-    sketch.setAttribute('aria-label',f.title+'。'+f.result)
+    sketch.setAttribute('aria-label',f.title+' '+f.result)
     illustrate(sketch, f.picture, motion)
     controls.replaceChildren()
     if (f.choice) {
@@ -166,7 +166,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
         button.dataset.choice = key
-        button.setAttribute('aria-pressed', !f.choice.pending && (state.choices[key] ?? 0)===i)
+        button.setAttribute('aria-pressed', !f.choice.pending && (state.choices[key] ?? f.choice.initial ?? 0)===i)
         group.append(button)
       })
       controls.append(group)
@@ -271,7 +271,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     })
     $('#insight section').replaceChildren(...f.labs.map((id,i) => {
       const scene = tour.scenes.find(s=>s.id===id)
-      const step = i ? 1 : f.step ?? 1
+      const step = i ? f.labSteps?.[id] ?? 1 : f.step ?? 1
       const target = steps[labIndex(id,step)]
       const topic = target.chapter?.name ?? target.page.action
       const b = link(scene.no+'　'+topic, () => {

@@ -12,10 +12,59 @@ WALK = """() => {
   function check(cond,why) {
     if (!cond) throw Error(location.hash+' '+why)
   }
+  function geometry(svg) {
+    // 取屏幕坐标再转回主画布，兼容嵌套 SVG、缩放和组变换。
+    const inverse=svg.getScreenCTM().inverse()
+    const bounds = el => {
+      const r=el.getBoundingClientRect()
+      const a=new DOMPoint(r.left,r.top).matrixTransform(inverse)
+      const b=new DOMPoint(r.right,r.bottom).matrixTransform(inverse)
+      return {x:a.x,y:a.y,width:b.x-a.x,height:b.y-a.y}
+    }
+    const labels = [...svg.querySelectorAll('text')].map(el=>[el.textContent,bounds(el)])
+    const shown = (el,x,y,why) => {
+      const pt = new DOMPoint(x,y).matrixTransform(el.getScreenCTM())
+      const top = document.elementsFromPoint(pt.x,pt.y).find(node =>
+        svg.contains(node) && node.getAttribute('fill')!=='transparent' && !node.hasAttribute('data-travel'))
+      check(top===el,why+' 被遮挡 '+top?.tagName+' '+top?.getAttribute('fill'))
+    }
+    for (const text of svg.querySelectorAll('text')) {
+      const r=text.getBBox()
+      for (const t of [.2,.5,.8]) {
+        shown(text,r.x+r.width*t,r.y+r.height/2,'文字 '+text.textContent)
+      }
+    }
+    const lines=[...svg.querySelectorAll('[data-link]')]
+    for(const line of lines){
+      const [,curve,tip]=line.querySelectorAll('path')
+      const end=curve.getPointAtLength(curve.getTotalLength())
+      const peak=tip.getPointAtLength(0)
+      const dx=peak.x-end.x, dy=peak.y-end.y
+      const where='箭头 '+Math.round(peak.x)+','+Math.round(peak.y)
+      const near=curve.getPointAtLength(curve.getTotalLength()-1)
+      check(dx*(end.x-near.x)+dy*(end.y-near.y)>0,where+' 反向')
+      // 尖端与左右翼均须可见，不能埋在下一张卡片或另一支箭下。
+      for (const side of [-.29,0,.29]) {
+        const t=side===0 ? .76 : .24
+        shown(tip,end.x+dx*t+dy*side,end.y+dy*t-dx*side,where)
+      }
+      const width=curve.getAttribute('stroke-width')/2
+      for(let j=0;j<=16;j++){
+        const pt=curve.getPointAtLength(curve.getTotalLength()*j/16)
+        for(const [s,r] of labels){
+          const x=Math.max(0,r.x-pt.x,pt.x-r.x-r.width)
+          const y=Math.max(0,r.y-pt.y,pt.y-r.y-r.height)
+          check(Math.hypot(x,y)>width,where+' 压字 '+s)
+        }
+      }
+    }
+    return labels
+  }
   function layout() {
     const root = document.documentElement
     check(root.scrollWidth<=innerWidth+1 && root.scrollHeight<=innerHeight+1,'页面溢出')
-    const labels = all('#sketch text').map(el=>[el.textContent,el.getBBox()])
+    const labels = $('#guide').dataset.mode==='story' ? geometry($('#sketch')) :
+      all('#sketch text').map(el=>[el.textContent,el.getBBox()])
     check(labels.length && $('#takeaway').textContent.trim(),'空画面')
     for (const [j,[s,a]] of labels.entries()) {
       check(a.x>=-2 && a.y>=-2 && a.x+a.width<=662 && a.y+a.height<=292,'文字超界 '+s)
@@ -34,11 +83,21 @@ WALK = """() => {
     layout()
     check(!$('#sketch').getAnimations({subtree:true}).length, '减少动态效果时应直接显示静态结果')
     const options = all('#control button')
+    for (const button of options) {
+      const r=button.getBoundingClientRect()
+      check(r.left>=0 && r.right<=innerWidth && button.scrollWidth<=button.clientWidth+1,'选项超出画面 '+button.textContent)
+    }
     if (options.length) {
       for (const i of options.keys()) {
         all('#control button')[i].click()
         layout()
         check(location.hash===hash,'选条件不应翻页')
+        if (options[i].dataset.choice==='sharing') {
+          $('#calc').click()
+          $('#insight [data-lab="infer-kv-footprint"]').click()
+          check(location.hash==='#infer-kv-footprint/'+(i+1),'深入实验未沿用当前 KV 头数')
+          $('#resumeStory').click()
+        }
       }
       $('#control button').click()
     }
@@ -159,6 +218,9 @@ def check_basic_layout(page, base):
             expect(note).to_contain_text('查询 Q')
         if step == 5:
             expect(note).to_contain_text('35.4%')
+            inline.get_by_role('button', name='最近 3 格').click()
+            expect(note).to_contain_text('50.2%')
+            inline.get_by_role('button', name='全部 4 格').click()
         if step == 6:
             inline.get_by_role('button', name='第 2 列').click()
             expect(note).to_contain_text('−0.088')
@@ -204,6 +266,16 @@ def check_stage_notes(page, base):
                 return body.scrollHeight <= body.clientHeight+1 && body.scrollWidth <= body.clientWidth+1
                     && frame.getBoundingClientRect().bottom <= innerHeight+1
             }"""), (stage, i)
+            variants = {
+                ('models',9): ('漏掉返程页', '缺少返程依据'),
+                ('train',9): ('反向再取', '600 MB'),
+                ('finetune',6): ('同时减半', '20%'),
+                ('infer',4): ('GQA · 8', '512 MiB'),
+            }
+            if (stage,i) in variants:
+                label, result = variants[stage,i]
+                frame.get_by_role('button', name=label, exact=True).click()
+                expect(note.locator('figure')).to_contain_text(result)
             if stage == 'finetune' and i == 4:
                 frame.get_by_role('button', name='宽 4', exact=True).click()
                 expect(note.locator('figure')).to_contain_text('64 / 64')
@@ -338,6 +410,11 @@ def check_actions(page, base):
     expect(player.locator('[data-choice][aria-pressed=true]')).to_have_count(0)
     player.get_by_role('button', name='换成 #8').click()
     expect(player.locator('#sketch')).to_contain_text('共 2 条')
+    player.get_by_role('button', name='同号不去重').click()
+    expect(player.locator('#sketch')).to_contain_text('共 2 条')
+    player.locator('#next').click()
+    expect(player.locator('#sketch')).to_contain_text('多出一条 #7')
+    player.locator('#prev').click()
     player.get_by_role('button', name='沿用 #7').click()
     expect(player.locator('#sketch')).to_contain_text('共 1 条')
     player.locator('#next').click()
@@ -390,7 +467,7 @@ def run(args):
                 page.goto((args.dist / 'tours' / (stage+'.html')).resolve().as_uri())
                 results.append(page.evaluate(WALK))
             acts, branches, steps = map(sum, zip(*results))
-            assert (acts, branches) == (44, 20), results
+            assert (acts, branches, steps) == (44, 20, 74), results
             print(width, 'px', acts, '幕', steps, '步', branches, '支线', flush=True)
         assert not errors, errors
         page.context.set_offline(False)

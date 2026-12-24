@@ -99,4 +99,5 @@ body[data-inline] #guide[data-mode=story] #chapter::before { display:none }
 @media(max-width:520px) {
   #guide[data-mode=story] #next { padding-inline:12px }
   #guide[data-mode=story] #control [data-choice] { padding:7px 9px; font-size:13px }
+  #guide[data-mode=story] #control [role=group]:has(:nth-child(4)) [data-choice] { padding-inline:5px }
 }

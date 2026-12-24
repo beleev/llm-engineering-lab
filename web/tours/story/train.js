@@ -58,30 +58,37 @@ function memory(n,single=false) {
     (single?label(330,65,'训练要同时放下这三份数据',gray,508,21)+label(330,203,'14 + 14 + 84 = 112 GB',ink,451,23):'')+
     caption('红线是每卡 40 GB　·　'+(total>40?'超出 '+(total-40):'还剩 '+(40-total))+' GB',total>40?amber:sea)
 }
-function gather(release) {
-  return label(124,24,'四卡各存一片',ink,234,21)+label(480,24,'卡 1 的临时空间',ink,282,21)+
+// 只统计卡 1 为这一层接收的权重，不含梯度、发送量和通信缓冲。
+export function gatherCost(stage) {
+  const layer=400, local=layer/4, remote=layer-local
+  const released=stage===1
+  return {layer,local,released,received:released?0:remote,total:remote*(stage===2?2:1)}
+}
+function gather({local,released,total},stage) {
+  return label(124,24,'每片 '+local+' MB',ink,234,21)+label(480,24,'卡 1 的临时空间',ink,282,21)+
     many(palette,(c,i)=>{
       const y=64+i*49
       return part('gpu'+i,slab(30,y-21,187,42,glass,10,4)+fan(57,y,16)+label(104,y,'卡 '+(i+1),white,66,19)+
         slab(154,y-12,48,24,c,5,3))+
-        (release?'':cable(217,y,360,98+32*i,c,4))
-    })+tap(1-release,slab(366,48,236,192,ceramic,21)+
-      many(palette,(c,i)=>part('piece'+i,slab(394,85+i*32,179,27,release?'#c8d5e9':c,6,3)))+
-      label(484,65,release?'已释放':'当前层',release?gray:blue,200,18))+
-    caption(release?'常驻分片还在　·　下一层按需再取':'保留本地一片，从另外三张卡取回三片',sea)
+        (released?'':cable(223,y,358,98+32*i,c,4,i!==0))
+    })+tap((stage+1)%3,slab(366,48,236,192,ceramic,21)+
+      many(palette,(c,i)=>part('piece'+i,slab(394,85+i*32,179,27,released?'#c8d5e9':c,6,3)+(released?'':label(484,98+i*32,i?'从卡 '+(i+1)+' 接收':'本地已有',white,169,17))))+
+      label(484,65,released?'已释放':stage?'反向 · 卡 1':'前向 · 卡 1',released?gray:blue,200,18))+
+    caption('卡 1 累计接收　'+total+' MB　·　'+(released?'仍保留本地分片':'虚线是本地分片'),sea)
 }
 const counts=[2,6,2,6],grads=[1,3,1,3]
 export const combine=weighted=>weighted ? sum(grads.map((v,i)=>v*counts[i]))/sum(counts) : sum(grads)/4
 function reduction(weighted,compare=false) {
-  const value=combine(weighted)
+  const value=combine(weighted), center=compare?92:145
   return label(226,25,'每个格子是一份建议',ink,392,22)+label(556,25,'合并结果',ink,151,21)+
     many(counts,(n,i)=>{
-      const y=72+i*49
+      const y=72+i*49, width=weighted?n*1.6:5
       return part('gpu'+i,slab(14,y-20,118,40,glass,10,4)+fan(36,y,15)+label(87,y,'卡 '+(i+1),white,70,18))+
         times(n,j=>key(165+41*j,y,grads[i],35,33,palette[i],white,19))+
-        cable(396,y,491,compare?93:143,palette[i],weighted?n*1.6:5)
-    })+part('mean',key(563,compare?93:143,value,126,69,weighted?sea:amber,white,32))+
-    (compare?label(564,159,'整批计算',ink,154,19)+key(563,202,combine(true),126,53,sea,white,28):'')+
+        cable(396,y,491,center+(i-1.5)*21,palette[i],width)+
+        (n<6?ln(165+41*(n-1)+24,y,397,y,palette[i],width):'')
+    })+part('mean',key(563,center,value,126,91,weighted?sea:amber,white,32))+
+    (compare?label(564,161,'整批计算',ink,154,19)+key(563,202,combine(true),126,53,sea,white,28):'')+
     caption(compare?'整批共 40 ÷ 16 = 2.5　·　'+(weighted?'两边吻合':'相差 0.5'):weighted?'按位置等权　·　16 票':'按卡等权　·　4 票')
 }
 function pipeline(order) {
@@ -121,6 +128,7 @@ function check(leak) {
 
 export default function train({release=0,vote=0,order=0,save=0,leak=0}={}) {
   const every=[4,2,6][save],{saved,lost,cost}=restore(every)
+  const transfer=gatherCost(release)
   const value=combine(!vote)
   const merge='按每个有效位置等权，四张卡的和为 2 + 18 + 2 + 18 = 40，除以 16 得 2.5。按卡平均是 (1 + 3 + 1 + 3) ÷ 4 = 2。默认按卡平均时，可先按各卡有效位置数调整本地损失。'
   const restored='用第 '+saved+' 步的存档，补算 '+lost+' 步。'
@@ -157,12 +165,17 @@ export default function train({release=0,vote=0,order=0,save=0,leak=0}={}) {
       '每卡常驻 28 GB，留下 12 GB 给临时数据。真正计算某一层时，还得把这一层拼回来。','这对应 ZeRO-3。112 ÷ 4 = 28 GB，只算常驻训练状态。还须检查暂时聚合的层、通信缓冲和前向中间结果占用的峰值。',{step:4,
       note:note('合起来仍有完整模型', '把三类状态都均分到四张卡。需要某一层时，先从其他卡取回缺的权重，用完再释放。', 'ZeRO 第三级的单卡用量',
         [['权重和梯度','3.5 + 3.5 GB'],['更新状态','21 GB'],['合计','28 GB']], '每张卡余下 12 GB。临时拼回的权重、通信缓冲和中间结果都要从这里分配。')}),
-     f('试算其中一层','每张卡只有四分之一，怎么计算完整的一层？','只看卡 1。把当前层的四片权重拼起来，算完后再释放临时副本。',gather(release),
-      release?'临时副本已释放，四张卡各自的常驻分片还在。':'卡 1 用自己的分片，再接收另外三片。节省常驻显存，需要付出传输和临时存储的代价。',
-      '这里只画卡 1 看到的当前层。all-gather 让每张卡拿齐该层权重。若前向用完即释放，反向需要此层时还要重新收集。',{
-      step:4,choice:choose('release','当前层的临时空间','拼齐这一层','算完释放'),
-      note:note('先收集，用完再释放','只取当前层的分片。每张卡都要拼齐这一层，画面只跟踪其中的一张。',release?'计算已经结束':'计算即将开始',
-        [['本地保留','1 片'],['本次从别卡取','3 片'],['临时完整层',release?'已释放':'1 层']],'如果每次都立即释放，反向计算时就要再取一次。这些通信和临时占用也要计入训练成本。')})],
+     f('试算其中一层','每张卡只有四分之一，怎么计算完整的一层？','跟着卡 1 看一层 400 MB 的权重。先拼齐做前向，算完释放，再做反向。',gather(transfer,release),
+      ['本地已有 100 MB，只需再接收 300 MB。算完立刻释放会怎样？','完整层的临时副本已释放。反向还要用到这一层，试试再取一次。','同一层又取了一次。保留完整层可以少收 300 MB，但要让它一直占着显存。'][release],
+      '这里演示 ZeRO-3 在前向后重新分片。每次 all-gather，四张卡都拼齐本层。单卡只从其余三张卡接收 3 × 100 MB。只统计这层权重的单卡接收量，未计发送、梯度通信和缓冲开销。',{
+      step:4,choice:choose('release','当前层的临时空间','前向拼齐','算完释放','反向再取'),
+      trace:[['阶段','本次接收','累计接收'],...['前向收集','释放','反向收集'].slice(0,release+1).map((s,i)=>{
+        const {received,total}=gatherCost(i)
+        return [s,received+' MB',total+' MB']
+      })],
+      note:note('释放之后的通信代价','每张卡都保留四分之一。计算这一层时，通过 all-gather 向另外三张卡收集缺少的分片。', '只看卡 1 收到的权重',
+        [['本地常驻',transfer.local+' MB'],['本次接收',transfer.received+' MB'],['累计接收',transfer.total+' MB']],
+        transfer.released?'临时副本已释放，本地的 100 MB 还在。反向再次用到同一层时，需要重新收集。':'一层权重有 '+transfer.layer+' MB。保留完整层直到反向可以省掉第二次收集，代价是更长时间占用显存。')})],
     [f('分发同一批数据','四张卡各读一批，更新时听谁的？','四张卡分别读 2、6、2、6 个位置。每格里的数是对同一个参数的修改建议。',reduction(!vote),
       '合并得到 '+value+'。下一步把四张卡还原成一批，看看能不能对上。',merge,{trace:[['显卡','有效位置','局部均值','合并权重'],...counts.map((n,i)=>['卡 '+(i+1),n,grads[i],vote?'1/4':n+'/16'])],choice:choose('vote','各算一票的单位','按有效位置','按显卡'),
       note:note('一张卡该算几票', '四张卡各自算出平均建议。第二张卡读了六格，第一张卡只读两格，每格等权时第二张卡应占三倍权重。', vote?'每张卡各算一票':'每个有效位置各算一票',

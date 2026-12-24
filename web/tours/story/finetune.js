@@ -1,4 +1,5 @@
 import {frame as f, choose, note} from './frames.js'
+import {dpoPair} from '../calculations.js'
 import {pct,fix} from '../course/ink.js'
 import {ink,gray,blue,sea,amber,violet,white,ceramic,glass,part,tap,
   key,deck,robot,weather,parasol,cable,slab,box,dot,ln,label,times,many,caption} from './art.js'
@@ -21,19 +22,18 @@ function grading(fixed) {
       const y=72+j*94
       return label(83,y,j?'要猜':'已读',white,91,22)+many([...s],(ch,i)=>{
         const x=179+i*77,hit=j&&i>=(fixed?3:4)
-        return (j?ln(x,102,x,132,'#9fd9cf',2):'')+
-          key(x,y,ch,60,50,hit?sea:ceramic,hit?white:ink,25)+
-          (j&&!hit?ln(x-20,y+15,x+20,y-15,'#b55e33',4):'')
+        return (j?label(x,120,hit?'✓':'×',hit?'#82ffd6':'#ffbd82',40,24):'')+
+          key(x,y,ch,60,50,hit?sea:ceramic,hit?white:j?gray:ink,25)
       })
     })+part('mask',ln(fixed?372:449,44,fixed?372:449,201,'#ffc566',4,'6 6'))+
-    caption(fixed?'「雨」「伞」「。」都收到了反馈':'问号下的「雨」被划掉了，开头没有反馈',fixed?sea:amber)
+    caption(fixed?'「雨」「伞」「。」都收到了反馈':'问号下的「雨」没有计分，开头没有反馈',fixed?sea:amber)
 }
 function adapter(rank) {
   const c=violet
   return label(330,22,'冻结原表　·　8 × 8',ink,352,21)+
-    cable(81,131,228,72,gray,4,false)+cable(430,72,565,131,gray,4,false)+
+    cable(94,122,224,72,gray,4,false)+cable(435,72,555,121,gray,4,false)+
     part('board',slab(232,44,195,55,glass,10)+times(8,i=>times(8,j=>box(246+i*21,52+j*5,17,4,'#a3c3ec',1))))+
-    cable(81,140,191,183,c)+cable(468,183,565,140,c)+
+    cable(94,148,188,186,c)+cable(472,186,555,150,c)+
     key(50,135,'输入',72,52,blue,white,21)+key(603,135,'相加',77,54,sea,white,21)+
     tap(rank===2?2:rank===4?1:0,
       many(['A','B'],(ch,i)=>{
@@ -54,13 +54,11 @@ function pair(style) {
         key(606,y,selected?'✓':'·',56,49,selected?sea:ceramic,selected?white:gray))
     })
 }
-export function preference(squeeze) {
-  const [a,b]=squeeze?[.36,.06]:[.5,.2]
-  const margin=Math.log(a/.4)-Math.log(b/.3)
-  return {a,b,margin,loss:Math.log1p(Math.exp(-margin))}
+export function preference(mode) {
+  const [a,b]=[[.36,.06],[.5,.2],[.20,.15]][mode]
+  return dpoPair(a,b,.4,.3)
 }
-function odds(squeeze,style) {
-  const {a,b,margin}=preference(squeeze)
+function odds({a,b,margin,loss},style) {
   return part('answer'+style,key(330,35,options[style],336,50,sea,white,22))+
     many([[.4,.3],[a,b]],([x,y],i)=>{
       let offset=107
@@ -72,7 +70,7 @@ function odds(squeeze,style) {
           return part('ratio'+i+j,slab(left,top,529*v-2,31,[sea,amber,'#93a6c1'][j],5,4),true)+
             label(left+264.5*v,top+56,pct(v),[sea,amber,gray][j],529*v+10,20)
         })
-    })+caption('相对分差　0 → '+fix(margin)+'　·　灰色是其他回答')
+    })+caption('对数分差　'+fix(margin)+'　·　损失　0.693 → '+fix(loss))
 }
 const answers=['带伞','不用','待查']
 function tests(kind,unknown) {
@@ -91,18 +89,18 @@ function tests(kind,unknown) {
 
 export default function finetune({rank=0,style=0,squeeze=0,fixed=0}={}) {
   const r=[2,1,4][rank], n=16*r
-  const p=preference(!squeeze)
-  const ratio='以这对回答的参考概率 0.4、0.3 为基准。分差 = ln('+p.a+' / 0.4) − ln('+p.b+' / 0.3) = '+fix(p.margin)+'。β 取 1，DPO 损失从 ln 2 降到 '+fix(p.loss)+'。这是两组教学分布，未实际运行微调。'
+  const p=preference(squeeze)
+  const ratio='相对参考模型，首选和另一份回答的概率之比变成原来的 '+fix(Math.exp(p.margin))+' 倍。分差 = ln('+p.a+' / 0.4) − ln('+p.b+' / 0.3) = '+fix(p.margin)+'。β = 1 时，DPO 损失 ln(1 + exp(−分差)) = '+fix(p.loss)+'。三组教学分布使用同一参考模型。'
   return [
     [f('向模型提问','我问「带伞吗」，它写起了西湖的春天','模型读过很多游记。看到一句问题，它继续写起了后文。',intro(),
       '先给它看一段合格对话，标出从哪里开始才轮到它回答。','预训练和监督微调都可以做下一词预测。示范的输入形式、角色边界和参与计分的位置会改变模型学到的行为。',{
       note:note('告诉模型轮到谁说话', '读过很多游记的模型会接着写游记。给它看一段有角色标记的示范，指出哪些字是助手该写的。', '同一个问题的两种下文',
         [['用户','带伞吗'],['续写','西湖的春天…'],['示范','预报有雨，带伞']], '监督微调也在猜下一个词。关键在于示范如何排版、哪些位置的预测会得到反馈。')})],
-    [f('标出回答范围','只教它写回答，却漏掉了第一个字','缩短成「雨天带？雨伞。」上排是已读的字，下排是要猜的字。先划掉前四个目标。',grading(false),
+    [f('标出回答范围','只教它写回答，却漏掉了第一个字','缩短成「雨天带？雨伞。」上排是已读的字，下排是要猜的字。打叉的目标不计分。',grading(false),
       '问号那一列本该预测「雨」。遮掉它，模型就少学了怎样开头。','输入和下一词标签已错开一格。把前 4 个目标忽略，剩下的只有「伞。」。',{step:2,
       note:note('问号也要参加预测', '上一行已经读完问号，下一行正好要猜「雨」。把这一列也遮掉，模型就收不到回答开头的反馈。', '错开一格后竖着读',
         [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','跳过','✓','✓']], '遮罩决定哪些目标计入损失。题目仍然提供上下文，模型可以读到它。')}),
-     f('补回问号这一列','从问号后面开始作答','现在只划掉前三个预测目标。竖着看，问号下方的「雨」恢复计分了。',grading(true),
+     f('补回问号这一列','从问号后面开始作答','现在只跳过前三个预测目标。竖着看，问号下方的「雨」恢复计分了。',grading(true),
       '回答的三个字都有了反馈。接下来要决定，把这份反馈用在哪些参数上。','这里外部已完成移位。提示长度 P = 4，只忽略开头 P − 1 = 3 个目标位置。若训练框架内部移位，则在原序列上遮住提示部分。',{step:3,
       note:note('沿着标签找边界', '题目有四个字，标签已向左移了一格。跳过前三个目标就够了，让问号负责预测回答的第一个字。', '保留回答的三个目标',
         [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','✓','✓','✓']], '若框架内部负责移位，就在原序列上遮住全部题目。先确认谁做移位，避免多移一次。')})],
@@ -118,11 +116,13 @@ export default function finetune({rank=0,style=0,squeeze=0,fixed=0}={}) {
       {choice:choose('style','鼓励哪种答法','说明依据','语气肯定'),
       note:note('给一对回答排顺序', '把你选中的回答放在前面，形成一条偏好记录。它会告诉训练程序，在同一个问题下更喜欢哪种说法。', '这次的偏好对',
         [['胜者',style?'语气肯定':'说明依据'],['模拟评分','2 对 1'],['成对胜率','73.1%']], '用 sigmoid 把一分的差距换成胜率。下一步用 DPO 直接学习这对回答的相对偏好。')})],
-    [f('检查训练结果','分差涨了，被选中的回答就会更多吗？','你选的是「'+options[style]+'」橙色是另一份回答。比较上下两条的绿色长度。',odds(!squeeze,style),
-      squeeze?'绿色涨到了 50%。这一次，分差和选中回答的概率同向变化。':'绿色从 40% 降到 36%，橙色降得更快。分差好看了，绿色却没有变多。',ratio,
-      {trace:[['时刻','首选','另一份','损失'],['原来','40%','30%',fix(Math.log(2))],['现在',pct(p.a),pct(p.b),fix(p.loss)]],choice:choose('squeeze','对比分布','两者都下降','只抬高首选'),step:squeeze?2:3,
-      note:note('分差和概率一起看', '先和参考模型比较，再看两份回答之间的相对变化。落选回答下降得更快，胜者的相对优势也会变大。', '示例概率的变化',
-        [['胜者','40%',pct(p.a)],['另一份','30%',pct(p.b)],['DPO 损失','0.693',fix(p.loss)]], squeeze?'这次胜者的概率也上升了。对比另一个设置，观察同样下降的损失能对应怎样不同的行为。':'损失变小了，胜者却从 40% 降到 36%。验收时还要抽样看看它到底说了什么。')})],
+    [f('检查训练结果','分差涨了，被选中的回答就会更多吗？','绿色是「'+options[style]+'」橙色是落选回答，灰色是其他回答。比较两条绿色的长度。',odds(p,style),
+      ['绿色从 40% 降到 36%，橙色降得更快。分差增大了，绿色却变少了。','绿色涨到了 50%。这次分差和首选概率一起上升。','两份回答的概率都减半。它们的比值仍是 4∶3，损失完全没变。'][squeeze],ratio,
+      {trace:[['时刻','首选','落选','首选 ÷ 落选','损失'],['原来','40%','30%',fix(.4/.3),fix(Math.log(2))],['现在',pct(p.a),pct(p.b),fix(p.a/p.b),fix(p.loss)]],
+      choice:choose('squeeze','对比分布','两者都下降','一升一降','同时减半'),step:[3,2,1][squeeze],
+      note:note('分差和概率一起看', '先算首选概率除以落选概率，再看这个比值是参考模型的几倍。DPO 对这个倍数取对数，得到分差。','概率比变成原来的 '+fix(Math.exp(p.margin))+' 倍',
+        [['首选','40%',pct(p.a)],['落选','30%',pct(p.b)],['DPO 损失','0.693',fix(p.loss)]],
+        ['损失减小，首选回答出现的概率却下降了。验收时还要看模型实际生成了什么。','同样是损失减小，首选概率也可以上升。切到「两者都下降」再比较。','首选概率只剩原来的一半，分差仍是 0。只看损失，会漏掉流向其他回答的概率。'][squeeze])})],
     [f('把预报改成无雨','把「有雨」换成「无雨」，它怎么还说会下雨？','只要答「带伞」就给分，下面两题都能拿满分。把每题的预报也交给检查器。',tests(true,false),
       '按预报逐题检查，固定说「带伞」只通过一题。','为便于核对，练习约定「有雨」答带伞、「无雨」答不用。每题返回 0 或 1。固定输出在有雨样本过多的训练集上会得到虚高分数。',{
       note:note('让天气反过来', '如果样本大多是雨天，永远说带伞就能拿高分。保留原问题，只把预报改成无雨。', '固定回答的验收结果',

@@ -1,6 +1,7 @@
 import { lesson as Lsn, exp as E, N, M, S, P, A, U, B, L,
   C, W, V, H, R, D, box, ln, text, dot, arrow, times, sum, pct, fix, softmax, label, title, foot, tag, wire, tiles, strip, rows, bars, routes, stages } from './ink.js'
 import { book,tuneArt } from './covers.js'
+import { dpoPair } from '../calculations.js'
 const answer=['雨','天','带','？','雨','伞','。']
 function sft(i) {
   const input=answer.slice(0,-1),y=answer.slice(1),p=[0,4,3][i]
@@ -22,10 +23,10 @@ function lora(i,n=8) {
 }
 function preference(i,beta=1) {
   const [a,b]=[[.4,.3],[.5,.2],[.36,.06],[.44,.04]][i]
-  const z=Math.log(a/.4)-Math.log(b/.3)
-  return [bars('固定参考分布　·　分差系数 β = '+beta,[['好回答',a,pct(a),1],['差回答',b,pct(b),3],['其他',1-a-b,pct(1-a-b),0]],1,'对数分差 '+fix(z)+'　·　损失 '+fix(Math.log1p(Math.exp(-beta*z)))),
+  const {margin:z,loss}=dpoPair(a,b,.4,.3,beta)
+  return [bars('固定参考分布　·　分差系数 β = '+beta,[['好回答',a,pct(a),1],['差回答',b,pct(b),3],['其他',1-a-b,pct(1-a-b),0]],1,'对数分差 '+fix(z)+'　·　损失 '+fix(loss)),
     ['两边和参考完全相同，分差为零。此时调 β 也不会改变损失。','多给好回答一些概率，少给差回答一些，分差增大。','好回答也降到了 36%，但差回答跌得更快，分差反而更好看。','验收时同时看好回答自身的概率和生成质量。'][i],
-    '参考概率为 0.4 和 0.3。分差 = ln('+a+'/0.4) − ln('+b+'/0.3) = '+fix(z)+'。取 β = '+beta+'，DPO 损失 log(1+exp(−β × 分差)) = '+fix(Math.log1p(Math.exp(-beta*z)))+'。']
+    '参考概率为 0.4 和 0.3。分差 = ln('+a+'/0.4) − ln('+b+'/0.3) = '+fix(z)+'。取 β = '+beta+'，DPO 损失 log(1+exp(−β × 分差)) = '+fix(loss)+'。']
 }
 function advantages(i,reward=1) {
   const l=[0,.5,1][i],vals=[.2,.4,.5,0],rewards=[0,0,reward]

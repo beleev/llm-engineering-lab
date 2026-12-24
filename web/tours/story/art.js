@@ -47,14 +47,23 @@ export function deck(c=blue) {
     times(5,i=>dot(300+i*15,254,3,i===2?'url(#signal)':c))+
     ln(94,254,132,254,c,4)+ln(528,254,566,254,c,4)
 }
-// 连线终点的箭头始终可见。只在手动推进时沿曲线走一次。
-export function cable(x,y,u,v,c=blue,w=4,live=true) {
-  const d=`M${x} ${y} C${(x+u)/2} ${y} ${(x+u)/2} ${v} ${u} ${v}`
-  const sign=u>=x?1:-1
-  return path(d,white,w+3)+path(d,c,w,live?'':'6 7')+
-    path(`M${u-sign*8} ${v-6}l${sign*8} 6l${-sign*8} 6`,c,3.5)+
-    (live?`<circle data-travel="${d}" r="5" opacity="0" fill="#ff9026" stroke="white" stroke-width="2"/>`:'')
+// 箭头顺着曲线的末段进入目标，留出一段直线，避免粗线和转角吃掉箭尖。
+function connector(x,y,u,v,c,w,live,vertical) {
+  const dx=vertical?0:Math.sign(u-x), dy=vertical?Math.sign(v-y):0
+  const length=Math.min(9+w*.6,Math.abs(vertical?v-y:u-x)*.43)
+  const bx=u-dx*length, by=v-dy*length, r=4+w*.55
+  const bend=vertical
+    ? `${x} ${(y+by)/2} ${bx} ${(y+by)/2}`
+    : `${(x+bx)/2} ${y} ${(x+bx)/2} ${by}`
+  const d=`M${x} ${y} C${bend} ${bx} ${by}`
+  const tip=`M${u} ${v} L${bx-dy*r} ${by+dx*r} L${bx+dy*r} ${by-dx*r} Z`
+  return '<g data-link>'+path(d,white,w+2)+path(d,c,w,live?'':'5 5')+
+    path(tip,c,1.5,'',c)+
+    (live?`<circle data-travel="${d}" r="4" opacity="0" fill="#ff9026" stroke="white" stroke-width="2"/>`:'')+'</g>'
 }
+export const cable=(x,y,u,v,c=blue,w=4,live=true)=>connector(x,y,u,v,c,w,live,false)
+export const down=(x,y,u,v,c=blue,w=3)=>connector(x,y,u,v,c,w,true,true)
+
 export function robot(x,y,s=1,sad=false) {
   return part('bot',local(x,y,s,shadow(0,60,88,16)+
     ln(0,-40,0,-65,'url(#chrome)',6)+dot(0,-68,10,'url(#signal)')+

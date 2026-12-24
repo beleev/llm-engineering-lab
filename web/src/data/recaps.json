@@ -49,7 +49,7 @@
       "step": 5,
       "order": 5,
       "point": 4,
-      "title": "把相关程度换成份额"
+      "title": "同一个分数，份额会变"
     },
     {
       "scene": "overview",
@@ -77,7 +77,7 @@
       "step": 9,
       "order": 9,
       "point": 2,
-      "title": "猜错一次，罚多少？"
+      "title": "选得最多和答对是两件事"
     },
     {
       "scene": "forward",
@@ -135,7 +135,7 @@
       "step": 10,
       "order": 10,
       "point": 1,
-      "title": "从结果反推该改哪里"
+      "title": "从损失反推该改哪里"
     },
     {
       "scene": "overview",
@@ -179,7 +179,7 @@
       "step": 12,
       "order": 12,
       "point": 1,
-      "title": "把方向变成步长"
+      "title": "记住过去的梯度"
     },
     {
       "scene": "overview",
@@ -366,7 +366,7 @@
       "step": 9,
       "order": 9,
       "point": 1,
-      "title": "先缩小查找范围"
+      "title": "先粗选，再细读"
     },
     {
       "scene": "models-dsa",
@@ -582,7 +582,7 @@
       "step": 9,
       "order": 9,
       "point": 2,
-      "title": "先收集，用完再释放"
+      "title": "释放之后的通信代价"
     },
     {
       "scene": "train-memory",
@@ -1052,7 +1052,7 @@
       "step": 4,
       "order": 4,
       "point": 2,
-      "title": "把上一步的结果留下"
+      "title": "共享键和值，节省多少显存"
     },
     {
       "scene": "overview",

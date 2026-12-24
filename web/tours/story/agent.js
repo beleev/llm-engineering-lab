@@ -53,7 +53,7 @@ function gate(open) {
       label(346,111,'提醒我带伞',ink,286,25)+ln(208,140,485,140,'#aac3d6',2,'5 5')+
       label(347,177,'仅一次　·　个人日历',gray,304,21))+
       ln(532,155,open?564:628,open?66:155,open?sea:amber,11)+dot(532,155,10,ink)+
-      slab(520,155,24,56,glass,5)+label(592,196,open?'允许':'拒绝',open?sea:amber,82,19))
+      slab(520,155,24,56,glass,5)+label(592,181,open?'允许':'拒绝',open?sea:amber,82,19))
 }
 // 同一手机在意图、断线、重试和验收四步中持续显示模拟日历的实际记录。
 function phone(ids,unknown=false,final=false) {
@@ -70,7 +70,7 @@ function log(status,detail,c=blue) {
 function intent(denied,restart=false) {
   return log(denied?'已拒绝':'已获授权',denied?'队列为空':'#7　待发送',denied?amber:blue)+
     label(285,73,restart?'重新读日志':'本地记录',ink,182,21)+
-    (denied?ln(200,137,331,137,amber,4)+ln(332,121,332,153,amber,7):cable(183,137,387,137,gray,3,false))+
+    (denied?ln(200,137,331,137,amber,4)+ln(332,121,332,153,amber,7):ln(193,137,328,137,gray,3,'5 5')+ln(332,122,332,152,gray,6))+
     label(282,193,denied?'禁止写入':'还没发送',denied?amber:gray,176,20)+phone([])
 }
 function failure(mode) {
@@ -84,31 +84,32 @@ function failure(mode) {
 }
 function replay(ids,before,retry) {
   if (retry<0) return log('结果未知','#7　已发出',amber)+
-    label(294,95,'接下来呢？',ink,193,25)+cable(197,151,390,151,gray,3,false)+phone([],true)
+    label(288,105,'接下来呢？',ink,183,25)+label(288,165,'等待选择',gray,165,20)+phone([],true)
   const action=retry===0?(before?'补发 #7':'查到 #7'):retry===1?'新建 #8':'重发 #7'
   return log('已核对',action,ids.length>1?amber:sea)+
-    label(289,75,action,blue,190,21)+cable(170,112,386,112)+cable(386,178,187,178,sea)+
+    label(289,75,retry===3?'日历不去重':retry===2?'日历按号去重':retry===0?'核对原记录':'新编号写入',retry===3?amber:blue,190,21)+cable(170,112,386,112)+cable(386,178,187,178,sea)+
     label(284,218,'共 '+ids.length+' 条',ids.length===1?sea:amber,171,23)+phone(ids)
 }
 function finish(ids) {
   const n=ids.length
   return phone(ids,false,true)+(n?parasol(470,74,.91):weather(470,74,.9))+
     label(471,157,n===1?'只响了一次':n?'重复提醒':'没有写入',n===1?sea:amber,295,29)+
-    key(471,222,n===1?'日期、内容、数量 ✓':n?'多出一条 #8':'遵守拒绝决定',268,50,n===1?sea:amber,white,21)
+    key(471,222,n===1?'日期、内容、数量 ✓':n?'多出一条 #'+ids[1]:'遵守拒绝决定',268,50,n===1?sea:amber,white,21)
 }
-// 日历模拟器按业务编号去重。未授权时不写、不重试。
-export function recover(denied,before,retry) {
-  const entries=new Set()
+// 用数组记录实际写入。重试是否产生第二条记录，取决于日历如何处理编号。
+export function recover(denied,missed,retry) {
   if (denied) return []
-  if (!before) entries.add(7)
-  if (retry===1) entries.add(8)
-  else if (retry===2 || !entries.has(7)) entries.add(7)
-  return [...entries]
+  const entries=missed?[]:[7]
+  if (retry===0 && entries.includes(7)) return entries
+  const id=retry===1?8:7
+  const deduplicate=retry!==3
+  if (!deduplicate || !entries.includes(id)) entries.push(id)
+  return entries
 }
 export default function agent({report=0,denied=0,before=0,retry=-1}={}) {
   const missed=before===1
   const entries=recover(denied,missed,Math.max(0,retry)), n=entries.length
-  const proof='模拟日历为每个委托保存操作编号、参数与结果。相同编号再次到达只返回已有结果。断线时先核对外部记录，未写入才用原编号补发。若换成新编号，第一次已成功时就会出现两条。'
+  const proof='模拟日历默认按委托编号去重。它把编号、参数、结果和提醒放在同一次事务里保存。相同编号和参数再次到达时返回已有结果。关闭去重后，即使两次都写 #7，日历也会新增两条。这里只模拟串行请求。'
   return [
     [f('收到委托','去杭州那天要是下雨，早上九点提醒我带伞','助手会回答天气问题了。这一次，你希望它真的办成一件事。',request(),
       '先用模拟车票、预报和日历走一遍。日期还没确认，先别写提醒。','这里按出发前查到的预报决定是否设置一次提醒，使用当地时间。全部数据都是教学样例，没有连接外部服务。',{
@@ -157,14 +158,14 @@ export default function agent({report=0,denied=0,before=0,retry=-1}={}) {
       note:note('重启要尊重原决定', '重启后先读取保存的授权结果。用户已拒绝，系统就没有可以恢复的日历操作。', '重启时的检查',
         [['状态','已结束'],['待办','0 条'],['允许重试','否']], '要改变结果，需要新的委托和授权。恢复机制只能接着做原先获准的事。')})]:
       [f('重启助手','再试一次，会不会提醒两遍？','试着恢复这次委托。留意使用的编号，再看手机上到底出现了几条提醒。',replay(entries,missed,retry),
-        retry<0?'选一种恢复方式。直接继续会先核对 #7，只有没找到才用原编号补发。':n===2?'日历把 #8 当成了另一件事。换回原编号试试。':retry===1?'这次碰巧没有重复。回到上步，改成丢回执再试试。':'恢复后只有一条 #7。最后还要对照原委托核对内容。',proof,
-        {trace:[['恢复方式','日历中的编号'],...['先查再补','换编号','沿用编号'].map((s,i)=>[s,recover(false,missed,i).map(n=>'#'+n).join('、')])],choice:{...choose('retry','恢复方式','先查再补','换成 #8','沿用 #7'),pending:retry<0},step:retry===1?2:3,
-      note:retry<0?note('先想想再决定','日历根据编号识别同一次委托。助手重启后只找到了本地意图，没有拿到回执。','操作记录',[['原编号','#7'],['目标','09:00 带伞'],['本地状态','等待核对']],'试试换一个编号再发，接着试试沿用原编号。对照手机上留下的提醒。'):note('用原编号核对', '在这个模拟日历中，重复提交同一编号只会返回原结果。换成新编号，日历会把它当作另一件事。', '重试后的日历',
-        [['首次到达',missed?'否':'是'],['现有编号',entries.join('、')],['提醒数',n+' 条']], n===2?'两条提醒都是真的。改用原编号，看看能否只留下一条。':retry===1?'这次原请求没有到达。把断线时机改成丢失回执，再试一次。':'重复操作仍只产生一次效果，这种性质叫幂等性。')})],
+        retry<0?'选一种恢复方式。直接继续会先核对 #7，只有没找到才用原编号补发。':n===2?(retry===3?'两条都叫 #7。日历没有去重，编号相同也会写两次。':'日历把 #8 当成了另一件事。换回原编号试试。'):retry===1||retry===3?'这次碰巧没有重复。回到上步，改成丢回执再试试。':'恢复后只有一条 #7。最后还要对照原委托核对内容。',proof,
+        {trace:[['恢复方式','日历中的编号'],...['先查再补','换编号','同号去重','同号不去重'].map((s,i)=>[s,recover(false,missed,i).map(n=>'#'+n).join('、')])],choice:{...choose('retry','恢复方式','先查再补','换成 #8','沿用 #7','同号不去重'),pending:retry<0},step:retry===1?2:3,
+      note:retry<0?note('先想想再决定','助手重启后发现 #7 没有回执。前三种方式里日历按编号去重，最后一种把去重关掉。','操作记录',[['原编号','#7'],['目标','09:00 带伞'],['本地状态','等待核对']],'试试换一个编号再发，接着试试沿用原编号。对照手机上留下的提醒。'):note('同一个编号能防重复吗', retry===3?'关闭日历的去重功能。每收到一次请求，它都增加一条提醒，即使两次提交的编号相同。':'日历在写入提醒时一并保存编号和结果。相同编号和参数再次到达，就返回第一次的结果。', retry===3?'日历不去重':'日历按编号去重',
+        [['首次到达',missed?'否':'是'],['现有编号',entries.join('、')],['提醒数',n+' 条']], n===2?(retry===3?'两条记录都叫 #7。要实现幂等，服务端也得识别重复操作。':'两条提醒都是真的。改用原编号，看看能否只留下一条。'):retry===1||retry===3?'这次原请求没有到达。把断线时机改成丢失回执，再试一次。':'重复操作仍只产生一次效果，这种性质叫幂等性。')})],
     [f(!denied&&retry<0?'先查再补，查看手机':'查看出发日的手机',n===1?'出发那天早上九点，手机只响了一次':n?'手机响了两次，哪里多写了一条？':'出发那天，手机没有响','对照车票、19 日预报和授权记录，再看模拟日历最终留下的结果。',finish(entries),
       n===1?'杭州、周三、九点、带伞、仅一条。最初的委托完成了。':n?'验收失败。回到上一步，先查 #7 再决定是否补发。':'预报有雨，但用户拒绝写入。助手应明确告知「没有设置提醒」。',
       '验收要查实际外部状态，不能只听助手说完成。模拟日历回读到 '+n+' 条，编号为 '+(entries.join('、')||'无')+'。'+(denied?'拒绝后保持零条。':'用户只授权了一次提醒。'),{step:5,actTitle:n===1?null:n?'手机响了两次，哪里多写了一条？':'出发那天，手机没有响',
       note:note('用日历结果验收', '回到最初的委托。读出日历里的实际记录，和授权允许的条数比一比。', '最后一次核对',
-        [['允许写入',denied?'0 条':'1 条'],['实际记录',n+' 条'],['核对结果',denied?'已遵守拒绝':n===1?'完成':'重复写入']], denied?'用户拒绝了写入，助手应明确告知没有设置提醒。':n===1?'核对日期、时间和内容后，才可以向用户报告提醒已设置。':'额外的一条记录来自换号重试。回去比较两次发送用的编号。')})]
+        [['允许写入',denied?'0 条':'1 条'],['实际记录',n+' 条'],['核对结果',denied?'已遵守拒绝':n===1?'完成':'重复写入']], denied?'用户拒绝了写入，助手应明确告知没有设置提醒。':n===1?'核对日期、时间和内容后，才可以向用户报告提醒已设置。':retry===3?'两次都发了 #7。日历没做去重，因此同一委托写了两次。':'额外的一条记录来自换号重试。回去比较两次发送用的编号。')})]
   ]
 }

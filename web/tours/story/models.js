@@ -2,7 +2,7 @@ import {frame as f, choose, note} from './frames.js'
 import {attend} from '../calculations.js'
 import {pct,fix,softmax} from '../course/ink.js'
 import {ink,gray,blue,sea,amber,white,orange,ceramic,glass,part,tap,local,oval,
-  key,deck,robot,weather,parasol,cable,shadow,slab,box,dot,path,ln,label,times,many} from './art.js'
+  key,deck,robot,weather,parasol,cable,down,shadow,slab,box,dot,path,ln,label,times,many} from './art.js'
 
 // 同一扇窗。切片直接取自原画的四个区域，时间和杯子始终在同一个位置。
 function landscape(wet,cup) {
@@ -63,7 +63,7 @@ function inspect(cup) {
   return photo(26,26,1.1,true,cup,true)+
     part('lens',dot(x,y,48,'#ffffff18',white,6)+dot(x,y,51,'none',blue,3)+
     ln(x+36,y+36,x+66,y+66,ink,10))+
-    cable(x+56,y,392,125,sea)+
+    cable(x+56,y,398,78,sea)+
     key(514,78,cup?'右下 · 杯壁':'左上 · 窗外',215,52,sea,white)+
     label(517,161,cup?'可能只是冷饮':'窗外有雨迹',ink,232,25)+
     label(517,208,'雨信号　'+(cup?0:1),sea,226,23)+
@@ -84,8 +84,8 @@ export function readClues(cup,time) {
 }
 function focus(cup,time,m) {
   return photo(21,52,.96,true,cup)+key(498,33,time?'几点出发？':'出门带什么？',263,44,blue,white,22)+
-    many([[120,97],[146,214],[268,188]],([x,y],i)=>{
-      const p=m.weights[i],c=p>.5?sea:blue,y2=101+i*62
+    many([[0,128,101],[2,274,188],[1,141,235]],([i,x,y],row)=>{
+      const p=m.weights[i],c=p>.5?sea:blue,y2=101+row*67
       return dot(x,y,6,c,white,2)+cable(x+7,y,356,y2,c,2+p*8)+key(412,y2,labels[i],89,43)+
         box(472,y2-10,88,20,'#cfdef2',6)+part('focus'+i,box(472,y2-10,p*88,20,c,6))+
         label(609,y2,pct(p),c,85,20)
@@ -96,24 +96,35 @@ function process(cup,m,time) {
   return deck(sea)+photo(35,79,.57,true,cup)+
     many([['读回',m.output[k]],['加回问题',m.residual[k]],['加工后',m.features[k]]],([name,v],i)=>{
       const y=61+66*i
-      return (i===0?cable(209,132,247,y,blue):path('M416 '+(y-40)+'v13m-5 -5l5 5l5 -5',sea,3))+label(304,y,name,gray,101,19)+
+      return (i===0?cable(209,132,247,y,blue):down(416,y-38,416,y-26,sea,2))+label(304,y,name,gray,101,19)+
         key(416,y,fix(v),101,45,v>0?sea:ceramic,v>0?white:ink,22)
-    })+cable(476,190,524,145)+
+    })+cable(474,193,503,115)+
     (m.answer==='记得带伞'?parasol(568,115,.87):key(569,115,time?'14:20':'?',115,59,blue,white,28))+
-    label(563,192,m.answer,sea,151,22)
+    label(563,185,m.answer,sea,151,22)
 }
 const days=['杭州出发','游西湖','去灵隐','看展','登山','访古镇','杭州返程']
-function locate(day) {
-  const ranks=days.map((s,i)=>({i,score:Number(s.includes('杭州'))+Number(s.includes(day?'返程':'出发'))*2}))
+export function selectDays(mode) {
+  const target=mode===1?'出发':'返程'
+  // 第三组只改变索引，细读时用的七页原文不变。同分按日期排序。
+  const ranks=days.map((page,i)=>{
+    const indexed=mode===2 && i===6?'':page
+    return {i,score:Number(indexed.includes('杭州'))+2*Number(indexed.includes(target))}
+  })
   const top=ranks.slice().sort((a,b)=>b.score-a.score).slice(0,2).map(r=>r.i)
+  const hit=top.find(i=>days[i].includes(target))
+  const answer=hit===undefined?'缺少返程依据':hit===6?'第 7 天　18:10 返回':'第 1 天　14:20 出发'
+  return {target,ranks,top,hit,answer}
+}
+function locate({ranks,top,hit,answer}) {
+  const left=Math.min(...top)
   return many(days,(s,i)=>{
-    const x=54+i*92,hot=top.includes(i),won=i===top[0],c=won?sea:hot?blue:gray
+    const x=54+i*92,hot=top.includes(i),won=i===hit,c=won?sea:hot?blue:gray
     const page=slab(x-43,28,86,131,ceramic,9,5)+box(x-43,28,86,37,c,7)+
       ln(x-23,20,x-23,36,ink,5)+ln(x+23,20,x+23,36,ink,5)+label(x,49,'第'+(i+1)+'天',white,78,18)+
       label(x,95,s,c,81,18)+label(x,134,ranks[i].score+' 分',c,74,20)+
-      (hot?cable(x,172,won?251:417,217,c,won?5:3):'')
-    return hot?tap(i===6?0:1,page):page
-  })+key(330,241,day?'第 7 天　18:10 返回':'第 1 天　14:20 出发',311,49,sea,white,23)
+      (hot?down(x,171,i===left?231:429,209,c,won?5:3):'')
+    return i===6||i===0?tap(i===6?0:1,page):page
+  })+key(330,241,answer,311,49,hit===undefined?amber:sea,white,23)
 }
 
 export default function models({cup=0,query=0,day=0}={}) {
@@ -121,6 +132,8 @@ export default function models({cup=0,query=0,day=0}={}) {
   const detail='用两维教学向量演算。Q = ['+m.query+']。和 K 点积除以 √2 后得到匹配分。softmax 把分数转成份额，再按份额混合 V，读回 ['+m.output.map(fix).join('，')+']。'
   const trace=[['线索','键 K','匹配分','份额','值 V'],...labels.map((s,i)=>
     [s,'['+m.keys[i]+']',fix(m.scores[i]),pct(m.weights[i]),'['+m.values[i]+']'])]
+  const route=selectDays(day)
+  const {target,top,hit,answer}=route
   const contextual='模型回答「'+m.answer+'」后，再问「哪天回？」'
   return [
     [f('试一张晴天照片','一张雨天照片，怎么变成一句「记得带伞」？','先传一张晴天照，问「出门带什么？」它建议带墨镜。',unchanged(false),
@@ -159,10 +172,14 @@ export default function models({cup=0,query=0,day=0}={}) {
       '旧位置的键和值可以接着读。即使算得再快，也没法从车票时间推断哪天回。','这里把上轮的整段文字折叠成两组。固定模型、旧输入与位置，保存各层已处理位置的 K、V。追问时只为新增词算新的 K、V。',{
       note:note('追问时复用旧结果', '只追加「哪天回」时，前文各位置看不到后来的字，已经算好的键和值可以留着。', '图中每格代表一组输入',
         [['可复用','6 格'],['新输入','3 格'],['能读取','9 格']], '这份记录叫 KV 缓存。它能省掉重复计算。要回答返程日期，还得补充行程。')})],
-    [f('补上七天行程','七天行程里，先翻哪两页？','含「杭州」加一分，含目标词再加两分。只翻开分数最高的两页。',locate(!day),
-      '问'+(day?'出发':'返程')+'就先读第 '+(day?1:7)+' 天。行程齐了，下一步要让模型学会读大量这样的资料。',
-      '粗筛演示给「杭州」1 分，给目标词 2 分。只保留得分最高的两页，再细读原文。真实 DSA 用学到的索引器筛选位置，漏选的证据无法靠后面的注意力取回。',{choice:choose('day','查哪项行程','返程时间','出发时间'),
-      note:note('先缩小查找范围', '长行程可以先粗查，再细读。含杭州加 1 分，含目标词再加 2 分，只把前两页候选送去细读。', day?'寻找出发时间':'寻找返程时间',
-        [['粗查','7 天'],['细读','2 天'],['找到',day?'第 1 天 14:20':'第 7 天 18:10']], '稀疏注意力也会筛位置。若第一轮漏掉正确那页，后面的计算再细也找不回它。')})]
+    [f('补上七天行程','七天行程里，先翻哪两页？',day===2?'仍然查返程。第 7 天的索引丢了，原文还在。看它能不能进入前两名。':
+      '索引里有「杭州」加一分，有「'+target+'」再加两分。只翻开得分最高的两页。',locate(route),
+      hit===undefined?'第 7 天落选。即使细读完全正确，也只能说证据不足。':'从两页原文中读到「'+answer+'」。试试让索引漏掉返程页。',
+      '粗筛用关键词模拟稀疏注意力的索引器。同分优先选较早的页。只有入选页面的原文进入细读，才能取出具体时刻。真实 DSA 用学习到的分数选取位置，每次查询都要重新筛选。',{
+      choice:choose('day','查哪项行程','返程时间','出发时间','漏掉返程页'),
+      trace:[['页码','索引得分','进入细读','原文时刻'],...route.ranks.map(({i,score})=>[i+1,score,top.includes(i)?'是':'否',i===0?'14:20':i===6?'18:10':'—'])],
+      note:note('先粗选，再细读','稀疏注意力先选位置，再对入选的值做加权。这里用关键词打分，模拟索引器筛出两页。', '寻找'+target+'时间',
+        [['粗查','7 天'],['入选',top.map(i=>'第 '+(i+1)+' 天').join('、')],['细读',answer]],
+        hit===undefined?'第 7 天的分数降到 0。其余同分时按日期选，第 2 天入围。细读阶段看不到返程时间。':'索引只负责筛页。时间来自入选页的原文。试试让第 7 天索引丢失，观察两步之间的依赖。')})]
   ]
 }

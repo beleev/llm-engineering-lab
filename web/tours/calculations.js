@@ -1,8 +1,15 @@
 // 教学样本与计算分离，数字随操作重算。容量只计 K/V，不含模型权重和运行时开销。
 export const positions = (prompt, count, cached) =>
   Array.from({length:count}, (_, j) => cached && j ? 1 : prompt+j)
+export const kvHeads = [32,8,1]
 export const kvBytes = (tokens, heads, layers=32, width=128, bytes=2) =>
   tokens * layers * 2 * heads * width * bytes
+
+// 同一提示下两份完整回答的概率，与冻结参考模型比较。
+export function dpoPair(a,b,refA,refB,beta=1) {
+  const margin=Math.log(a/refA)-Math.log(b/refB)
+  return {a,b,margin,loss:Math.log1p(Math.exp(-beta*margin))}
+}
 
 export function allocate(lengths, block, capacity, reserved) {
   const rows = []

@@ -1,5 +1,6 @@
 import { lesson as Lsn, exp as E, N, M, S, P, A, U, B, L,
   C, W, V, H, R, colors, tints, ln, arrow, times, many, sum, pct, fix, softmax, label, title, foot, tag, wire, strip, rows, bars, columns, routes } from './ink.js'
+import { kvBytes, kvHeads } from '../calculations.js'
 import { book,inferArt } from './covers.js'
 
 function paged(i) {
@@ -68,10 +69,11 @@ const lessons={
     '整块哈希要包含父块标识、模型版本、适配器与可信隔离域。Radix 树可以按公共前缀切边，回收时从零引用的叶子开始。')),
   'infer-kv-footprint':Lsn('KV 的体积',E('一本长对话，占了多少显存？','MHA|GQA|MQA|MLA',
     '固定 32 层、每个数存 2 字节。拖动长度，对照几种方案。',(i,length=4096)=>{
-      const dims=[8192,2048,256,576],v=dims.map(n=>n*32*length*2/2**20)
+      const dims=[...kvHeads.map(h=>2*h*128),512+64]
+      const v=[...kvHeads.map(h=>kvBytes(length,h)),dims[3]*32*length*2].map(bytes=>bytes/2**20)
       return [bars('每条序列缓存的 MiB',['MHA','GQA','MQA','MLA'].map((s,j)=>[s,v[j],v[j],i===j?1:0]),v[0],'当前每层每格保存 '+dims[i]+' 个数'),
         i===3?'这里的 MLA 留下 512 维潜向量和 64 维位置键，无需显式存每头的 K 和 V。':'每组缓存一份 K、V。分组数越少，读写历史的字节数越少。',
-        (i===3?'512 + 64':('2 × '+[32,8,1][i]+' 个 KV 头 × 128 维'))+' = '+dims[i]+' 个数。乘 32 层、'+length+' 格、2 字节 = '+v[i]+' MiB。']
+        (i===3?'512 + 64':('2 × '+kvHeads[i]+' 个 KV 头 × 128 维'))+' = '+dims[i]+' 个数。乘 32 层、'+length+' 格、2 字节 = '+v[i]+' MiB。']
     },'这里固定其他维度做量级比较，实际模型的层数、头宽与压缩率不同。',
     {name:'上下文长度',min:1024,max:32768,step:1024,value:4096,format:n=>n+' 词元',link:'算 KV 容量'})),
   'infer-attention-sinks':Lsn('缓存淘汰',E('缓存只有五格，最早的一格要留吗？','刚好填满|滑走开头|固定句首|保留热点',

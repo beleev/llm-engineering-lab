@@ -6,8 +6,12 @@ import { atlas } from '../tours/story/atlas.js'
 import { sequence } from '../tours/story/frames.js'
 import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data/tourReading.js'
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
-import { readClues } from '../tours/story/models.js'
-import { combine,restore,memorySizes } from '../tours/story/train.js'
+import { kvBytes,kvHeads } from '../tours/calculations.js'
+import { adamStep,probeScore,windowRun } from '../tours/story/basic.js'
+import { maxIndex } from '../tours/basic/figures.js'
+import { rate,vocab } from '../tours/basic/model.js'
+import { selectDays,readClues } from '../tours/story/models.js'
+import { combine,gatherCost,restore,memorySizes } from '../tours/story/train.js'
 import { preference } from '../tours/story/finetune.js'
 import { recover } from '../tours/story/agent.js'
 
@@ -62,6 +66,9 @@ for (const [i,tour] of tours.entries()) {
       assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
       assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
       assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
+      for (const [lab,step] of Object.entries(f.labSteps??{})) {
+        assert(f.labs.includes(lab) && tech.some(p=>p.scene.id===lab && p.step===step), key+' 无效深入入口 '+lab)
+      }
       const scene=f.labs[0],step=f.step??1
       checkReading({ ...f, chapter:tour.scenes.find(s => s.id === scene).chapter })
       assert(tour.course ? tech.some(p=>p.scene.id===scene && p.step===step) : guide[scene].some(p=>p.id===step),key+' 无效入口')
@@ -108,14 +115,36 @@ assert.equal(branches,20)
 const basic=(await import('../tours/story/basic.js')).default
 assert.match(basic().flat().at(-1).title,/hell，.*o/)
 assert.match(basic({training:1}).flat().at(-1).result,/hlllo/)
+// 对照可见窗口、有限差分求导，以及梯度变号时 Adam 的实际位移。
+const windows=[4,3,2].map(windowRun)
+assert.deepEqual(windows.map(f=>vocab[maxIndex(f.probs[3])]),['s','h','s'])
+for (const [n,f] of windows.entries()) {
+  assert(f.attn[3].slice(0,n).every(p=>p===0))
+  assert(Math.abs(f.attn[3].reduce((a,b)=>a+b,0)-1)<1e-12)
+}
+for (const shift of [-.5,0,.5]) {
+  const h=1e-5, slope=(probeScore(shift+h).loss-probeScore(shift-h).loss)/(2*h)
+  assert(Math.abs(probeScore(shift).grad-slope)<1e-9)
+}
+const fourth=adamStep(4)
+assert(fourth.gradient<0 && fourth.m>0 && fourth.end<fourth.start)
+assert(Math.abs(fourth.end-fourth.start+rate*fourth.m/(fourth.rms+1e-8))<1e-12)
 assert.equal(readClues(false,false).answer,'记得带伞')
 assert.equal(readClues(true,false).answer,'看不出下雨')
 assert.equal(readClues(true,true).answer,'14:20 出发')
+assert.deepEqual([0,1,2].map(i=>selectDays(i).hit),[6,0,undefined])
+assert.deepEqual(selectDays(2).top,[0,1])
+assert(!selectDays(2).answer.includes('18:10'))
+assert.deepEqual([0,1,2].map(i=>gatherCost(i).received),[300,0,300])
+assert.deepEqual([0,1,2].map(i=>gatherCost(i).total),[300,300,600])
 assert.deepEqual([0,1,2,3].map(n=>memorySizes(n).reduce((x,y)=>x+y,0)),[112,49,38.5,28])
 assert.equal(combine(false),2)
 assert.equal(combine(true),2.5)
 assert.deepEqual(restore(4),{saved:8,lost:3,cost:5})
-assert(preference(true).a<.4 && preference(true).loss<preference(false).loss)
+assert(preference(0).a<.4 && preference(0).loss<preference(1).loss)
+assert.equal(preference(2).margin,0)
+assert.equal(preference(2).loss,Math.log(2))
+assert.deepEqual(kvHeads.map(h=>kvBytes(4096,h)/2**20),[2048,512,64])
 assert.equal(admission(16).slots.filter(s=>!s.filled).length,18)
 assert.deepEqual(replay(16),[1,1,5,4])
 for(const size of [4,8]) {
@@ -143,7 +172,8 @@ assert.equal(schedule(4).gap,4)
 for(const before of [0,1]) {
   assert.deepEqual(recover(false,before,0),[7])
   assert.deepEqual(recover(false,before,2),[7])
-  assert.deepEqual(recover(true,before,1),[])
+  assert.deepEqual(recover(false,before,3),before?[7]:[7,7])
+  for (const retry of [0,1,2,3]) assert.deepEqual(recover(true,before,retry),[])
 }
 assert.deepEqual(recover(false,false,1),[7,8])
 assert.deepEqual(recover(false,true,1),[8])
