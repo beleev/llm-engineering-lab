@@ -59,6 +59,53 @@ def check_slider(page, name):
     assert page.url.endswith('#' + name)
 
 
+def check_space(page, file):
+    """相机可单独旋转，前后两步复用同一画布，禁用 WebGL 仍能做对照。"""
+    page.context.set_offline(True)
+    page.set_viewport_size({'width': 850, 'height': 716})
+    page.goto(file.as_uri() + '#overview/8')
+    screen = page.locator('#sketch')
+    canvas = page.locator('canvas.spatial')
+    expect(canvas).to_be_visible()
+    tip = screen.locator('[data-follow="keyEnd"]')
+    start = tip.get_attribute('transform')
+    origin = canvas.screenshot()
+    rect = screen.bounding_box()
+    x, y = rect['x'] + rect['width'] / 3, rect['y'] + rect['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + 94, y + 28, steps=6)
+    page.mouse.up()
+    assert tip.get_attribute('transform') != start
+    assert canvas.screenshot() != origin
+    expect(screen).to_contain_text('−0.020')
+    screen.dblclick()
+    expect(tip).to_have_attribute('transform', start)
+    screen.blur()
+    assert canvas.screenshot() == origin
+    page.evaluate("window.originalCanvas = document.querySelector('canvas.spatial')")
+    page.locator('#next').click()
+    assert page.evaluate("window.originalCanvas === document.querySelector('canvas.spatial')")
+    page.locator('#prev').click()
+    expect(tip).to_have_attribute('transform', start)
+    assert canvas.screenshot() == origin
+    # 在独立的标签页模拟显卡不可用。
+    fallback = page.context.new_page()
+    fallback.add_init_script("""const get = HTMLCanvasElement.prototype.getContext
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+          return type === 'webgl2' ? null : get.call(this, type, ...args)
+        }""")
+    fallback.goto(file.as_uri() + '#overview/14')
+    expect(fallback.locator('canvas.spatial')).to_be_hidden()
+    fallback.get_by_role('button', name='只换 K').click()
+    expect(fallback.locator('#sketch')).to_contain_text('18.8%')
+    fallback.get_by_role('button', name='只清空 V').click()
+    expect(fallback.locator('#sketch')).to_contain_text('0.317')
+    fallback.close()
+    page.goto('about:blank')
+    print('PASS WebGL 旋转、复位、画布复用、前后步与无 WebGL 降级', flush=True)
+
+
 def check_offline(page, file):
     page.context.set_offline(True)
     for width, height in [(1366, 810), (330, 645), (670, 580), (1008, 580)]:
@@ -263,11 +310,13 @@ def check_chapters(page, base):
 def run(args):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=args.channel)
-        page = browser.new_page()
+        context = browser.new_context()
+        page = context.new_page()
         errors = []
-        page.on('pageerror', lambda exc: errors.append(str(exc)))
+        context.on('weberror', lambda exc: errors.append(str(exc.error)))
         page.set_default_timeout(5000)
         page.emulate_media(reduced_motion='reduce')
+        check_space(page, args.dist.resolve() / 'tours/basic.html')
         check_offline(page, args.dist.resolve() / 'tours/basic.html')
         check_chapters(page, args.base.rstrip('/') + '/')
         assert not errors, errors

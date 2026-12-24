@@ -81,6 +81,7 @@ export function createBook(sequence,go,openLab,session){
     select(row,col,e.detail===0)
   })
   sketch.addEventListener('keydown',e=>{
+    if ($('guide').dataset.mode==='story') return
     const {matrix}=current.page
     if(!matrix)return
     const delta={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key]

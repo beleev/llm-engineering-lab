@@ -55,14 +55,20 @@ export function normBackward(dy,{x,g,rms}) {
   return {dg,plain,dx:map(plain,(v,i,j)=>v-x[i][j]*correction[i])}
 }
 
-// 一个块的输入、输出形状相同，可以把上一块的结果直接送给下一块。
-export function blockForward(w,x,causal=true,windowSize=Infinity) {
-  const first=normalize(x,w.norm1)
-  const [q,k,v]=[w.wq,w.wk,w.wv].map(weight=>times(first.out,weight))
+// 单独暴露 Q、K、V 的汇合点，便于只替换一行 K 或 V 做对照。
+export function attention(q,k,v,causal=true,windowSize=Infinity) {
   const scores=map(times(q,transpose(k)),s=>s/Math.sqrt(width))
   const masked=map(scores,(s,i,j)=>causal && (j>i || i-j>=windowSize) ? -Infinity : s)
   const attn=masked.map(softmax)
   const ctx=times(attn,v)
+  return {scores,masked,attn,ctx}
+}
+
+// 一个块的输入、输出形状相同，可以把上一块的结果直接送给下一块。
+export function blockForward(w,x,causal=true,windowSize=Infinity) {
+  const first=normalize(x,w.norm1)
+  const [q,k,v]=[w.wq,w.wk,w.wv].map(weight=>times(first.out,weight))
+  const {scores,masked,attn,ctx}=attention(q,k,v,causal,windowSize)
   const projected=times(ctx,w.wo)
   const h=add(x,projected)
   const second=normalize(h,w.norm2)

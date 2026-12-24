@@ -30,6 +30,8 @@ export function renderTour(episode) {
       resolveDir: root,
     },
     bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8',
+    // Three.js 连同许可嵌入第一阶段的离线 HTML，其他阶段不加载渲染器。
+    ...(basic && { minify:true, banner:{js:'/*! '+readFileSync(new URL('../node_modules/three/LICENSE',import.meta.url),'utf8')+' */'} }),
   })
   const template = course ? 'course/index.html' : basic ? 'basic/index.html' : 'player.html'
   const styles = basic || course ? ['basic/player.css', 'basic/guide.css'] : ['player.css', 'example.css']

@@ -55,7 +55,7 @@ function illustrate(svg, picture, motion) {
 }
 
 // 总览和技术实验共用画布与地址栏。只有主动打开实验才切换路线。
-export function play({tour, plan, story, steps, render, openDataLab}) {
+export function play({tour, plan, story, steps, render, openDataLab, space}) {
   const frame = window.frameElement
   const hosted = frame?.hasAttribute('data-loop')
   const inline = frame?.hasAttribute('data-inline')
@@ -151,7 +151,11 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     sketch.setAttribute('viewBox','0 0 660 290')
     sketch.setAttribute('role','img')
     sketch.setAttribute('aria-label',f.title+' '+f.result)
-    illustrate(sketch, f.picture, motion)
+    if (f.world) space.show(f.world, motion)
+    else {
+      space?.hide()
+      illustrate(sketch, f.picture, motion)
+    }
     controls.replaceChildren()
     if (f.choice) {
       const {key, label, items} = f.choice
@@ -187,6 +191,7 @@ export function play({tour, plan, story, steps, render, openDataLab}) {
     at = index
     const branch = plan.branches[state.branch]
     if (branch && !branch[1].includes(scene.id)) delete state.branch
+    space?.hide()
     guide.dataset.mode = 'lab'
     delete guide.dataset.act
     $('#calc').textContent = tour.course ? '原理与自测' : '看计算'

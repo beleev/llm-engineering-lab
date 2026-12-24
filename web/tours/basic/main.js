@@ -1,3 +1,4 @@
+import { createSpace } from './space.js'
 import { play } from '../story/player.js'
 import { startMatrix, tensorTable } from './tensors.js'
 import { diagram, location as positionInfo } from './map.js'
@@ -178,5 +179,5 @@ export function start(tour,sources,plan,story) {
   const lab=setupLab(tour,sources,session,(id,n)=>route.jump(id,n))
   const render=createBook(steps,index=>route.goLab(index),lab,session)
   render(0)
-  route=play({tour,plan,story,steps,render,openDataLab:()=>lab('data',4)})
+  route=play({tour,plan,story,steps,render,space:createSpace($('#sketch')),openDataLab:()=>lab('data',4)})
 }

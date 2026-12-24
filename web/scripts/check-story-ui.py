@@ -82,6 +82,10 @@ WALK = """() => {
     acts.add($('#guide').dataset.act)
     layout()
     check(!$('#sketch').getAnimations({subtree:true}).length, '减少动态效果时应直接显示静态结果')
+    const calc = $('#calc')
+    const right = $('.finding').getBoundingClientRect().right-calc.getBoundingClientRect().right
+    check(right+parseFloat(getComputedStyle(calc).paddingRight)>=16,'深入原理贴近外框')
+    check(parseFloat(getComputedStyle(calc).paddingLeft)>=10,'深入原理贴近分隔线')
     const options = all('#control button')
     for (const button of options) {
       const r=button.getBoundingClientRect()
@@ -201,42 +205,57 @@ def check_basic_layout(page, base):
     expect(note).to_have_attribute('data-step', '2')
     expect(frame).to_be_in_viewport(ratio=.95)
     page.set_viewport_size({'width':1280,'height':800})
-    for step in range(2, 19):
+    for step in range(2, 27):
         if step > 2:
             inline.locator('#next').click()
         expect(note).to_have_attribute('data-step', str(step))
         expect(note.locator('figure')).to_be_visible()
         assert reader.locator('.reader-body').evaluate(
             'e => e.scrollHeight <= e.clientHeight+1 && e.scrollWidth <= e.clientWidth+1'), step
-        if step == 4:
+        if step == 6:
             toggle.click()
             expect(current).to_be_in_viewport()
-            expect(note).to_have_attribute('data-step', '4')
+            expect(note).to_have_attribute('data-step', '6')
             check_alignment()
             toggle.click()
-            expect(inline.locator('#counter')).to_have_text('第 4 / 18 步')
+            expect(inline.locator('#counter')).to_have_text('第 6 / 26 步')
             expect(note).to_contain_text('查询 Q')
-        if step == 5:
+        if step == 7:
+            for label, value in [('查询 Q','−1.161'), ('键 K','1.04'), ('值 V','0.78')]:
+                inline.get_by_role('button', name=label, exact=True).click()
+                expect(note.locator('figure')).to_contain_text(value)
+            inline.get_by_role('button', name='查询 Q').click()
+        if step == 8:
+            expect(inline.locator('#sketch')).to_contain_text('92.2°')
+            inline.get_by_role('button', name='l₄', exact=True).click()
+            expect(inline.locator('#sketch')).to_contain_text('143.2°')
+        if step == 11:
             expect(note).to_contain_text('35.4%')
             inline.get_by_role('button', name='最近 3 格').click()
             expect(note).to_contain_text('50.2%')
             inline.get_by_role('button', name='全部 4 格').click()
-        if step == 6:
+        if step == 12:
             inline.get_by_role('button', name='第 2 列').click()
             expect(note).to_contain_text('−0.088')
-        if step == 7:
-            expect(note).to_contain_text('−0.239')
-        if step == 10:
-            expect(note).to_contain_text('−0.214')
         if step == 14:
+            inline.get_by_role('button', name='只换 K').click()
+            expect(note.locator('figure')).to_contain_text('18.8%')
+            inline.get_by_role('button', name='只清空 V').click()
+            expect(note.locator('figure')).to_contain_text('35.4%')
+            expect(note.locator('figure')).to_contain_text('0.317')
+        if step == 15:
+            expect(note).to_contain_text('−0.239')
+        if step == 18:
+            expect(note).to_contain_text('−0.214')
+        if step == 22:
             inline.get_by_role('button', name='5 次', exact=True).click()
             expect(note).to_contain_text('第 5 次练习')
     expect(note).to_contain_text('hlllo')
     page.get_by_role('radio', name='连续阅读').check()
-    expect(note).to_have_count(18)
+    expect(note).to_have_count(26)
     expect(note.last).to_be_in_viewport()
     note.nth(3).evaluate('el => el.parentElement.scrollTop = el.offsetTop')
-    expect(inline.locator('#counter')).to_have_text('第 4 / 18 步')
+    expect(inline.locator('#counter')).to_have_text('第 4 / 26 步')
     page.get_by_role('radio', name='本步讲解').check()
     expect(note).to_have_attribute('data-step', '4')
     page.locator('.training-bar a').click()
@@ -244,7 +263,7 @@ def check_basic_layout(page, base):
     page.locator('.tour-bar button').click()
     expect(note).to_have_attribute('data-step', '4')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、18 步讲解、算例联动与三种阅读方式', flush=True)
+    print('PASS 1.0 上下对齐、侧栏收放与记忆、分栏比例、26 步讲解、算例联动与三种阅读方式', flush=True)
 
 
 def check_stage_notes(page, base):
@@ -294,7 +313,7 @@ def check_reading(page, base):
     reader = page.locator('.training-tour .tour-reader')
     active = reader.locator('section[aria-current]')
     inline = page.frame_locator('iframe[data-inline]')
-    for stage, count, acts in zip(STAGES, (18, 9, 14, 9, 13, 11), (6, 7, 8, 7, 8, 8)):
+    for stage, count, acts in zip(STAGES, (26, 9, 14, 9, 13, 11), (6, 7, 8, 7, 8, 8)):
         page.goto('about:blank')
         page.goto(base + stage)
         expect(page.locator('.page-title + .chapter-intro')).to_have_count(1)
@@ -375,7 +394,7 @@ def check_reading(page, base):
     page.locator('.tour-bar button').click()
     expect(active).to_have_attribute('data-act', '5')
     page.set_viewport_size({'width':1380,'height':860})
-    print('PASS 44 幕、74 步正文双向定位、代码、原文链接、同步开关、展开与手机布局', flush=True)
+    print('PASS 44 幕、82 步正文双向定位、代码、原文链接、同步开关、展开与手机布局', flush=True)
 
 
 def check_actions(page, base):
@@ -467,7 +486,7 @@ def run(args):
                 page.goto((args.dist / 'tours' / (stage+'.html')).resolve().as_uri())
                 results.append(page.evaluate(WALK))
             acts, branches, steps = map(sum, zip(*results))
-            assert (acts, branches, steps) == (44, 20, 74), results
+            assert (acts, branches, steps) == (44, 20, 82), results
             print(width, 'px', acts, '幕', steps, '步', branches, '支线', flush=True)
         assert not errors, errors
         page.context.set_offline(False)

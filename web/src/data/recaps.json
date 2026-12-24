@@ -35,47 +35,103 @@
       "step": 3,
       "order": 3,
       "point": 2,
-      "title": "同一行字母表，两种位置"
+      "title": "两次读同一个向量"
     },
     {
       "scene": "overview",
       "step": 4,
       "order": 4,
-      "point": 4,
-      "title": "三张表各有分工"
+      "point": 2,
+      "title": "同一行字母表，两种位置"
     },
     {
       "scene": "overview",
       "step": 5,
       "order": 5,
-      "point": 4,
-      "title": "同一个分数，份额会变"
+      "point": 2,
+      "title": "用一把尺子量三个数"
     },
     {
       "scene": "overview",
       "step": 6,
       "order": 6,
-      "point": 4,
-      "title": "把份额乘在内容上"
+      "point": 1,
+      "title": "三张表各有分工"
     },
     {
       "scene": "overview",
       "step": 7,
       "order": 7,
-      "point": 3,
-      "title": "给原输入留一条路"
+      "point": 1,
+      "title": "一列算出一个数"
     },
     {
       "scene": "overview",
       "step": 8,
       "order": 8,
-      "point": 3,
-      "title": "第二次保留原信息"
+      "point": 4,
+      "title": "点积同时看方向和长度"
     },
     {
       "scene": "overview",
       "step": 9,
       "order": 9,
+      "point": 4,
+      "title": "每行代表一次查询"
+    },
+    {
+      "scene": "overview",
+      "step": 10,
+      "order": 10,
+      "point": 4,
+      "title": "用指数保留次序"
+    },
+    {
+      "scene": "overview",
+      "step": 11,
+      "order": 11,
+      "point": 4,
+      "title": "同一个分数，份额会变"
+    },
+    {
+      "scene": "overview",
+      "step": 12,
+      "order": 12,
+      "point": 1,
+      "title": "把份额乘在内容上"
+    },
+    {
+      "scene": "overview",
+      "step": 13,
+      "order": 13,
+      "point": 1,
+      "title": "沿三个方向分别相加"
+    },
+    {
+      "scene": "overview",
+      "step": 14,
+      "order": 14,
+      "point": 4,
+      "title": "把匹配和取值分开"
+    },
+    {
+      "scene": "overview",
+      "step": 15,
+      "order": 15,
+      "point": 3,
+      "title": "给原输入留一条路"
+    },
+    {
+      "scene": "overview",
+      "step": 16,
+      "order": 16,
+      "point": 3,
+      "title": "第二次保留原信息"
+    },
+    {
+      "scene": "overview",
+      "step": 17,
+      "order": 17,
       "point": 2,
       "title": "选得最多和答对是两件事"
     },
@@ -132,15 +188,15 @@
   "basic-backward": [
     {
       "scene": "overview",
-      "step": 10,
-      "order": 10,
+      "step": 18,
+      "order": 18,
       "point": 1,
       "title": "从损失反推该改哪里"
     },
     {
       "scene": "overview",
-      "step": 11,
-      "order": 11,
+      "step": 19,
+      "order": 19,
       "point": 2,
       "title": "两条路径，共用一个参数"
     },
@@ -176,50 +232,50 @@
   "basic-optim-sample": [
     {
       "scene": "overview",
-      "step": 12,
-      "order": 12,
+      "step": 20,
+      "order": 20,
       "point": 1,
       "title": "记住过去的梯度"
     },
     {
       "scene": "overview",
-      "step": 13,
-      "order": 13,
+      "step": 21,
+      "order": 21,
       "point": 1,
       "title": "平均进步，单题可能退步"
     },
     {
       "scene": "overview",
-      "step": 14,
-      "order": 14,
+      "step": 22,
+      "order": 22,
       "point": 2,
       "title": "把训练停在这一刻"
     },
     {
       "scene": "overview",
-      "step": 15,
-      "order": 15,
+      "step": 23,
+      "order": 23,
       "point": 2,
       "title": "只选概率最高的字母"
     },
     {
       "scene": "overview",
-      "step": 16,
-      "order": 16,
+      "step": 24,
+      "order": 24,
       "point": 2,
       "title": "把上一步的选择写回去"
     },
     {
       "scene": "overview",
-      "step": 17,
-      "order": 17,
+      "step": 25,
+      "order": 25,
       "point": 2,
       "title": "为什么会连写两个 l？"
     },
     {
       "scene": "overview",
-      "step": 18,
-      "order": 18,
+      "step": 26,
+      "order": 26,
       "point": 2,
       "title": "写完了，算学会了吗？"
     },

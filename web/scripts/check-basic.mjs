@@ -49,7 +49,8 @@ for (const scene of basicTour.scenes) {
     }
   }
 }
-assert.doesNotMatch(renderTour(basicTour),/<script[^>]*src=|<link |https?:\/\//i)
+// Three.js 使用 XHTML 命名空间创建元素。它不会发出 HTTP 请求。
+assert.doesNotMatch(renderTour(basicTour).replaceAll('http://www.w3.org/1999/xhtml',''),/<script[^>]*src=|<link |https?:\/\//i)
 
 // 每一个可选的结果格都应从屏幕上对应的行、列、缩放和偏置算出。
 for (const matrix of Object.values(multiplications)) {

@@ -7,7 +7,8 @@ import { sequence } from '../tours/story/frames.js'
 import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data/tourReading.js'
 import { admission,pool,replay,reusable,schedule } from '../tours/story/server.js'
 import { kvBytes,kvHeads } from '../tours/calculations.js'
-import { adamStep,probeScore,windowRun } from '../tours/story/basic.js'
+import { matchInfo } from '../tours/basic/spatial-views.js'
+import { adamStep,probeScore,probeKV,windowRun } from '../tours/story/basic.js'
 import { maxIndex } from '../tours/basic/figures.js'
 import { rate,vocab } from '../tours/basic/model.js'
 import { selectDays,readClues } from '../tours/story/models.js'
@@ -62,6 +63,15 @@ for (const [i,tour] of tours.entries()) {
       const key=id+' / '+f.act+' / '+f.part
       assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
       assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
+      if (f.world) {
+        const nodes=f.world.nodes
+        assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
+        assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...n.rot].every(Number.isFinite)),key+' 无效三维坐标')
+        assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
+        for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
+          assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
+        }
+      }
       const ids = [...f.picture.matchAll(/data-prop="([^"]+)"/g)].map(m=>m[1])
       assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
       assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
@@ -117,6 +127,27 @@ assert.match(basic().flat().at(-1).title,/hell，.*o/)
 assert.match(basic({training:1}).flat().at(-1).result,/hlllo/)
 // 对照可见窗口、有限差分求导，以及梯度变号时 Adam 的实际位移。
 const windows=[4,3,2].map(windowRun)
+const [base]=windows
+for(const i of [0,1,2,3]) {
+  const pair=matchInfo(i)
+  assert(Math.abs(pair.qLength*pair.projection/Math.sqrt(3)-base.scores[3][i])<1e-12)
+  assert(Math.abs(Math.cos(pair.angle)*Math.hypot(...pair.k)-pair.projection)<1e-12)
+}
+const swapped=probeKV(1), cleared=probeKV(2)
+assert.deepEqual(swapped.v,base.v)
+assert.equal(swapped.attn[3][1],swapped.attn[3][3])
+assert.equal(swapped.attn[3][1].toFixed(3),'0.188')
+assert.deepEqual(cleared.attn,base.attn)
+assert.equal(cleared.ctx[3][0].toFixed(3),'0.317')
+assert.deepEqual(probeKV(0).ctx,base.ctx)
+for (const span of [0,1,2]) {
+  const sumView=basic({span}).flat().find(f=>f.world?.name==='sum').world
+  const chain=sumView.nodes.filter(n=>n.id.startsWith('contrib'))
+  const total=sumView.nodes.find(n=>n.id==='result')
+  assert.deepEqual(chain[0].p,total.p)
+  assert.deepEqual(chain.at(-1).end,total.end)
+  for (let i=1;i<chain.length;i++) assert.deepEqual(chain[i].p,chain[i-1].end)
+}
 assert.deepEqual(windows.map(f=>vocab[maxIndex(f.probs[3])]),['s','h','s'])
 for (const [n,f] of windows.entries()) {
   assert(f.attn[3].slice(0,n).every(p=>p===0))

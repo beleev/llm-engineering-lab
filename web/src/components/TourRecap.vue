@@ -57,7 +57,7 @@ import recaps from '@/data/recaps.json'
 const route = useRoute()
 const frames = recaps[route.name]
 // 感受野一节优先展示多层读取范围，其他段落从映射的第一张图开始。
-const preferred = route.name === 'basic-forward' ? { 4: 11 } : {}
+const preferred = route.name === 'basic-forward' ? { 4: { scene: 'forward', step: 11 } } : {}
 const tour = tours.find(t => t.id === route.meta.stage)
 const index = ref(0)
 const frame = computed(() => frames[index.value])
@@ -85,7 +85,8 @@ onMounted(() => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue
       const point = Number(entry.target.id.slice(6))
-      const next = frames.findIndex(f => f.point === point && (!preferred[point] || f.step === preferred[point]))
+      const target = preferred[point]
+      const next = frames.findIndex(f => f.point === point && (!target || (f.scene === target.scene && f.step === target.step)))
       if (next >= 0) index.value = next
     }
   }, { rootMargin: '-15% 0px -65% 0px' })

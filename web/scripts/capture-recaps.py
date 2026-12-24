@@ -28,6 +28,8 @@ def capture(channel):
                 stage = frame['stage']
                 print('截取', stage, flush=True)
                 page.goto((ROOT / 'dist/tours' / (stage+'.html')).as_uri())
+                # 静态回看图无法拖动，保留画布高度，避免在截取下沿露出半行操作提示。
+                page.add_style_tag(content='.orbit-hint { visibility:hidden }')
                 page.evaluate('document.fonts.ready')
             chapter, scene, step = frame['chapter'], frame['scene'], frame['step']
             fragment = f'#{scene}/{step}'
