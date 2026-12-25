@@ -3,7 +3,7 @@
     <StageTour stage="agent">
       <h1 class="page-title"><span>6.0</span>Agent 应用层 · 把模型接成可行动系统</h1>
       <ChapterIntro class="lesson-intro"
-        summary="要准时提醒你带伞，助手得查对行程和天气、取得授权，还要确保断线重试后只写入一次。"
+        summary="让助手把书旁的灯调到 30%。从定位到授权，模拟断线与重试，最后读回两盏灯的亮度，核对写入次数。"
         :tldr="tldr"
         question="为什么具备工具调用能力的大模型本身, 尚不能直接构成可靠的生产级 Agent 系统?"
         :goals="[

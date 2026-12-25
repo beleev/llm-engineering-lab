@@ -5,7 +5,7 @@
       "step": 1,
       "order": 1,
       "point": 1,
-      "title": "给每个字母一个编号"
+      "title": "一台还没学过 hello 的助手"
     },
     {
       "scene": "overview",
@@ -307,28 +307,28 @@
       "step": 1,
       "order": 1,
       "point": 1,
-      "title": "先检查它能看到什么"
+      "title": "一句话，两种桌面"
     },
     {
       "scene": "overview",
       "step": 2,
       "order": 2,
       "point": 1,
-      "title": "换一张图做对照"
+      "title": "先找到缺失的信息"
     },
     {
       "scene": "overview",
       "step": 3,
       "order": 3,
       "point": 2,
-      "title": "把图块变成向量"
+      "title": "把观察变成特征"
     },
     {
       "scene": "overview",
       "step": 4,
       "order": 4,
       "point": 4,
-      "title": "图片排在问题之前"
+      "title": "沿位置拼接"
     },
     {
       "scene": "models-multimodal",
@@ -344,7 +344,7 @@
       "step": 5,
       "order": 5,
       "point": 0,
-      "title": "水珠落在什么地方"
+      "title": "同样物体，不同位置"
     },
     {
       "scene": "position",
@@ -360,7 +360,7 @@
       "step": 6,
       "order": 6,
       "point": 0,
-      "title": "拿问题去匹配线索"
+      "title": "追踪同一行数据"
     },
     {
       "scene": "attention",
@@ -390,7 +390,7 @@
       "step": 7,
       "order": 7,
       "point": 0,
-      "title": "把线索加回问题"
+      "title": "分开检验匹配和内容"
     },
     {
       "scene": "blocks",
@@ -406,7 +406,7 @@
       "step": 8,
       "order": 8,
       "point": 1,
-      "title": "追问时复用旧结果"
+      "title": "缓存的复用边界"
     },
     {
       "scene": "models-generation",
@@ -422,7 +422,7 @@
       "step": 9,
       "order": 9,
       "point": 1,
-      "title": "先粗选，再细读"
+      "title": "先筛选，再读取"
     },
     {
       "scene": "models-dsa",
@@ -573,7 +573,7 @@
       "step": 1,
       "order": 1,
       "point": 1,
-      "title": "先数有几篇不同的游记"
+      "title": "先数有几篇不同的说明"
     },
     {
       "scene": "overview",
@@ -804,21 +804,21 @@
       "step": 1,
       "order": 1,
       "point": 1,
-      "title": "告诉模型轮到谁说话"
+      "title": "看一条监督样本"
     },
     {
       "scene": "overview",
       "step": 2,
       "order": 2,
       "point": 3,
-      "title": "问号也要参加预测"
+      "title": "检查标签边界"
     },
     {
       "scene": "overview",
       "step": 3,
       "order": 3,
       "point": 2,
-      "title": "沿着标签找边界"
+      "title": "检查标签边界"
     },
     {
       "scene": "finetune-sft",
@@ -834,7 +834,7 @@
       "step": 4,
       "order": 4,
       "point": 1,
-      "title": "旁路有多窄"
+      "title": "压缩后再展开"
     },
     {
       "scene": "finetune-lora",
@@ -857,7 +857,7 @@
       "step": 5,
       "order": 5,
       "point": 1,
-      "title": "给一对回答排顺序"
+      "title": "给一对回答排序"
     },
     {
       "scene": "finetune-rlhf",
@@ -880,7 +880,7 @@
       "step": 6,
       "order": 6,
       "point": 3,
-      "title": "分差和概率一起看"
+      "title": "对照同一个参考模型"
     },
     {
       "scene": "finetune-dpo",
@@ -896,21 +896,21 @@
       "step": 7,
       "order": 7,
       "point": 1,
-      "title": "让天气反过来"
+      "title": "两个策略的共同得分"
     },
     {
       "scene": "overview",
       "step": 8,
       "order": 8,
       "point": 2,
-      "title": "回答有没有跟着变"
+      "title": "比较两张图"
     },
     {
       "scene": "overview",
       "step": 9,
       "order": 9,
       "point": 3,
-      "title": "补一道没有证据的题"
+      "title": "单独检查有歧义的请求"
     },
     {
       "scene": "finetune-rlvr",
@@ -1078,7 +1078,7 @@
       "step": 12,
       "order": 12,
       "point": 3,
-      "title": "给正在回答的人留一格"
+      "title": "给正在输出的请求留一格"
     },
     {
       "scene": "infer-scheduler",
@@ -1335,14 +1335,14 @@
       "step": 1,
       "order": 1,
       "point": 1,
-      "title": "先找出委托的条件"
+      "title": "把要求写成验收条件"
     },
     {
       "scene": "overview",
       "step": 2,
       "order": 2,
       "point": 4,
-      "title": "让车票填两个空"
+      "title": "对照两种输入"
     },
     {
       "scene": "agent-planning",
@@ -1358,14 +1358,14 @@
       "step": 3,
       "order": 3,
       "point": 1,
-      "title": "给查询贴上编号"
+      "title": "观察之前先标记未知"
     },
     {
       "scene": "overview",
       "step": 4,
       "order": 4,
       "point": 2,
-      "title": "先对编号，再查内容"
+      "title": "收到调用结果"
     },
     {
       "scene": "agent-loop",
@@ -1381,7 +1381,7 @@
       "step": 5,
       "order": 5,
       "point": 2,
-      "title": "拿车票和预报做交叉核对"
+      "title": "核对来源与时效"
     },
     {
       "scene": "agent-evidence-chain",
@@ -1397,7 +1397,7 @@
       "step": 6,
       "order": 6,
       "point": 2,
-      "title": "网页能提供哪些信息"
+      "title": "把内容和权限分开"
     },
     {
       "scene": "agent-guardrails",
@@ -1413,7 +1413,7 @@
       "step": 7,
       "order": 7,
       "point": 2,
-      "title": "只批准这一次操作"
+      "title": "单独校验写权限"
     },
     {
       "scene": "agent-tools-permissions",
@@ -1429,14 +1429,14 @@
       "step": 8,
       "order": 8,
       "point": 1,
-      "title": "发出请求前先留底"
+      "title": "恢复时读取任务记录"
     },
     {
       "scene": "overview",
       "step": 9,
       "order": 9,
       "point": 1,
-      "title": "分清断线的两种后果"
+      "title": "检查断线点"
     },
     {
       "scene": "agent-state-subagents",
@@ -1452,7 +1452,7 @@
       "step": 10,
       "order": 10,
       "point": 2,
-      "title": "先想想再决定"
+      "title": "核对执行日志"
     },
     {
       "scene": "agent-runtime-reliability",
@@ -1468,7 +1468,7 @@
       "step": 11,
       "order": 11,
       "point": 3,
-      "title": "用日历结果验收"
+      "title": "逐项检查实际结果"
     },
     {
       "scene": "agent-full-loop",

@@ -1,3 +1,5 @@
+import { detail } from './experiment.js'
+import { bench } from './workbench.js'
 import * as spatial from '../basic/spatial-views.js'
 import { frame, choose, note } from './frames.js'
 import { first,round,percent,fmt,maxIndex } from '../basic/figures.js'
@@ -63,6 +65,30 @@ export function moveShare(run,tick) {
   return {...run,attn,ctx:mixAttention(attn,run.v)}
 }
 
+// 首次启动与末尾的验收都用同一份贪心解码。20 次更新只用于最后一幕。
+const untrained='h'+greedySteps(w).map(r=>r.next).join('')
+const wake=[{value:0,label:'待机'},{value:85,label:'启动并试读'},{value:169,label:'打开计算核心'}]
+function startup(pass) {
+  const progress=Math.max(0,Math.round((pass-210)/.79))
+  const opening=intro(progress)
+  const stops=[...wake,...opening.dial.stops.map(item=>({...item,value:210+Math.round(.79*item.value)}))]
+  const index=pass<210?wake.findLastIndex(item=>item.value<=pass):3+opening.index
+  const dial={...opening.dial,key:'pass',value:pass,stops,index,text:stops[index].label,label:'从开机到预测'}
+  if(index>=3) return f('追踪最后一格',opening.question,opening.look,spatial.overview(null,'hell',progress/1000,opening),
+    opening.result,'这里的单头 Transformer 在浏览器里训练，只用 hello。训练后再给它一个 h，检查能否记住原词。',{note:opening.note,dial})
+  const live=index>0
+  return f('第一次开机',['只给它一个 h，能写出 hello 吗？','第一次试读，写成了 '+untrained,'为什么第二个字母就错了？'][index],
+    ['桌上是你的新助手。先保存初始参数，用同一道题比较训练前和训练后。','它每次选概率最高的字母，把刚写出的字母接在输入后，再猜下一格。','先把正确前缀 hell 送进模型。沿着第 4 格走一遍，看看下一个字母怎样产生。'][index],
+    bench({live,wave:index===1,open:index===2,legend:'语言测试  /  01',rows:[['输入','h'],['目标','hello'],['输出',live?untrained:'—']],
+      output:['等待开机','第 2 格出错','检查参数'][index],caption:['初始权重已就位 · 训练 0 次','h  →  '+untrained.split('').join('  '),'从整台助手进入一层模型'][index]}),
+    live?'目标是 e，模型却先写了 '+untrained[1]+'。后面的字母都在用这个错误的前缀。':'先让它试一次。最后再给它同一个 h，检查四次续写。',
+    '这是一个小型字符语言模型，手动推进时读取相应训练快照。每步执行嵌入、因果注意力、前馈网络和词表投影。输出使用 argmax，没有随机抽签。',
+    {dial,note:note(live?'把第一次输出留作对照':'一台还没学过 hello 的助手',
+      live?'每次把新字母送回模型。第一次猜错之后，模型读到的上下文也变了。':'要判断训练有没有起作用，先固定输入和选字规则，记下没有训练时的结果。',
+      '首轮测试',[['提供的字母','h'],['需要续写','4 格'],['模型输出',live?untrained:'待启动']],
+      '这里只检查模型能否记住一个单词。理解指令和调用设备还需要后面的训练与工具。')})
+}
+
 export default function basic({pass=0,training=0,source=0,role=0,key=0,mask=0,probe=0,share,component=0,row=component,span=0,shift=0,reverse=0,change=0}={}) {
   const count=[20,5,1][training], snapshot=round(count)
   const answers=greedySteps(snapshot.w)
@@ -74,15 +100,13 @@ export default function basic({pass=0,training=0,source=0,role=0,key=0,mask=0,pr
   const run=windowRun(width), mix=run.attn[3], leader=maxIndex(mix)
   const result=moveShare(run,share),amount=result.attn[3][leader]
   const best=maxIndex(experiment.probs[3])
-  const opening=intro(pass)
   const nextId=maxIndex(run.probs[3]), pick=vocab[nextId]
   const back=backtrack(reverse,notes.merge)
   const check=probeScore([0,.5,-.5][shift])
   const update=adamStep(change===2?4:1),delta=pairUpdate(update.step)
   const word='h'+answers.map(r=>r.next).join('')
   return [
-    [f('藏起 o',opening.question,opening.look,spatial.overview(null,'hell',pass/1000,opening),
-      opening.result,'这是一层、单头的 Transformer，浏览器里有 138 个可训练参数。训练只用 hello，最后只检验能否记住这个词。',{note:opening.note,dial:opening.dial}),
+    [startup(pass),
      f('拆成四道题','同一个单词，怎么出四道题？','每行是一道题。第一行只开一格，最后一行全开。浅色空格是还不能看的字母。',spatial.targets(),
       '前面三个答案是 e、l、l。跟住最后一行，看它怎样猜 o。','每个字母对应一个编号。输入为 h e l l，标签为 e l l o，两者错开一格。遮住未来的位置，四道题就可以一起算。',{note:notes.labels,step:2})],
     [f('查同一行表','两个 l 为什么重合了？','先看它们共同的字母编号。每个数对应空间里的一个方向，三个数合起来画成一支箭头。',spatial.positions(false),
@@ -214,9 +238,15 @@ export default function basic({pass=0,training=0,source=0,role=0,key=0,mask=0,pr
        const {prefix,probs,best,next}=answer
        return f(i?'再写一个字母':'只给它 h','读到 '+prefix+'，它接了 '+next,
        '第 '+count+' 次练习后的同一层。输入有几个字母就开几行，用最后一行选出下一个字母。',spatial.overview(forward(snapshot.w,prefix),prefix),
-       i===3?(word==='hello'?'它自己写完了 hello。要让它看懂一张雨天照片，输入还得换个办法。':'它写出了 '+word+'。最早的偏差也会留在输入里。回到选择次数那一步，试试 20 次。'):
+       i===3?(word==='hello'?'它自己写完了 hello。要让它看懂书与台灯的位置，输入还得换个办法。':'它写出了 '+word+'。最早的偏差也会留在输入里。回到选择次数那一步，试试 20 次。'):
        '接下来只把 '+prefix+next+' 交给它。前面选错了，这里也不会偷偷改回来。',
-       '此时 P('+next+' | '+prefix+') = '+percent(probs[best])+'。每个字母都要重新计算。这里采用贪心生成，只检查记忆单个训练样本的效果。',{note:generation(answer,i),step:count===20?5+i/10:3,preset:count===20?undefined:count})
+       '此时 P('+next+' | '+prefix+') = '+percent(probs[best])+'。每个字母都要重新计算。这里采用贪心生成，只检查记忆单个训练样本的效果。',{note:generation(answer,i),
+       closeups:i===3?[detail('回到工作台','同样只给一个 h，哪里变了？','输入和选字规则保持不变。把训练前的输出与刚才四次续写拼成的词对照。',
+         bench({wave:word==='hello',legend:'语言测试  /  01',rows:[['训练前',untrained],['练习',count+' 次'],['训练后',word]],caption:'模型只练过一个词，接下来要读取图像',output:word==='hello'?'通过试读':'仍有错字'}),
+         word==='hello'?'模型记住了这个词。接下来让它分清桌上哪盏灯离书更近。':'这一次仍有错误。可以返回上一步，查看模型何时选错了字母。',
+         '整个续写只提供一个 h。每次取最大概率字母拼回前缀。记住这个样本无法证明模型会处理新任务。',
+         ['固定输入，比较两份权重','给模型的提示始终只有一个字母。后面的四个位置全部依赖它自己的输出。','逐次取最大概率',[['训练前',untrained],['练习 '+count+' 次后',word]]])]:undefined,
+       step:count===20?5+i/10:3,preset:count===20?undefined:count})
      })]
   ]
 }

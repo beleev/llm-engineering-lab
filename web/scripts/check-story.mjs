@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { basicTour,stageTours } from '../src/data/episodes.js'
 import { adapterSample, lossAt } from '../tours/story/alignment.js'
-import { walkthrough } from '../tours/basic/walk.js'
+import { walkthrough,pickStop } from '../tours/basic/walk.js'
 import { guide } from '../tours/basic/guide.js'
-import { pages } from '../tours/course/player.js'
+import { pages,trialFor } from '../tours/course/player.js'
 import { atlas } from '../tours/story/atlas.js'
 import { sequence } from '../tours/story/frames.js'
 import { readingAt, readingByAct, storyBlocks, chapterBlocks } from '../src/data/tourReading.js'
@@ -14,27 +14,35 @@ import { sharedLoss,scoreLoss,pairUpdate } from '../tours/basic/loss-views.js'
 import { adamStep,probeScore,probeKV,probeMask,moveShare,windowRun } from '../tours/story/basic.js'
 import { first,maxIndex } from '../tours/basic/figures.js'
 import { rate,vocab } from '../tours/basic/model.js'
-import { selectDays,readClues } from '../tours/story/models.js'
-import { combine,gatherCost,restore,memorySizes } from '../tours/story/train.js'
-import { preference } from '../tours/story/finetune.js'
-import { recover } from '../tours/story/agent.js'
+import { selectLogs } from '../tours/story/models.js'
+import { readClues,streamAttention } from '../tours/story/attention.js'
+import { locateBook } from '../tours/story/workbench.js'
+import { combine,gatherCost,restore,memorySizes,moments } from '../tours/story/train.js'
+import { preference,firstUpdate,advantages } from '../tours/story/finetune.js'
+import { reduceRounds } from '../tours/story/parallel.js'
+import { clippedTerm } from '../tours/story/alignment.js'
+import { verifyGreedy } from '../tours/story/paging.js'
+import { recover,runCommand,guardedWrite,replayLevels } from '../tours/story/recovery.js'
 
 function checkView(f,key) {
   assert(f.action && f.title && f.why && f.picture.includes('<text') && f.result && f.proof,key)
   assert.doesNotMatch(JSON.stringify(f),/NaN|undefined|Infinity|<script|data-pick/,key)
-  if (f.world) {
-    const nodes=f.world.nodes
-    assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
-    assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...(n.grid?.flat()??[]),...(n.via?.flat()??[]),...(n.third??[])].every(Number.isFinite)),key+' 无效三维坐标')
-    assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
-    for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
-      assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
-    }
+  assert(f.world,key+' 缺少三维计算场景')
+  const nodes=f.world.nodes
+  assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length,key+' 重复三维物体')
+  assert(nodes.every(n=>[...n.p,...(n.end??[]),...n.size,...(n.grid?.flat()??[]),...(n.via?.flat()??[]),...(n.third??[])].every(Number.isFinite)),key+' 无效三维坐标')
+  assert(nodes.every(n=>n.size.every(v=>v>0)),key+' 物体没有体积')
+  for(const [,name] of f.picture.matchAll(/data-follow="([^"]+)"/g)) {
+    assert(nodes.some(n=>n.id===name),key+' 标注没有对应物体 '+name)
   }
-  const ids = [...f.picture.matchAll(/data-prop="([^"]+)"/g)].map(m=>m[1])
-  assert.equal(new Set(ids).size,ids.length,key+' 道具标识重复')
+  if(f.world.handle) {
+    assert(f.world.handle.ids.every(id=>nodes.some(n=>n.id===id)),key+' 拖动的物体不在场景内')
+    assert(f.choice.items[f.world.handle.choice],key+' 拖动没有对应的选项')
+  }
   assert(f.note?.title && f.note.body && f.note.caption && f.note.explain && f.note.rows.length, key+' 缺少本步讲解')
   assert(f.note.rows.every(row=>row.length === f.note.rows[0].length), key+' 算例列数不一致')
+  assert.notEqual(f.note.body,f.why,key+' 讲解重复操作提示')
+  assert.notEqual(f.note.explain,f.result,key+' 讲解重复图下结论')
   assert.match(f.picture,/data-description/,key+' 缺少图内解读')
 }
 
@@ -120,6 +128,25 @@ for (const [i,tour] of tours.entries()) {
     return frames
   }
   const base=walk({})
+  // 支线必须由真实问题引出，所有章节都能从这一幕继续走到。
+  for (const [,ids,,trigger] of plan.branches) {
+    assert(trigger.why && base.some(f=>f.act===trigger.act),id+' 支线缺少主线入口')
+    for(const name of ids) assert(tech.some(p=>p.scene.id===name && p.step===1))
+  }
+  for(const page of tech.filter(p=>p.run?.dial && !p.i)) {
+    const {run}=page
+    const tests=tech.filter(p=>p.run===run && trialFor(p,run.dial.value,false))
+    assert.equal(tests.length,1,run.dial.name)
+    const [test]=tests
+    for(const chosen of [run.dial.min,run.dial.value,run.dial.max]) {
+      const sample=trialFor(test,chosen,true)
+      assert(sample.prev && !sample.next && sample.value!==chosen,run.dial.name)
+      const baseResult=run.draw(test.i,chosen)
+      const changed=run.draw(test.i,sample.value)
+      assert.notEqual(baseResult[0],changed[0],run.dial.name)
+      if(baseResult[3]!=null) assert.notEqual(baseResult[3],changed[3],run.dial.name)
+    }
+  }
   // 只点下一步也能看到每个选项和它的计算过程，原始教学条件保持不变。
   for (const f of base) {
     const previews={}, selected={}, cases=new Set()
@@ -137,6 +164,18 @@ for (const [i,tour] of tours.entries()) {
       cursor=next
     }
     if(f.choice) assert.equal(cases.size,f.choice.items.length,id+' 有跳过的选择 '+f.choice.key)
+    if(tour.course && f.choice) {
+      // 先手点最后一个按钮。前面未访问的条件和每张特写仍在路径中，按键后退也有定义。
+      const last=first.order.at(-1)
+      const picked=pickStop(first,last)
+      const path=walkthrough(f,{[first.key]:last},{[first.key]:picked.index},{[first.key]:picked.path})
+      assert.equal(path.value,last)
+      assert.equal(path.prev.value,first.value)
+      assert.equal(new Set(path.path).size,first.total)
+      assert.deepEqual(new Set(path.stops.map(s=>s.value)),new Set(first.stops.map(s=>s.value)))
+      assert.deepEqual(path.stops.slice(picked.index+1,picked.index+1+(f.closeups?.length??0)).map(s=>s.focus),
+        (f.closeups??[]).map((_,i)=>i))
+    }
     if(f.closeups) assert.equal(first.total,cases.size*(1+f.closeups.length)+Number(!!f.choice?.pending))
     assert.deepEqual(selected,{})
   }
@@ -223,12 +262,54 @@ for (const shift of [-.5,0,.5]) {
 const fourth=adamStep(4)
 assert(fourth.gradient<0 && fourth.m>0 && fourth.end<fourth.start)
 assert(Math.abs(fourth.end-fourth.start+rate*fourth.m/(fourth.rms+1e-8))<1e-12)
-assert.equal(readClues(false,false).answer,'记得带伞')
-assert.equal(readClues(true,false).answer,'看不出下雨')
-assert.equal(readClues(true,true).answer,'14:20 出发')
-assert.deepEqual([0,1,2].map(i=>selectDays(i).hit),[6,0,undefined])
-assert.deepEqual(selectDays(2).top,[0,1])
-assert(!selectDays(2).answer.includes('18:10'))
+for(const side of [0,1]) {
+  const {distances,target}=locateBook(side)
+  assert.deepEqual(readClues(side).inputs[side],[1,0,1-side,side])
+  assert.equal(target,side)
+  assert(distances[side]<distances[1-side])
+  for(const far of [0,1]) {
+    const {focus,answer,weights,values,out}=readClues(side,far)
+    assert.equal(focus,far?1-side:side)
+    assert.equal(answer,['左灯','右灯'][focus])
+    assert(Math.abs(weights[focus]-0.89428521)<1e-8)
+    const noV=readClues(side,far,1),noK=readClues(side,far,2)
+    assert.deepEqual(noV.weights,weights)
+    assert.equal(noV.out[focus],0)
+    assert.equal(noV.after[focus+2],.1)
+    for(const probe of [readClues(side,far),noK,noV]) {
+      assert.deepEqual(probe.delta,[0,0,...probe.out])
+      assert.deepEqual(probe.after,[...probe.question.slice(0,2),...probe.out.map(x=>x+.1)])
+    }
+    assert.equal(noV.answer,'先确认')
+    assert.deepEqual(noK.values,values)
+    assert(noK.weights.every(x=>Math.abs(x-1/3)<1e-12))
+    for(const blocks of [[[1,2],[0]],[[2],[0],[1]],[[0,1,2]]]) {
+      const last=streamAttention(readClues(side,far),blocks).at(-1)
+      out.forEach((x,i)=>assert(Math.abs(last.out[i]-x)<1e-12))
+    }
+  }
+  for(const before of [0,1,2])for(const retry of [-1,0,1,2,3]){
+    const cfg={place:side,before,retry}
+    const ok=runCommand(cfg),fail=runCommand({...cfg,fault:1})
+    assert.equal(ok.levels[side],30)
+    assert.equal(ok.levels[1-side],80)
+    assert.equal(ok.ok,ok.entries.length===1)
+    assert.deepEqual(fail.entries,ok.entries)
+    assert(!fail.ok && !fail.reached)
+    assert.deepEqual(runCommand({...cfg,denied:1}).entries,[])
+  }
+}
+assert.equal(locateBook(2).target,null)
+assert.deepEqual(runCommand({place:2}).entries,[])
+assert.deepEqual([0,1,2].map(i=>selectLogs(i).hit),[6,0,undefined])
+assert.deepEqual(selectLogs(2).top,[1,2])
+assert.equal(selectLogs(2).answer,'缺少依据')
+assert.deepEqual(moments([1,1]),{m:1,v:1,step:1})
+assert.deepEqual(moments([3,0]),{m:1,v:3,step:1/Math.sqrt(3)})
+assert.deepEqual(firstUpdate(0),{da:0,db:6,delta:0})
+assert.equal(firstUpdate(-.6).da,-1.2)
+assert.deepEqual(advantages([1,1,1,1]),[0,0,0,0])
+assert.deepEqual(advantages([1,0,1,0]),[1,-1,1,-1])
 assert.deepEqual([0,1,2].map(i=>gatherCost(i).received),[300,0,300])
 assert.deepEqual([0,1,2].map(i=>gatherCost(i).total),[300,300,600])
 assert.deepEqual([0,1,2,3].map(n=>memorySizes(n).reduce((x,y)=>x+y,0)),[112,49,38.5,28])
@@ -278,4 +359,27 @@ for(const before of [0,1]) {
 }
 assert.deepEqual(recover(false,false,1),[7,8])
 assert.deepEqual(recover(false,true,1),[8])
+
+// 主线各步共用一组输入，核对从中间读数到最终决策的边界情况。
+for(const book of [0,1]) for(const query of [0,1]) {
+  const full=readClues(book,query)
+  assert.equal(full.answer,book===query?'左灯':'右灯')
+  assert(full.gate[full.focus]>0 && full.gate[1-full.focus]===0)
+  for(const edit of [1,2]) assert.deepEqual(readClues(book,query,edit).gate,[0,0])
+}
+for(const byCard of [true,false]) {
+  const [,pairs,all]=reduceRounds([2,6,2,6],[1,3,1,3],byCard)
+  assert(pairs.every(([a,b])=>a===(byCard?4:20)&&b===(byCard?2:8)))
+  assert(all.every(([a,b])=>a/b===combine(!byCard)))
+}
+assert.deepEqual(reduceRounds([1,2,3,4],[1,2,3,4],false)[2],Array(4).fill([30,10]))
+for(const [a,r,expected] of [[1,1.5,1.2],[-1,.5,-.8],[-1,1.5,-1.5],[1,.5,.5],[0,.5,0]]) {
+  assert.equal(clippedTerm(a,r).used,expected)
+}
+assert.deepEqual(verifyGreedy([1,2,3],[0,2,3,4]),{keep:0,discard:3,committed:[0]})
+assert.deepEqual(verifyGreedy([1,2,3],[1,4,3,4]).committed,[1,4])
+assert.deepEqual(verifyGreedy([1,2,3],[1,2,3,4]).committed,[1,2,3,4])
+assert.deepEqual(guardedWrite(3,3,80),{accepted:true,level:30,version:4})
+assert.deepEqual(guardedWrite(3,4,60),{accepted:false,level:60,version:4})
+assert.deepEqual(replayLevels([7,8]),{absolute:[80,30,30],relative:[80,30,0]})
 console.log(`故事路线通过　${count} 幕，${choices} 处选择，${branches} 条支线。主讲、深入和支线章节分别为 ${coverage.join('、')}。`)

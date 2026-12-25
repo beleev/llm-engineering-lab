@@ -13,7 +13,8 @@ function heads(i,width=64) {
     })+times(n,j=>tag(516,dest(j),150,'K  +  V',W,colors[j],41))+
     foot('每个位置存 '+n+' 份，共 '+4*n*width+' B，原来的 '+pct(n/4)),
     ['每个头独享一组键和值。键用来匹配，值是读到的内容。','两人共用一份索引和内容，提的问题仍各自不同。','所有查询共用一组 K、V。查询头数没变，存储缩到四分之一。'][i],
-    '每个位置缓存 2 × '+n+' × '+width+' 个数。每个数 2 字节，共 '+4*n*width+' 字节。保持每头宽度不变，切换步骤可单独比较 KV 头数。']
+    '每个位置缓存 2 × '+n+' × '+width+' 个数。每个数 2 字节，共 '+4*n*width+' 字节。图上的百分比始终以同样宽度的 4 组键值为基准。',
+    n+' 组键值，共 '+4*n*width+' 字节']
 }
 function mask(i) {
   const m=[1,2,3][i],visible=1+2*m
@@ -35,15 +36,19 @@ function rope(i,base=30) {
     ray(a,U)+ray(b,S)+tag(463,63,224,'位置 '+a+'　键 K',U,B)+tag(463,126,224,'位置 '+b+'　查询 Q',S,P)+
     label(463,192,'夹角 '+(b-a)*freq+'°',N)+label(463,227,'相似度 '+fix(Math.cos(theta(b-a))),M,300,21)+
     foot('每格转 '+freq+'°　·　相隔 '+(b-a)+' 格'),
-    ['两个起初同向的向量分别按自己的位置转动。','一起向后移两格，夹角没变。点积只感受到相对距离。','再拉开一格，点积随夹角的余弦改变。','低频通道转得慢，能区分更远的距离。不同频率要合起来看。'][i]]
+    ['两个起初同向的向量分别按自己的位置转动。','一起向后移两格，夹角没变。点积只感受到相对距离。','再拉开一格，点积随夹角的余弦改变。','低频通道转得慢，能区分更远的距离。不同频率要合起来看。'][i],null,
+    '夹角 '+(b-a)*freq+'°，点积 '+fix(Math.cos(theta(b-a)))]
+}
+function texture(r,c,seed) {
+  const t=Math.sin((r+seed)*12.9+(c+2)*83.7)*438.55
+  return t-Math.floor(t)
 }
 function patchwork(k,noise=0,seed=7) {
   const p=178/k
   return grid(240,50,k,k,p,(x,y,r,c)=>{
     const u=(c+.5)/k-.5,v=(r+.5)/k-.5
     const on=(u*u*1.2+(v-.06)**2<.20 && v<=.03)|| (Math.abs(u)<.05&&v>0&&v<.42)
-    const t=Math.sin((r+seed)*12.9+(c+2)*83.7)*438.55
-    const a=t-Math.floor(t), mix=(on?1:0)*(1-noise)+a*noise
+    const mix=(on?1:0)*(1-noise)+texture(r,c,seed)*noise
     return box(x,y,p-.9,p-.9,'hsl('+(205-36*mix)+' 54% '+(93-61*mix)+'%)',1.5)
   })
 }
@@ -53,7 +58,8 @@ function diffuse(i,seed=7) {
     label(105,94,'随机纹理',M,160)+dot(107,157,43,B)+dot(107,157,42*Math.sqrt(t),U)+
     label(554,94,'目标图案',M,160)+dot(554,157,43,P)+dot(554,157,42*Math.sqrt(1-t),S)+
     foot('噪声系数 '+pct(t)+'　·　图像系数 '+pct(1-t)),
-    ['起点只有杂点。要学的任务是从混合物中判断往哪走。','向目标走一小步，大块颜色先浮现。','继续沿目标方向移动，伞柄逐渐清楚。','到达端点。真实采样时，网络得自己估计每一步的方向。'][i]]
+    ['起点只有杂点。要学的任务是从混合物中判断往哪走。','向目标走一小步，大块颜色先浮现。','继续沿目标方向移动，伞柄逐渐清楚。','到达端点。真实采样时，网络得自己估计每一步的方向。'][i],null,
+    '左上格强度 '+fix(texture(0,0,seed)*t)]
 }
 const ln8=['下','雨','记','得','带','一','把','伞']
 const tokens=(s,i)=>[...s].map((v,j)=>i.includes(j)?v:'？')

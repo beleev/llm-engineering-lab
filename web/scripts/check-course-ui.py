@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 STAGES = ('models', 'train', 'finetune', 'infer', 'agent')
 # 从目录逐章进入，检查实际渲染的文字边界和每章的第一道练习。
 WALK = """() => {
-  const $ = s => document.querySelector(s), seen = new Set(), chapters = [], labs = []
+  const $ = s => document.querySelector(s), seen = new Set(), chapters = [], labs = [], trials = new Set()
   $('#directory').click()
   const indexes = [...document.querySelectorAll('#chapters details button')].map(b=>b.dataset.at)
   $('#directoryPanel').close()
@@ -56,11 +56,24 @@ WALK = """() => {
         set(original)
         labs.push(dial.ariaLabel)
       }
+      if ($('#next').hasAttribute('data-within')) {
+        const old=dial.value, first=$('#sketch').innerHTML
+        $('#next').click()
+        if (key!==location.hash || old===dial.value || first===$('#sketch').innerHTML)
+          throw Error(key+' 对照没有改变图或提前翻页')
+        if ($('#next').hasAttribute('data-within')) throw Error(key+' 对照重复')
+        $('#prev').click()
+        if (key!==location.hash || old!==dial.value || first!==$('#sketch').innerHTML)
+          throw Error(key+' 对照后退没有恢复')
+        $('#next').click()
+        trials.add(dial.ariaLabel)
+      }
       $('#next').click()
     }
   }
   if (location.hash!=='#overview/1') throw Error('未回到开场')
   if (chapters.length!==indexes.length-1) throw Error('技术章节漏测')
+  if (trials.size!==labs.length) throw Error('参数实验有跳过 '+[...trials])
   return [chapters,seen.size,labs.length]
 }"""
 
@@ -103,8 +116,12 @@ def run(args):
             expect(inline.locator('#guide')).to_have_attribute('data-scene', 'overview')
             inline.locator('#directory').click()
             inline.locator('#chapters aside button').first.click()
+            expect(page.locator('.training-tour .reader-body figure')).to_be_visible()
             inline.locator('#control input').press('ArrowRight')
             value = inline.locator('#control input').input_value()
+            if inline.locator('#next[data-within]').count():
+                inline.locator('#next').click()
+                assert inline.locator('#control input').input_value() != value
             inline.locator('#next').click()
             link = page.locator('.training-bar a')
             url = link.get_attribute('href')
@@ -130,6 +147,9 @@ def run(args):
                     link.click()
                     expect(page).to_have_url(args.base+target)
                     expect(full.locator('#guide')).to_have_attribute('data-scene', chapter)
+                    if full.locator('#next[data-within]').count():
+                        full.locator('#next').click()
+                        expect(page).to_have_url(args.base+target)
                     full.locator('#next').click()
                     expect(page).to_have_url(args.base+target+'&step=2')
                     page.locator('.tour-bar button').click()

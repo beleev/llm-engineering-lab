@@ -3,7 +3,7 @@
     <StageTour stage="models">
       <h1 class="page-title"><span>2.0</span>常见模型结构 · 将主流模型拆解为四类组件</h1>
       <ChapterIntro class="lesson-intro"
-        summary="把照片切成小块，模型就能根据问题找到画面里的线索，再把线索写进回答。"
+        summary="移动桌上的书，跟着图块、查询、键和值算出哪盏灯更近，再单独清空一条线索验证结果。"
         tldr="主流模型的整体骨架基本一致, 架构差异主要集中在 4 个可插拔槽位上:
 - Attention: 决定生成阶段每个 token 的 KV cache 大小, 历代变体都在压缩 K/V 缓存与注意力计算开销。
 - FFN: 决定是否引入门控分支 (SwiGLU), 以及是否拆成多个专家并只激活其中少数几个 (MoE)。

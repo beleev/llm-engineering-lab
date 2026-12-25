@@ -16,7 +16,8 @@ export function softmax(scores) {
 export const span=(s,w,n)=>Math.min(n,w/[...String(s)].reduce((l,c)=>l+(/[^\x00-\xff]/.test(c)?1.04:.65),0))
 export const label=(x,y,s,c=N,w=640,n=24)=>text(x,y,s,c,span(s,w,n),650)
 export const title=(s,c=N)=>label(330,25,s,c,636,25)
-export const foot=(s,c=S)=>label(330,264,s,c,632,24)
+// 用同一处读数生成图底说明和随读对照，避免在面板里重新计算一次。
+export const foot=(s,c=S)=>'<g data-outcome="">'+label(330,264,s,c,632,24)+'</g>'
 export const tag=(x,y,w,s,c=U,b=B,h=49,n=23)=>chip(x,y,w,s,c,b,h,span(s,w-10,n))
 export const pick=(i,svg)=>`<g class="target" role="button" tabindex="0" aria-label="查看第 ${i+1} 个条件" data-pick="${i}">${svg}</g>`
 export const wire=(x,y,a,b,c=C,w=3,dash='')=>path(`M${x},${y} C${(x+a)/2},${y} ${(x+a)/2},${b} ${a},${b}`,c,w,dash)

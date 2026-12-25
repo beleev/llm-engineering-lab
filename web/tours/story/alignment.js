@@ -12,7 +12,7 @@ export function feedback(keep) {
   const total=losses.reduce((a,b)=>a+b)
   const gradient=keep?(probs[0]-1)/count:0
   const s=stage('supervision',.39,.43,[29,28,396,238])
-  const rows=['雨','伞','。'].map((ch,i)=>{
+  const rows=['左','灯','。'].map((ch,i)=>{
     const x=113*(i-1), h=losses[i]*212, c=i?sea:keep?blue:amber
     s.tile('base'+i,[x,-6,0],[100,10,88],c)
     if(h)s.tile('term'+i,[x,h/2,0],[75,h,66],c)
@@ -24,8 +24,8 @@ export function feedback(keep) {
     keep?'首字梯度　(0.2 − 1) ÷ 3 ≈ '+fix(gradient):'首字梯度为 0',keep?blue:amber)
   s.panel('对平均损失的贡献',rows,'合计 '+fix(total),keep?blue:amber)
   return closeup('算首字的反馈',keep?'补回一个字，损失怎么反而高了？':'漏掉开头，损失看起来有多小？',
-    '假设模型给「雨、伞、。」分别留了 20%、80%、95% 的概率。柱越高，这一字给平均损失加得越多。',s.view(),
-    keep?'预测完全没变。最难的「雨」重新参加计分，模型终于能从这次错误里学到东西。':'现在只看后两个容易的字。小损失掩盖了第一个字的问题。',
+    '假设模型给「左、灯、。」分别留了 20%、80%、95% 的概率。柱越高，这一字给平均损失加得越多。',s.view(),
+    keep?'预测完全没变。最难的「左」重新参加计分，模型终于能从这次错误里学到东西。':'现在只看后两个容易的字。小损失掩盖了第一个字的问题。',
     note('只调整哪些字要计分','固定同一组示例概率。对每个参与计分的字，取正确字概率的负对数，再除以计分字数。',
       '计分的字有 '+count+' 个',[['第一个字',keep?'参与':'跳过'],['平均损失',fix(total)],['首字分数的梯度',fix(gradient)]],
       '这里看的是首字分数直接收到的梯度。其他位置仍可通过共享参数影响它。'),
@@ -104,4 +104,44 @@ export function preferenceView(pair) {
       [['首选 ÷ 落选',fix(a/b)],['比值变为原来的',fix(Math.exp(margin))+' 倍'],['其余回答',pct(1-a-b)]],
       '剩余概率流向其他回答。比较一对回答的相对偏好，无法单独决定首选回答出现的次数。'),
     '令 r = (首选 ÷ 落选) ÷ (0.4 ÷ 0.3)。本例 β = 1，DPO 损失为 ln(1 + 1/r)。橙点按当前概率计算，背景曲面只在概率和小于 1 的区域采样。')
+}
+
+export function clippedTerm(advantage,ratio) {
+  const raw=advantage*ratio
+  const limit=advantage*Math.max(.8,Math.min(1.2,ratio))
+  return {raw,limit,used:Math.min(raw,limit)}
+}
+
+export function clipView(advantages) {
+  const flat=advantages.every(n=>!n)
+  const s=stage('policy-clip',-.13,.2,[52,26,556,180],660)
+  const changes=[[.5,flat?.25:.75],[.5,.25]]
+  const rows=changes.map(([old,next],i)=>{
+    const x=i?142:-142,a=advantages[i],c=i?amber:sea,ratio=next/old
+    const {raw,used}=clippedTerm(a,ratio)
+    const point=(r,val)=>[x+(r-1)*136,(val-a)*84,0]
+    s.rod('axis'+i,point(.2,a),point(1.8,a),'#9db4ce',1)
+    s.rod('center'+i,point(1,a-.8),point(1,a+.8),'#9db4ce',1)
+    s.rod('raw'+i,point(.2,.2*a),point(1.8,1.8*a),'#adc3dc',2.6)
+    const bend=i?.8:1.2
+    ;[.2,bend].forEach((r,j)=>{
+      const end=j?1.8:bend
+      s.rod('term'+i+j,point(r,clippedTerm(a,r).used),point(end,clippedTerm(a,end).used),c,3.4)
+    })
+    const p=point(ratio,used)
+    s.ball('dot'+i,p,8,c)
+    s.grow(point(1,a))
+    s.tag('dot'+i,(i||flat?'左灯 ':'右灯 ')+fix(used),c,i?-10:10,-34,114,true)
+    s.ball('before'+i,point(1,a),6,blue)
+    s.tag('before'+i,'优势 '+(a>0?'+':'')+a,blue,0,40,92)
+    return [i?'第 2 条':'第 1 条',fix(ratio),fix(raw),fix(used)]
+  })
+  s.flow(['原概率各 50%','右 75% · 左 25%',flat?'没有奖励信号':'两边都到达平台'],flat?amber:sea)
+  return closeup('检查更新幅度',flat?'全错时，放大概率比能救回来吗？':'答对一次，就该一直提高它的概率吗？',
+    '从蓝点出发，向右表示更可能选这个字。灰线是原始收益，彩线是裁剪后的收益。',s.view(),
+    flat?'这四条的优势都是零。无论把概率改到哪里，这一项都没有梯度。':
+    '答对的比值升到 1.5，收益只算到 1.2。答错的降到 0.5，收益只算到 −0.8。',
+    note('让旧样本限制更新',flat?'前两条都答了左灯，优势都是 0。即使把左灯的概率从一半降到四分之一，这一项也无法奖励这种变化。':'前两条分别回答右和左。假设旧策略各给一半概率，试着把正确的“右”提高到 75%。横轴是新旧概率比。','样本 · 比值 · 未裁剪 · 取小值',rows,
+      '正优势向右遇到平台，负优势向左遇到平台。裁剪消除继续推高收益的动力，不保证概率比一定落在区间内。'),
+    '以 PPO 和部分 GRPO 实现使用的裁剪项为例，最大化 min(rA, clip(r, 0.8, 1.2) × A)。A 来自刚才的组内标准化。此处只算一个词，忽略 KL 惩罚及其他损失。')
 }

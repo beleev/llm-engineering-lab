@@ -3,7 +3,7 @@
     <StageTour stage="infer">
       <h1 class="page-title"><span>5.0</span>推理与部署优化 · 从能生成到高吞吐服务</h1>
       <ChapterIntro class="lesson-intro"
-        summary="把算过的内容留下来，按需分配空间，更多人就能同时收到回答。"
+        summary="从调灯指令的第一个字开始计时。复用历史、按页分配缓存，再看长输入会让短回答等多久。"
         :tldr="tldr"
         question="为什么训练阶段的主要开销在反向传播, 而线上推理的瓶颈却往往落在 KV cache 容量、动态调度与显存带宽上?"
         :goals="[

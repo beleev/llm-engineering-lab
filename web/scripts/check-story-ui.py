@@ -100,7 +100,7 @@ WALK = """() => {
       }
     }
   }
-  const home = '#overview/1', acts = new Set()
+  const home = '#overview/1', acts = new Set(), explored=new Set()
   let steps=0
   do {
     const hash=location.hash
@@ -145,6 +145,18 @@ WALK = """() => {
       $('#resumeStory').click()
       check(hash===location.hash && snapshot===$('#sketch').innerHTML,'实验返回错误')
     }
+    $('#calc').click()
+    const routes=all('#insight [data-explore]').map(b=>b.dataset.explore)
+    $('#insight').close()
+    for(const id of routes) {
+      if (explored.has(id)) continue
+      $('#calc').click()
+      $('#insight [data-explore="'+id+'"]').click()
+      check($('#guide').dataset.mode==='lab' && $('#crumb').textContent.startsWith('支线'),'关联实验加载失败')
+      explored.add(id)
+      $('#resumeStory').click()
+      check(location.hash===hash && $('#sketch').innerHTML===snapshot,'深入支线后没有回到原图')
+    }
     let within=0
     while ($('#next').hasAttribute('data-within')) {
       check(++within<13, '图内导航循环')
@@ -166,6 +178,7 @@ WALK = """() => {
   } while(location.hash!==home)
   $('#directory').click()
   const branches=all('#routes button[data-branch]').length
+  check(explored.size===branches,'有支线没有出现在相关主线的深入原理中')
   check(all('#routes button[data-act]').length===acts.size,'目录与主线不一致')
   $('#directoryPanel').close()
   $('#next').click()
@@ -175,8 +188,9 @@ WALK = """() => {
     $('#routes [data-branch="'+i+'"]').click()
     const seen=new Set()
     while ($('#guide').dataset.mode==='lab') {
-      check($('#crumb').textContent.startsWith('支线') && !seen.has(location.hash),'支线循环或断开')
-      seen.add(location.hash)
+      const state=location.hash+'-'+$('#control input')?.value
+      check($('#crumb').textContent.startsWith('支线') && !seen.has(state),'支线循环或断开')
+      seen.add(state)
       layout()
       $('#next').click()
     }
@@ -207,7 +221,7 @@ def check_basic_layout(page, base):
     note = reader.locator('.reader-body section')
     expect(page.get_by_role('radio', name='本步讲解')).to_be_checked()
     expect(note).to_have_count(1)
-    expect(note.locator('table')).to_contain_text('编号')
+    expect(note.locator('table')).to_contain_text('提供的字母')
     sidebar = page.locator('#sidebar')
     toggle = page.locator('button[aria-controls="sidebar"]')
 
@@ -335,7 +349,7 @@ def check_stage_notes(page, base):
                     && frame.getBoundingClientRect().bottom <= innerHeight+1
             }"""), (stage, i)
             variants = {
-                ('models',9): ('漏掉返程页', '缺少返程依据'),
+                ('models',9): ('漏掉左灯', '缺少依据'),
                 ('train',9): ('反向再取', '600 MB'),
                 ('finetune',6): ('同时减半', '20%'),
                 ('infer',4): ('GQA · 8', '512 MiB'),
@@ -461,13 +475,46 @@ def check_actions(page, base):
     page.locator('.page-enter-active').wait_for(state='detached')
     player = page.frame_locator('iframe[data-inline]')
     player.locator('#directory').click()
+    player.locator('#routes [data-act="2"]').click()
+    player.locator('#next').click()
+    expect(player.locator('.case-count')).to_have_text('图内 2/2')
+    player.locator('#directory').click()
+    player.locator('#routes [data-act="2"]').click()
+    expect(player.locator('.case-count')).to_have_text('图内 1/2')
+    player.locator('#next').click()
+    expect(player.locator('.case-count')).to_have_text('图内 2/2')
+    player.locator('#directory').click()
     player.locator('#routes [data-act="3"]').click()
     expect(player.locator('#guide')).to_have_attribute('data-act','3')
+    # 拖动真正在场景中的书。它和读数、下方选项必须同步。
+    grip = player.locator('[data-grip]')
+    expect(grip).to_be_visible()
+    r = grip.bounding_box()
+    x, y = r['x'] + r['width']/2, r['y'] + r['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + player.locator('#sketch').bounding_box()['width']*.26, y, steps=5)
+    page.mouse.up()
+    expect(player.locator('#sketch')).to_contain_text('最近 · 右灯')
+    player.locator('[data-tap="0"]').click()
     player.locator('[data-tap="1"]').click()
-    expect(player.get_by_role('button', name='冷饮杯上', exact=True)).to_have_attribute('aria-pressed', 'true')
+    expect(player.get_by_role('button', name='书在右边', exact=True)).to_have_attribute('aria-pressed', 'true')
     next_slide(player)
     next_slide(player)
-    expect(player.locator('#takeaway')).to_contain_text('看不出下雨')
+    expect(player.locator('#takeaway')).to_contain_text('从右灯读回')
+    # 直接点末项，再只用底部键走完。原始计算的特写和中间的 V 条件不能丢。
+    player.locator('#control button').last.click()
+    sequence = []
+    while True:
+        sequence.append(player.locator('[data-choice][aria-pressed=true]').inner_text())
+        if not player.locator('#next[data-within]').count():
+            break
+        player.locator('#next').click()
+        assert len(sequence) <= 9
+    assert sequence.count('只清空 K') == 3 and sequence.count('只清空 V') == 3
+    assert sequence.count('原始计算') == 2, sequence
+    player.locator('#next').click()
+    expect(player.locator('#why')).to_contain_text('先确认')
 
     page.goto(base+'agent')
     expect(page.locator('.stage-overview .page-title span')).to_have_text('6.0')
@@ -480,20 +527,27 @@ def check_actions(page, base):
     next_slide(player)
     expect(player.locator('#sketch')).to_contain_text('?')
     player.locator('[data-tap="2"]').click()
-    expect(player.locator('#sketch')).to_contain_text('#7　记得带伞')
+    expect(player.locator('#sketch')).to_contain_text('#7 已执行')
     next_slide(player)
     expect(player.locator('[data-choice][aria-pressed=true]')).to_have_count(0)
     player.get_by_role('button', name='换成 #8', exact=True).click()
-    expect(player.locator('#sketch')).to_contain_text('共 2 条')
+    expect(player.locator('#sketch')).to_contain_text('共 2 次')
     player.get_by_role('button', name='同号不去重', exact=True).click()
-    expect(player.locator('#sketch')).to_contain_text('共 2 条')
+    expect(player.locator('#sketch')).to_contain_text('共 2 次')
     next_slide(player)
-    expect(player.locator('#sketch')).to_contain_text('多出一条 #7')
+    player.get_by_role('button', name='正常执行', exact=True).click()
+    expect(player.locator('#sketch')).to_contain_text('重复执行')
+    player.locator('#prev').click()
+    expect(player.locator('#sketch')).to_contain_text('灯未调暗')
     player.locator('#prev').click()
     player.get_by_role('button', name='沿用 #7', exact=True).click()
-    expect(player.locator('#sketch')).to_contain_text('共 1 条')
+    expect(player.locator('#sketch')).to_contain_text('共 1 次')
     next_slide(player)
-    expect(player.locator('#sketch')).to_contain_text('只响了一次')
+    player.get_by_role('button', name='正常执行', exact=True).click()
+    expect(player.locator('#sketch')).to_contain_text('已验证')
+    player.get_by_role('button', name='驱动卡住', exact=True).click()
+    expect(player.locator('#sketch')).to_contain_text('灯未调暗')
+    expect(player.locator('#takeaway')).to_contain_text('仍是 80%')
     page.emulate_media(reduced_motion='reduce')
     print('PASS 图中点选、跨幕保留条件、断线后换号和同号重试', flush=True)
 
@@ -544,7 +598,7 @@ def run(args):
                     steps, shots = page.evaluate(NEXT_ONLY)
                     assert shots > steps, stage
                     if stage == 'agent':
-                        expect(page.locator('#sketch')).to_contain_text('只响了一次')
+                        expect(page.locator('#sketch')).to_contain_text('已验证')
                     print(stage, '只用下一步', steps, '步', shots, '个画面', flush=True)
                     page.goto('about:blank')
                     page.goto((args.dist / 'tours' / (stage+'.html')).resolve().as_uri())
@@ -575,18 +629,18 @@ def run(args):
         inline.locator('#directory').click()
         inline.locator('#routes [data-act="4"]').click()
         inline.get_by_role('button', name='8 格一页', exact=True).click()
-        inline.locator('#next').click()
+        next_slide(inline)
         page.locator('.training-bar a').click()
-        expect(full.locator('#takeaway')).to_contain_text('小夏')
+        expect(full.locator('#takeaway')).to_contain_text('D 带着 9 格')
         full.locator('#next').click()
-        expect(full.locator('#sketch')).to_contain_text('还在等')
+        expect(full.locator('#sketch')).to_contain_text('D 还在等')
         full.locator('#calc').click()
         expect(full.locator('#insight table')).to_contain_text('P0 → P1')
         full.locator('#insight [data-lab]').first.click()
         page.locator('.tour-bar button').click()
         expect(page).to_have_url(base+'infer')
         inline.locator('#resumeStory').click()
-        expect(inline.locator('#sketch')).to_contain_text('还在等')
+        expect(inline.locator('#sketch')).to_contain_text('D 还在等')
         inline.locator('#prev').click()
         inline.locator('#prev').click()
         expect(inline.locator('[aria-pressed=true]')).to_have_text('8 格一页')
@@ -615,11 +669,12 @@ def run(args):
         inline.locator('#routes [data-act="5"]').click()
         inline.get_by_role('button', name='拒绝写入', exact=True).click()
         inline.locator('#directory').click()
-        expect(inline.locator('#routes [data-act="8"]')).to_contain_text('没有响')
+        expect(inline.locator('#routes [data-act="8"]')).to_contain_text('零次写入')
         page.keyboard.press('Escape')
-        for _ in range(3):
-            inline.locator('#next').click()
-        expect(inline.locator('#takeaway')).to_contain_text('没有设置提醒')
+        for _ in range(4):
+            next_slide(inline)
+        expect(inline.locator('#sketch')).to_contain_text('遵守拒绝')
+        expect(inline.locator('#takeaway')).to_contain_text('设备没有接到写入')
         check_actions(page, base)
         check_loading(page, base)
         browser.close()

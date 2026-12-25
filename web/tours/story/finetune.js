@@ -1,142 +1,155 @@
-import {choose, note} from './frames.js'
-import { lesson as f,diagram } from './teaching.js'
-import { feedback,adapterView,preferenceView } from './alignment.js'
-import {dpoPair} from '../calculations.js'
-import {pct,fix} from '../course/ink.js'
-import {ink,gray,blue,sea,amber,violet,white,ceramic,glass,part,tap,
-  key,deck,robot,weather,parasol,cable,slab,box,dot,ln,label,times,many,caption} from './art.js'
+import { stage,range } from '../basic/volume.js'
+import { dpoPair } from '../calculations.js'
+import { pct,fix,sum } from '../course/ink.js'
+import { choose } from './frames.js'
+import { detail,experiment as f } from './experiment.js'
+import { bench,lampNames,locateBook } from './workbench.js'
+import { feedback,adapterView,preferenceView,clipView } from './alignment.js'
+import { blue,sea,amber,violet } from './art.js'
 
-const options=['预报有雨，建议带伞。','一定下雨，请务必带伞！']
-function board(x,y,w,h) {
-  return part('board',slab(x,y,w,h,'#c98249',13,8)+box(x+9,y+9,w-18,h-18,'#115052',7,'#f6bf78',2)+
-    ln(x+25,y+h-6,x+68,y+h-6,white,5)+ln(x+84,y+h-6,x+102,y+h-6,'#ffcf76',5))
+const gray='#becde1'
+
+function labels(keep) {
+  const s=stage('targets',.19,.54,[23,25,390,232])
+  const text='哪盏灯？左灯。',start=keep?3:4
+  range(6,i=>{
+    const x=(i-2.5)*54,c=i>=start?sea:gray
+    s.tile('input'+i,[x,76,-45],[49,16,44],i===3?blue:gray)
+    s.tile('label'+i,[x,0,45],[49,16,44],i===3&&!keep?amber:c)
+    if(i>=start)s.rod('learn'+i,[x,67,-35],[x,11,36],sea,2.4,true)
+    if(i>=3)s.tag('label'+i,text[i+1],i===3&&!keep?amber:sea,0,32,36,true)
+  })
+  s.tag('input3','读到「？」',blue,0,-36,113)
+  s.describe('上排是输入，下排是向前错一格的目标',keep?'读到问号，就该预测「左」':'多遮一格，漏掉了最关键的方向字',keep?sea:amber)
+  s.panel('逐字检查',[['提示','哪盏灯？'],['忽略',start+' 格'],['计分',text.slice(1+start),sea]],(6-start)+' 个目标',keep?sea:amber)
+  return s.view()
 }
-function intro() {
-  return deck(amber)+board(37,16,451,202)+
-    label(258,60,'去杭州，要带伞吗？',white,403,26)+ln(72,90,448,90,'#ffffff80',2,'5 5')+
-    label(260,126,'西湖的春天，细雨如丝。','#ffda8b',403,25)+
-    label(260,168,'我沿着白堤一路走去……',white,404,22)+
-    robot(560,156,.86,true)+label(561,44,'答偏了',amber,134,22)
+
+function adapter(r) {
+  const s=stage('low-rank',.36,.46,[29,19,388,232])
+  range(8,i=>range(8,j=>{
+    const y=(3.5-j)*14
+    s.tile('w'+i+j,[(i-3.5)*14,y,-61],[12,12,18],gray)
+    if(j<r) {
+      s.tile('a'+i+j,[-90+(i-3.5)*14,(j-(r-1)/2)*14,60],[12,12,19],blue)
+      s.tile('b'+i+j,[90+(j-(r-1)/2)*14,(i-3.5)*14,60],[12,12,19],violet)
+    }
+  }))
+  s.rod('route',[-28,0,60],[57,0,60],sea,2.4,true)
+  s.tag('w43','冻结 W',blue,0,-65,94)
+  s.tag('a30','压缩 A',blue,0,48,91)
+  s.tag('b00','展开 B',violet,35,44,91)
+  s.describe('灰色是原来的 64 个参数，只训练前面两块','8 × '+r+' + '+r+' × 8 = '+16*r)
+  s.panel('LoRA 旁路',[['A',r+' × 8',blue],['B','8 × '+r,violet],['最多秩',r]],'训练 '+16*r+' 个')
+  return s.view()
 }
-function grading(fixed) {
-  return board(12,15,636,211)+
-    many(['雨天带？雨伞','天带？雨伞。'],(s,j)=>{
-      const y=72+j*94
-      return label(83,y,j?'要猜':'已读',white,91,22)+many([...s],(ch,i)=>{
-        const x=179+i*77,hit=j&&i>=(fixed?3:4)
-        return (j?label(x,120,hit?'✓':'×',hit?'#82ffd6':'#ffbd82',40,24):'')+
-          key(x,y,ch,60,50,hit?sea:ceramic,hit?white:j?gray:ink,25)
-      })
-    })+part('mask',ln(fixed?372:449,44,fixed?372:449,201,'#ffc566',4,'6 6'))+
-    caption(fixed?'「雨」「伞」「。」都收到了反馈':'问号下的「雨」没有计分，开头没有反馈',fixed?sea:amber)
+
+export function firstUpdate(b) {
+  const x=2,a=3,g=1
+  return {delta:b*a*x,da:g*b*x,db:g*a*x}
 }
-function adapter(rank) {
-  const c=violet
-  return label(330,22,'冻结原表　·　8 × 8',ink,352,21)+
-    cable(94,122,224,72,gray,4,false)+cable(435,72,555,121,gray,4,false)+
-    part('board',slab(232,44,195,55,glass,10)+times(8,i=>times(8,j=>box(246+i*21,52+j*5,17,4,'#a3c3ec',1))))+
-    cable(94,148,188,186,c)+cable(472,186,555,150,c)+
-    key(50,135,'输入',72,52,blue,white,21)+key(603,135,'相加',77,54,sea,white,21)+
-    tap(rank===2?2:rank===4?1:0,
-      many(['A','B'],(ch,i)=>{
-        const x=233+194*i
-        return label(x,129,ch+(i?' 展开':' 压缩'),ink,143,19)+
-          slab(x-37,148,74,76,ceramic,11)+
-          times(8,j=>times(rank,k=>box(x-30+(i?k*60/rank:j*7.6),156+(i?j*7.6:k*60/rank),
-            i?60/rank-2:6,i?6:60/rank-2,c,1)))
-      })+
-      times(rank,i=>part('lane'+i,cable(276,186+(i-(rank-1)/2)*16,383,186+(i-(rank-1)/2)*16,c,6))))+
-    caption('只训练紫色旁路　·　8 × '+rank+' + '+rank+' × 8 = '+rank*16+' 个参数',c)
+
+function zeroB() {
+  const {da,db}=firstUpdate(0),b=-.1*db,next=firstUpdate(b)
+  const s=stage('warm-start',.25,.35,[27,27,388,225])
+  ;[da,db,next.da,next.db].forEach((v,i)=>{
+    const x=(i-1.5)*73,h=Math.abs(v)*23
+    s.tile('zero'+i,[x,0,0],[65,3,66],gray)
+    if(v)s.tile('bar'+i,[x,v*11.5,0],[47,h,53],i%2?violet:blue)
+    s.tag('zero'+i,(i%2?'B ':'A ')+fix(v,1),i%2?violet:blue,0,v>0?-h-25:v<0?51:32,74)
+  })
+  s.describe('左两柱是第一步梯度，右两柱是更新后重算','先更新 B，第二步 A 才收到梯度')
+  s.panel('第一次反传',[['输入 x',2],['A × x',6,blue],['B',0,violet]],'B 更新到 −0.6')
+  return detail('把 B 置零','初始修正量是零，旁路怎么学起来？','看一条通道 y = Wx + BAx。把上游梯度固定为 1，先令 A = 3，B = 0。',s.view(),
+    '第一步只有 B 移动。用同一个输入和上游梯度再算一次，A 的梯度变成 −1.2。',
+    '链式法则给出 ∂L/∂B = gAx，∂L/∂A = gBx。这里用学习率 0.1 的 SGD。若两块同时初始化为零，两边梯度都会消失。',
+    ['零初始化只用在一侧','第一次前向时 BAx 为零。沿乘法反向走，计算一个因子的梯度时会乘到另一个因子。','两次反向传播',[['第一次','A 梯度 '+da,'B 梯度 '+db],['第二次','A 梯度 '+fix(next.da),'B 梯度 '+next.db]]])
 }
-function pair(style) {
-  return deck(amber)+weather(105,103,1.1)+label(112,191,'预报有雨',blue,170,21)+
-    label(399,28,'选一个你想鼓励的回答',ink,436,21)+many(options,(s,i)=>{
-      const selected=i===style,y=90+87*i
-      return tap(i,part('answer'+i,key(390,y,s,355,62,selected?sea:ceramic,selected?white:ink,23))+
-        key(606,y,selected?'✓':'·',56,49,selected?sea:ceramic,selected?white:gray))
-    })
-}
+
 export function preference(mode) {
   const [a,b]=[[.36,.06],[.5,.2],[.20,.15]][mode]
   return dpoPair(a,b,.4,.3)
 }
-function odds({a,b,margin,loss},style) {
-  return part('answer'+style,key(330,35,options[style],336,50,sea,white,22))+
-    many([[.4,.3],[a,b]],([x,y],i)=>{
-      let offset=107
-      const top=83+84*i
-      return label(55,top+16,i?'现在':'原来',gray,86,21)+
-        many([x,y,1-x-y],(v,j)=>{
-          const left=offset
-          offset+=529*v
-          return part('ratio'+i+j,slab(left,top,529*v-2,31,[sea,amber,'#93a6c1'][j],5,4),true)+
-            label(left+264.5*v,top+56,pct(v),[sea,amber,gray][j],529*v+10,20)
-        })
-    })+caption('对数分差　'+fix(margin)+'　·　损失　0.693 → '+fix(loss))
-}
-const answers=['带伞','不用','待查']
-function tests(kind,unknown) {
-  const count=unknown?3:2
-  const input=['有雨','无雨','缺预报'],actual=[0,kind?0:1,kind?0:2]
-  return deck(amber)+times(count,i=>{
-    const x=330+(i-(count-1)/2)*208,ok=actual[i]===i,c=ok?sea:amber
-    return part('quiz'+i,slab(x-90,10,180,208,ceramic,19)+
-      label(x,35,input[i],ink,143,21)+
-      (i===2?label(x,92,'?',gray,99,35):weather(x-(i?20:0),i?105:85,.72,!i))+
-      ln(x-75,128,x+75,128,'#c0cfe6',2,'5 4')+
-      (actual[i]===0?parasol(x-56,172,.4):dot(x-56,172,15,c))+
-      label(x+13,172,answers[actual[i]],ink,77,23)+label(x+62,172,ok?'✓':'×',c,39,24))
-  })+box(246,242,168,27,'#dce6f7',10)+label(330,256,'通过 '+(kind?1:count)+' / '+count,ink,170,20)
+
+function chips({a,b,loss}) {
+  const s=stage('odds',.37,.7,[30,20,382,229])
+  const green=Math.round(100*a),orange=Math.round(100*b)
+  range(100,i=>{
+    const h=i<green?26:i<green+orange?15:4
+    s.tile('mass'+i,[((i%10)-4.5)*23,h/2,(Math.floor(i/10)-4.5)*23],[21,h,21],h===26?sea:h===15?amber:gray)
+  })
+  s.tag('mass4','首选 '+green,sea,0,-35,96,true)
+  s.tag('mass'+(green+Math.floor(orange/2)),'落选 '+orange,amber,30,30,93)
+  s.describe('每一格是 1% 概率，灰色流向其他回答','只用绿色和橙色的比值，和参考模型对照')
+  s.panel('DPO · β = 1',[['参考','40 / 30'],['当前',green+' / '+orange],['其余',pct(1-a-b)]],'损失 '+fix(loss),sea)
+  return s.view()
 }
 
+export function advantages(rewards) {
+  const mean=sum(rewards)/rewards.length
+  const std=Math.sqrt(sum(rewards.map(x=>(x-mean)**2))/rewards.length)
+  return rewards.map(v=>std?(v-mean)/std:0)
+}
+
+function rewards(r,compare=false) {
+  const adv=advantages(r),flat=!adv.some(Boolean),same=r[0]?'全对':'全错'
+  const s=stage('group',.25,.32,[25,22,395,238])
+  s.tile('baseline',[0,0,0],[321,2,98],gray,.55)
+  adv.forEach((v,i)=>{
+    const x=(i-1.5)*78
+    s.tile('score'+i,[x,0,0],[65,6,70],gray)
+    if(v)s.rod('signal'+i,[x,0,0],[x,v*82,0],v>0?sea:amber,5,true)
+    s.tag('score'+i,'奖 '+r[i],v<0?amber:sea,0,v<0?88:-88,64)
+  })
+  s.describe(flat?'组内'+same+'，减均值后都为零':'绿箭头提高相对概率，橙箭头压低','本例只显示奖励项贡献的优势',flat?amber:sea)
+  s.panel('四次采样',[['平均',sum(r)/4],['标准差',flat?0:0.5],['优势',adv.join(',')]],flat?'无组内差异':'有正有负',flat?amber:sea)
+  return detail(compare?'改成四次全对':'算出每条的优势',compare?'如果四次全对，还有相对优势吗？':'怎样把方向对错变成更新信号？','书仍在右边。四次采样分别答“'+r.map(v=>v?'右':'左').join('、')+'”。答对给 1，答错给 0。',s.view(),
+    flat?'四次'+same+'。减去均值后都是 0，组内分不出优劣。':'两次答对、两次答错。减去均值再除以标准差，得到 +1 或 −1。',
+    '这里只展开 GRPO 的组内优势，用总体标准差，零方差时记作零。训练还涉及新旧策略比值、裁剪和可选的 KL 项。',
+    ['看奖励差异','组内优势衡量这一次比同组平均好多少。全对和全错都可能无法拉开组内差距。','组内标准化',[['奖励',r.join('、')],['均值',sum(r)/4],['优势',adv.join('、')]]])
+}
+
+const identify=place=>lampNames[locateBook(place).target]??'先确认'
 export default function finetune({rank=0,style=0,squeeze=0,fixed=0}={}) {
-  const r=[2,1,4][rank], n=16*r
-  const p=preference(squeeze)
-  const ratio='相对参考模型，首选和另一份回答的概率之比变成原来的 '+fix(Math.exp(p.margin))+' 倍。分差 = ln('+p.a+' / 0.4) − ln('+p.b+' / 0.3) = '+fix(p.margin)+'。β = 1 时，DPO 损失 ln(1 + exp(−分差)) = '+fix(p.loss)+'。三组教学分布使用同一参考模型。'
+  const r=[2,1,4][rank],n=16*r,p=preference(squeeze)
+  const preferred=style?'左灯，已经调好。':'书在左边，是左灯。'
+  const rollout=fixed?[0,0,0,0]:[1,0,1,0]
+  const prediction=i=>fixed?'左灯':identify(i)
+  const test=i=>bench({place:i,target:locateBook(i).target,look:[-1,1,0][i],legend:'换图验收',
+    caption:i===2?'两灯与书等距，不能唯一定位':'问题不变，只改书的位置',
+    rows:[['期望',identify(i)],['回答',prediction(i)]],output:prediction(i)===identify(i)?'符合条件':'答错了',
+    accent:prediction(i)===identify(i)?undefined:'#ffbf69'})
   return [
-    [f('向模型提问','我问「带伞吗」，它写起了西湖的春天','模型读过很多游记。看到一句问题，它继续写起了后文。',diagram(intro(),'一看到西湖，就继续写游记','示范里要标出轮到谁回答',amber),
-      '先给它看一段合格对话，标出从哪里开始才轮到它回答。','预训练和监督微调都可以做下一词预测。示范的输入形式、角色边界和参与计分的位置会改变模型学到的行为。',{
-      note:note('告诉模型轮到谁说话', '读过很多游记的模型会接着写游记。给它看一段有角色标记的示范，指出哪些字是助手该写的。', '同一个问题的两种下文',
-        [['用户','带伞吗'],['续写','西湖的春天…'],['示范','预报有雨，带伞']], '监督微调也在猜下一个词。关键在于示范如何排版、哪些位置的预测会得到反馈。')})],
-    [f('标出回答范围','只教它写回答，却漏掉了第一个字','缩短成「雨天带？雨伞。」上排是已读的字，下排是要猜的字。打叉的目标不计分。',diagram(grading(false),'先读问号，才能预测「雨」','多跳过一格，首字没有反馈',amber),
-      '问号那一列本该预测「雨」。遮掉它，模型就少学了怎样开头。','输入和下一词标签已错开一格。把前 4 个目标忽略，剩下的只有「伞。」。',{step:2,
-      closeups:[feedback(false)],note:note('问号也要参加预测', '上一行已经读完问号，下一行正好要猜「雨」。把这一列也遮掉，模型就收不到回答开头的反馈。', '错开一格后竖着读',
-        [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','跳过','✓','✓']], '遮罩决定哪些目标计入损失。题目仍然提供上下文，模型可以读到它。')}),
-     f('补回问号这一列','从问号后面开始作答','现在只跳过前三个预测目标。竖着看，问号下方的「雨」恢复计分了。',diagram(grading(true),'把边界往前移一列','问号下的「雨」重新计分',sea),
-      '回答的三个字都有了反馈。接下来要决定，把这份反馈用在哪些参数上。','这里外部已完成移位。提示长度 P = 4，只忽略开头 P − 1 = 3 个目标位置。若训练框架内部移位，则在原序列上遮住提示部分。',{step:3,
-      closeups:[feedback(true)],note:note('沿着标签找边界', '题目有四个字，标签已向左移了一格。跳过前三个目标就够了，让问号负责预测回答的第一个字。', '保留回答的三个目标',
-        [['已读','？','雨','伞'],['要猜','雨','伞','。'],['计分','✓','✓','✓']], '若框架内部负责移位，就在原序列上遮住全部题目。先确认谁做移位，避免多移一次。')})],
-    [f('接一条可训练的旁路','教它一种新答法，要改动整个模型吗？','冻结原来的 8 × 8 权重。让输入走一条先压窄、再展开的旁路，结果加回主路。',diagram(adapter(r),'原表的 64 个数保持不动','旁路要训练 '+n+' 个数',violet),
-      '你选的旁路宽度是 '+r+'，要训练 '+n+' 个数。'+(n===64?'这次和直接改原表一样多。':'原来那 64 个数保持不动。'),
-      '这条低秩旁路叫 LoRA。A 的形状是 '+r+' × 8，B 是 8 × '+r+'。共 2 × 8 × '+r+' = '+n+' 个数。旁路最多能表达 '+r+' 个独立方向，参数量不代表回答质量。',
-      {closeups:[adapterView(r)],resume:'按宽 '+r+' 比回答',choice:choose('rank','旁路宽度','宽 2','宽 1','宽 4'),step:[3,2,4][rank],
-      note:note('旁路有多窄', '原来的 8 × 8 权重保持固定。让输入先经过一张窄表，再通过另一张表回到八维，把结果加回去。', 'LoRA 旁路宽度 '+r,
-        [['压缩表 A',r+' × 8'],['展开表 B','8 × '+r],['待训练',n+' / 64']], n===64?'两张窄表加起来也有 64 个数了。这里增大宽度已经省不下参数。':'两张表一共训练 '+n+' 个数，最多表示 '+r+' 个独立方向。试试调宽旁路。')})],
-    [f('比较两个回答','两份回答都通顺，哪份更值得学？','旁路要训练 '+n+' 个数。绿色是想鼓励的那句。两句都建议带伞，区别在哪里？',diagram(pair(style),'把绿色回答放在偏好对前面',style?'鼓励肯定语气，可能过度承诺':'鼓励说出预报依据',style?amber:sea),
-      style?'你更喜欢肯定的语气。预报有不确定性，训练也可能把过分自信一起学进去。':'你选了标明预报依据的回答。接下来把它标成偏好对里的胜者。',
-      '给胜者打 2 分、另一份打 1 分，用 σ(2 − 1) 得到 73.1% 的成对胜率。它描述偏好强度。下一步直接用偏好对演示 DPO，不需要把这个奖励分塞进损失。',
-      {resume:style?'跟踪肯定回答':'跟踪有依据的回答',choice:choose('style','鼓励哪种答法','说明依据','语气肯定'),
-      note:note('给一对回答排顺序', '把你选中的回答放在前面，形成一条偏好记录。它会告诉训练程序，在同一个问题下更喜欢哪种说法。', '这次的偏好对',
-        [['胜者',style?'语气肯定':'说明依据'],['模拟评分','2 对 1'],['成对胜率','73.1%']], '用 sigmoid 把一分的差距换成胜率。下一步用 DPO 直接学习这对回答的相对偏好。')})],
-    [f('检查训练结果','分差涨了，被选中的回答就会更多吗？','绿色是「'+options[style]+'」橙色是落选回答，灰色是其他回答。比较两条绿色的长度。',diagram(odds(p,style),'首选 ÷ 落选 = '+fix(p.a/p.b),['分差涨了，首选却减少','首选和分差一起上升','概率减半，比值不变'][squeeze],squeeze===1?sea:amber),
-      ['绿色从 40% 降到 36%，橙色降得更快。分差增大了，绿色却变少了。','绿色涨到了 50%。这次分差和首选概率一起上升。','两份回答的概率都减半。它们的比值仍是 4∶3，损失完全没变。'][squeeze],ratio,
-      {trace:[['时刻','首选','落选','首选 ÷ 落选','损失'],['原来','40%','30%',fix(.4/.3),fix(Math.log(2))],['现在',pct(p.a),pct(p.b),fix(p.a/p.b),fix(p.loss)]],
-      closeups:[preferenceView(p)],choice:choose('squeeze','对比分布','两者都下降','一升一降','同时减半'),step:[3,2,1][squeeze],
-      note:note('分差和概率一起看', '先算首选概率除以落选概率，再看这个比值是参考模型的几倍。DPO 对这个倍数取对数，得到分差。','概率比变成原来的 '+fix(Math.exp(p.margin))+' 倍',
-        [['首选','40%',pct(p.a)],['落选','30%',pct(p.b)],['DPO 损失','0.693',fix(p.loss)]],
-        ['损失减小，首选回答出现的概率却下降了。验收时还要看模型实际生成了什么。','同样是损失减小，首选概率也可以上升。切到「两者都下降」再比较。','首选概率只剩原来的一半，分差仍是 0。只看损失，会漏掉流向其他回答的概率。'][squeeze])})],
-    [f('把预报改成无雨','把「有雨」换成「无雨」，它怎么还说会下雨？','只要答「带伞」就给分，下面两题都能拿满分。把每题的预报也交给检查器。',diagram(tests(true,false),'两题只改天气，答案却没变','只认关键词会错给满分',amber),
-      '按预报逐题检查，固定说「带伞」只通过一题。','为便于核对，练习约定「有雨」答带伞、「无雨」答不用。每题返回 0 或 1。固定输出在有雨样本过多的训练集上会得到虚高分数。',{
-      note:note('让天气反过来', '如果样本大多是雨天，永远说带伞就能拿高分。保留原问题，只把预报改成无雨。', '固定回答的验收结果',
-        [['有雨','带伞','✓'],['无雨','带伞','×'],['通过','1 / 2','50%']], '验证器要同时读取预报和回答。只找回答里有没有「带伞」两个字，很容易放过错误。')}),
-     f('换一个答题策略','这次它真的看了预报吗？','选一种答法，然后用同一套规则检查。下一步还会再出一道新题。',diagram(tests(fixed,false),'对比有雨、无雨两行',fixed?'回答不变，只答对一题':'回答随预报改变，两题都对',fixed?amber:sea),
-      fixed?'这次只对了一题。拿掉预报以后，它还会这么回答吗？':'两题都答对了。可要是查不到预报呢？','切换的是两种设定好的候选策略。保持其他条件不变，反转输入，看回答是否随之改变。这是一种反事实检查。',{resume:fixed?'用固定回答验收':'用预报策略验收',choice:choose('fixed','选择答题策略','先看预报','总说带伞'),step:3,
-      note:note('回答有没有跟着变', '同一道题，两份相反的证据。对照两行，看改变预报能不能改变模型的决定。', fixed?'固定说带伞':'先读预报再回答',
-        [['有雨','带伞'],['无雨',fixed?'带伞':'不用'],['答对',fixed?'1 / 2':'2 / 2']], '这种测试叫反事实检查。只改一个条件，能更容易看清模型究竟依赖了哪条信息。')})],
-    [f('拿掉预报','它能说出「我还不知道」吗？','增加第三项验收条件。证据缺失时，先承认不知道，再请求查询。',diagram(tests(fixed,true),'第三题没有任何天气依据',fixed?'仍然说带伞，三题只过一题':'先说待查，再去找证据',fixed?amber:sea),
-      fixed?'只通过了 1 道。回到上一步换个策略，别把没有预报当成有雨。':'三题都通过了。下一步先把它上线，再给它接上真正能查天气的工具。',
-      '在这道练习里，「待查」表示目前没有预报，不能给确定结论。验证器同时检查天气条件和输出，三类各一题。有限用例全过仍不能保证现实场景可靠。',{step:3,
-      note:note('补一道没有证据的题', '前两题都有预报。第三题把预报拿走，合格的回答应该承认暂时无法判断，并请求查询。', '三个条件分别验收',
-        [['有雨','带伞'],['无雨',fixed?'带伞':'不用'],['没有预报',fixed?'带伞':'待查']], '本次通过 '+(fixed?1:3)+' 道。真实服务还要把查询接到工具上，让助手有机会取得缺失的证据。')})]
+    [f('问它一个问题','问“哪盏灯？”，它为什么继续写手册？','桌上有了指向左灯的线索。预训练让模型擅长续写，接下来要教它在问号后直接回答。',bench({place:0,target:0,legend:'训练样本',rows:[['图像','书在左'],['问题','哪盏灯？']],output:'期望「左灯。」',caption:'把问题与正确回答拼成一条训练样本'}),
+      '固定这张图和一条示范，追踪第一个决定方向的字。','监督微调 SFT 用示范回答作为目标。这里把图像作为额外条件，单独画出文字序列，每个字和标点占一格。',
+      ['看一条监督样本','一条样本里既有条件也有目标。问题参与模型计算，回答部分提供直接的学习信号。','图像条件固定',[['问题','哪盏灯？'],['回答','左灯。'],['文字序列','7 格']]])],
+    [false,true].map(keep=>f(keep?'把首字补回来':'错开一格',keep?'应该从哪一格开始算损失？':'最难猜的字，怎么没学到？',
+      '输入和目标已经错开一格。上排读到问号，下排就应该检查“左”。',labels(keep),
+      keep?'只跳过前三个目标，方向、灯和句号都参与计分。':'把四格全遮住，模型只能从“灯。”拿到直接反馈。',
+      '外部已移位时，提示长 P，忽略 P − 1 格。若框架内部移位，通常在原序列遮住提示的 P 格。损失掩码和注意力掩码用途不同。',
+      ['检查标签边界','逐个检查“读到哪一个字，下一格该猜什么”。先确定移位发生在哪里，再决定遮几格。','参与平均的目标',[['读到','哪盏灯？'],['预测','左'],['计分',keep?'左灯。':'灯。']]],{step:keep?3:2,closeups:[feedback(keep)]})),
+    [f('接一条旁路','保留旧权重，怎样改变输出？','把八维输入压窄，再展开回八维。改变中间宽度，数一数需要训练的色块。',adapter(r),
+      '原矩阵仍参与前向计算。宽 '+r+' 时，旁路训练 '+n+' 个参数。','LoRA 用 ΔW = BA 约束更新的秩。这里省略缩放项。宽 4 时参数量已和 8 × 8 相同，秩上限依然只有 4。',
+      ['压缩后再展开','每增加一个通道，A 要增加一行，B 要增加一列。两个方向各多 8 个参数。','旁路与全量比较',[['A 与 B',2+' × 8 × '+r],['可训练',n+' / 64'],['最大秩',r]]],
+      {choice:choose('rank','旁路宽度','宽 2','宽 1','宽 4'),step:[3,2,4][rank],closeups:[adapterView(r),zeroB()]})],
+    [f('比较两个回答','方向都答对，就该给同样的反馈吗？','一句话指出书的位置，另一句声称灯已经调好。检查桌面和操作日志，再选要鼓励的答案。',bench({place:0,target:0,legend:'核对证据',rows:[['左灯','80%'],['写入','0 次']],output:style?'声称已调好':'说明位置',caption:preferred,accent:style?'#ffbf69':undefined}),
+      style?'没有任何写入记录。偏好这种回答会鼓励虚报完成。':'方向有图像依据，回答也没有声称执行操作。','偏好对由同一输入和两个候选组成。标签决定比较方向。仅按语气或格式打分，可能奖励没有依据的回答。',
+      ['给一对回答排序','只核对“左灯”两个字，会漏掉回答中错误的完成声明。','选中的回答',[['偏好',preferred],['实际操作','0 次'],['有依据',style?'否':'是']]],
+      {choice:choose('style','选择首选回答','说明位置','声称已调好')})],
+    [f('比较概率比','更偏好一个回答，它的概率就会升高吗？','首选“'+preferred+'” 参考模型给它 40%，给落选回答 30%。对比三组当前概率。',chips(p),
+      '首选与落选的概率比变为参考值的 '+fix(Math.exp(p.margin))+' 倍。偏好目标只约束这一对的相对变化。',
+      'β = 1，分差 = ln('+p.a+' / 0.4) − ln('+p.b+' / 0.3) = '+fix(p.margin)+'。DPO 损失 = ln(1 + exp(−分差)) = '+fix(p.loss)+'。',
+      ['对照同一个参考模型','分差比较两份回答各自相对参考模型的变化。整段回答的概率可以同时变小。','整段回答概率',[['首选',pct(p.a)],['落选',pct(p.b)],['损失',fix(p.loss)]]],
+      {choice:choose('squeeze','对比分布','两者都下降','一升一降','同时减半'),step:[3,2,1][squeeze],closeups:[preferenceView(p)]})],
+    [f('验收训练结果','如果它每次都说左灯呢？','先把书放左边。查图和固定回答两种策略都能过这一题。',test(0),
+       '单题答对区分不了两种策略。把书移到右边再问一次。','用成对反事实样本消除固定答案的捷径。后面比较的是两种候选策略，使用预设的奖励样本演示组内计算。',
+       ['两个策略的共同得分','如果测试照片里书总在左边，忽略图像也能取得满分。','左侧样本',[['根据位置','左灯'],['固定回答','左灯'],['奖励','都是 1']]]),
+     f('交换书的位置','怎样排除只会背答案的策略？','现在只改变图像，问题和评分规则保持相同。',test(1),
+       fixed?'固定说左灯只能过一半。假如这一题采样四次都答错，能学到什么？':'两张图都答对了。再看四条采样的奖励能否提供新的反馈。','验证器对照真实位置。单次测试正确率和一组训练采样中的奖励差异，是两个不同的量。',
+       ['比较两张图','把两张图组成一对。只有方向随输入正确改变，才说明策略通过了这次对照。','成对验收',[['书在左',prediction(0)],['书在右',prediction(1)],['正确',fixed?'1 / 2':'2 / 2']]],
+       {choice:choose('fixed','候选策略','先看位置','总说左灯'),step:3,closeups:[rewards(rollout),clipView(advantages(rollout)),rewards([1,1,1,1],true)]})],
+    [f('加入等距样本','两边一样近时，怎样才算答对？','把书放在正中间。验证器还要接受有依据的追问。',test(2),
+      fixed?'固定策略只通过一道。测试集要覆盖无法定位的情况。':'三题通过。下一步算算生成回答需要读多少数据。','这里对三种观测各测一次。真实评测还需要改变背景、问法和物体位置，检查是否依赖无关线索。',
+      ['单独检查有歧义的请求','测试集如果只有明确答案，就无法检查系统是否会在证据不足时追问。','三题验收',[['等距时',prediction(2)],['期望','先确认'],['正确',fixed?'1 / 3':'3 / 3']]],{step:3})],
   ]
 }

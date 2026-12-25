@@ -1,4 +1,5 @@
-import { paints, accents } from './art.js'
+import { pickStop } from '../basic/walk.js'
+import { accents } from './art.js'
 import { sequence } from './frames.js'
 
 const $ = selector => document.querySelector(selector)
@@ -11,47 +12,6 @@ function link(text, fn) {
   const button = make('button', text)
   button.onclick = fn
   return button
-}
-
-// 相邻镜头按物体标识衔接。只移动前后都出现的物体，正文滚动定位时直接显示终态。
-function illustrate(svg, picture, motion) {
-  const animate = motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
-  const positions = new Map()
-  const oldAngle=svg.querySelector('[data-needle]')?.dataset.needle
-  if (animate) {
-    for (const node of svg.querySelectorAll('[data-prop]')) {
-      positions.set(node.dataset.prop,node.getBBox())
-    }
-  }
-  svg.innerHTML = paints + picture
-  if (!animate) return
-  const timing = { duration:540, easing:'cubic-bezier(.2,.65,.22,1)' }
-  for (const node of svg.querySelectorAll('[data-prop]')) {
-    const from=positions.get(node.dataset.prop)
-    if (!from) {
-      node.animate([{opacity:.1},{opacity:1}],timing)
-      continue
-    }
-    const to=node.getBBox()
-    if (!to.width || !to.height) continue
-    const stretch=node.hasAttribute('data-stretch')
-    const ratio=Math.min(from.width/to.width,from.height/to.height)
-    const sx=stretch?from.width/to.width:ratio, sy=stretch?from.height/to.height:ratio
-    const dx=from.x+from.width/2-sx*(to.x+to.width/2)
-    const dy=from.y+from.height/2-sy*(to.y+to.height/2)
-    if (Math.abs(dx)+Math.abs(dy)>.5 || Math.abs(sx-1)+Math.abs(sy-1)>.01) {
-      node.animate([{transform:'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')'},{transform:'none'}],timing)
-    }
-  }
-  const needle=svg.querySelector('[data-needle]')
-  if (needle && oldAngle!=null) {
-    needle.animate([{transform:'rotate('+oldAngle+'deg)'},{transform:needle.style.transform}],timing)
-  }
-  if (!CSS.supports('offset-path','path("M0 0L1 1")')) return
-  for (const node of svg.querySelectorAll('[data-travel]')) {
-    node.style.offsetPath='path("'+node.dataset.travel+'")'
-    node.animate({offsetDistance:['0%','100%'],opacity:[0,1,1,1,0]}, {duration:850,delay:160})
-  }
 }
 
 // 总览和技术实验共用画布与地址栏。只有主动打开实验才切换路线。
@@ -87,10 +47,26 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
   const isStory = () => at < 0
   // 章节链接、回看和正文仍按原来的主步骤定位。图内光标保存在本次阅读会话里。
   const previews=state.previews??={}
-  let walk,preview
+  const paths=state.paths??={}
+  const labStops=state.labStops??={}
+  let walk,preview,labWalk
+  // 目录和正文定位是重新演练。上一步、收起/展开以及从实验返回要恢复原画面。
+  function restartFrom(index) {
+    for (const f of frames.slice(index)) {
+      const path=walkthrough?.(f,state.choices,{})
+      if (!path) continue
+      previews[path.key]=0
+      delete paths[path.key]
+    }
+  }
   const current = () => preview??frames[state.at]
   function select(key,value,scrubbing=false) {
-    delete previews[key]
+    if(tour.course && walk?.key===key && current().choice) {
+      const picked=pickStop(walk,value)
+      paths[key]=picked.path
+      previews[key]=picked.index
+      restartFrom(state.at+1)
+    } else delete previews[key]
     state.choices[key]=value
     frames=sequence(plan,story,state.choices)
     goStory(state.at,scrubbing)
@@ -119,7 +95,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     const f = isStory() ? current() : null
     notify('loop-scene', {
       scene, step, chapter, pages, reading, act:f?.act, part:f?.part,
-      heading: f ? f.action : tour.name, note:f?.note,
+      heading: f ? f.action : tour.name, note:f ? f.note : labWalk?.note,
       total: plan.acts.length,
     })
     if (!hosted && !inline) history.replaceState(null,'','#'+scene+'/'+step)
@@ -127,10 +103,14 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
 
   const controls = $('#control')
   // 直接碰画面中的道具，与用键盘选择下方的同名按钮等价。
+  function selectItem(i) {
+    if(isStory()) controls.querySelectorAll('[data-choice]')[i]?.click()
+  }
   sketch.addEventListener('click', e => {
     const item = e.target.closest('[data-tap]')
-    if (isStory() && item) controls.querySelectorAll('[data-choice]')[Number(item.dataset.tap)]?.click()
+    if(item) selectItem(Number(item.dataset.tap))
   })
+  sketch.addEventListener('spatial-select', e => selectItem(e.detail))
   function goStory(n,scrubbing=false) {
     const motion = !reading && guide.dataset.mode==='story' && Math.abs(n-state.at)<=1
     at = -1
@@ -138,7 +118,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     delete state.branch
     state.started = true
     const main=frames[state.at]
-    walk=walkthrough?.(main,state.choices,previews)
+    walk=walkthrough?.(main,state.choices,previews,paths)
     preview=walk?.preview
       ? sequence(plan,story,{...state.choices,[walk.key]:walk.value})[state.at]
       : null
@@ -156,7 +136,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     back.hidden = true
     $('#chapter').textContent = lesson ? '第 '+f.act+' 幕　·　'+f.action
       : tour.scenes[0].no+'　'+tour.name
-    $('#rail').textContent = '从写出 hello，到准时提醒我带伞'
+    $('#rail').textContent = '个人助理机器人 · 从开机到上岗'
     $('#crumb').textContent = '第 '+f.act+' / '+plan.acts.length+' 幕　·　'+f.action
     if(walk) {
       const part=make('span',(tour.course && walk.preview?'对照 ':'图内 ')+(walk.index+1)+'/'+walk.total)
@@ -174,11 +154,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     sketch.setAttribute('viewBox','0 0 660 290')
     sketch.setAttribute('role','img')
     sketch.setAttribute('aria-label',f.title+' '+f.result)
-    if (f.world) space.show(f.world, motion && !scrubbing)
-    else {
-      space?.hide()
-      illustrate(sketch, f.picture, motion)
-    }
+    space.show(f.world, motion && !scrubbing)
     if (!scrubbing) controls.replaceChildren()
     if (f.dial) {
       if (!scrubbing) {
@@ -210,6 +186,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
           controls.querySelector('[aria-pressed=true]').focus({preventScroll:true})
         })
         button.dataset.choice = key
+        const selected=state.choices[key]??f.choice.initial??0
+        if (tour.course && !f.choice.pending && chosen!==selected && i===selected) {
+          button.dataset.saved=''
+          button.title='后续计算沿用此条件'
+        }
         button.setAttribute('aria-pressed', !f.choice.pending && chosen===i)
         group.append(button)
       })
@@ -223,9 +204,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     $('#prev').disabled = !state.at && !walk?.prev
     const resume=walk && main.resume
     const action=within?.label || (next ? resume||next.action : following?.[1])
-    $('#next').textContent = action ? action+' →' : '重新体验 ↺'
+    const changing=tour.course && within && f.choice && within.value!==walk.value
+    const prompt=changing && !f.choice.actions && within.value>=0 ? '对照 '+f.choice.items[within.value] : action
+    $('#next').textContent = prompt ? prompt+' →' : '重新体验 ↺'
     $('#next').toggleAttribute('data-within',!!within)
-    $('#next').title=within ? '下一步，图内查看'+action+'（→）' : '下一步（→）'
+    $('#next').title=within ? '下一步，图内查看'+prompt+'（→）' : '下一步（→）'
     window.scrollTo(0,0)
     announce('overview',state.at+1,chapterOf(f))
   }
@@ -243,11 +226,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     delete guide.dataset.act
     $('#calc').textContent = tour.course ? '原理与自测' : '看计算'
     sketch.removeAttribute('role')
-    render(index)
+    labWalk = render(index,labStops)
     back.hidden = !state.started
     back.textContent = '← 回到第 '+current().act+' 幕'
     const last = steps[at+1]?.scene!==scene
-    $('#prev').disabled = !previous()
+    $('#prev').disabled = !labWalk?.prev && !previous()
     if (state.branch!=null) {
       const [task,ids,end] = plan.branches[state.branch]
       const part = ids.indexOf(scene.id)+1
@@ -260,6 +243,11 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
       $('#next').textContent = another ? '继续支线 →' : state.started ? '回到故事 →' : fromChapter ? '返回本章 →' : '进入故事 →'
       if (!another) $('#coming').textContent = state.started ? current().name : ''
     }
+    if(labWalk?.next) {
+      $('#next').setAttribute('data-within','')
+      $('#next').textContent=labWalk.next+' →'
+      $('#next').title='下一步，只改变'+labWalk.name+'，翻页后恢复原值'
+    } else if (labWalk?.prev && !last) $('#next').textContent='用原值继续 →'
     announce(scene.id,step,scene.chapter)
   }
 
@@ -283,11 +271,15 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
       if (state.at+delta===frames.length) {
         if (following) return notify('loop-open',following[0])
         state.choices = {}
-        for(const key of Object.keys(previews)) delete previews[key]
+        for(const map of [previews,paths,labStops]) for(const key of Object.keys(map)) delete map[key]
         frames = sequence(plan,story,state.choices)
         return goStory(0)
       }
       return goStory(state.at+delta)
+    }
+    if (delta>0 ? labWalk?.next : labWalk?.prev) {
+      labStops[at]=delta>0
+      return goLab(at)
     }
     if (steps[at+delta]?.scene===steps[at].scene) return goLab(at+delta)
     const other = neighbor(delta)
@@ -298,7 +290,10 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     goStory(0)
   }
   function jump(id,step=1) {
-    if (id==='overview' || !id) return goStory(step-1)
+    if (id==='overview' || !id) {
+      if (reading && step-1!==state.at) restartFrom(step-1)
+      return goStory(step-1)
+    }
     if (openDataLab && id==='data' && step===4) {
       goLab(labIndex('data',1.1))
       return openDataLab()
@@ -306,9 +301,14 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     const index = labIndex(id,step)
     const dest = index<0 ? labIndex(id,1) : index
     if (dest<0) return goStory(0)
+    if (reading && dest!==at) resetLabs()
     goLab(dest)
   }
+  function resetLabs() {
+    for (const key of Object.keys(labStops)) delete labStops[key]
+  }
   function enter(id,step=1,branch) {
+    resetLabs()
     if (menu.open) menu.close()
     if (panel.open) panel.close()
     state.branch = branch
@@ -340,6 +340,16 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
       b.dataset.lab = id
       return b
     }))
+    const extra=plan.branches.flatMap(([task,ids,,anchor],i)=>{
+      if (anchor.act!==f.act) return []
+      const b=link(anchor.why,()=>enter(ids[0],1,i))
+      b.dataset.explore=i
+      const topics=ids.map(id=>steps[labIndex(id,1)].chapter.name)
+      b.append(make('span',topics.join(' → ')))
+      b.title=task
+      return [b]
+    })
+    if (extra.length) $('#insight section').append(make('h3','接着做实验'),...extra)
     panel.showModal()
     panel.scrollTop = 0
   }
@@ -359,7 +369,7 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     const acts = block('故事 · '+plan.title, isStory() || act!==-1)
     frames.forEach((f,i) => {
       if (f.part!==1) return
-      const b = link(f.act+'　'+f.name, () => { menu.close(); goStory(i) })
+      const b = link(f.act+'　'+f.name, () => { menu.close(); restartFrom(i); goStory(i) })
       b.dataset.act = f.act
       if (isStory() && f.act===current().act) b.setAttribute('aria-current','step')
       if (f.labs.includes(source)) b.append(make('small','本章'))
@@ -402,6 +412,10 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     notify('loop-ready')
     document.body.focus({preventScroll:true})
   } else if (inline) {
+    if (tour.course && !session.resume) {
+      restartFrom(0)
+      resetLabs()
+    }
     jump(session.resume?.scene ?? tour.start,session.resume?.step)
     delete session.resume
   } else {
@@ -412,5 +426,5 @@ export function play({tour, plan, story, steps, render, openDataLab, space, walk
     window.addEventListener('hashchange',fromHash)
     fromHash()
   }
-  return {goLab, jump, isStory}
+  return {goLab, jump, isStory, resetLabs, restartFrom}
 }

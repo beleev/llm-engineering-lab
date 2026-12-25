@@ -1,7 +1,7 @@
 import {
-  Scene, Color, WebGLRenderer, PerspectiveCamera, Vector3, Mesh, MeshStandardMaterial,
+  Scene, Euler, Color, WebGLRenderer, PerspectiveCamera, Vector3, Mesh, MeshStandardMaterial,
   MeshBasicMaterial, HemisphereLight, DirectionalLight, CylinderGeometry, SphereGeometry,
-  ConeGeometry, CubicBezierCurve3, TubeGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute,
+  PlaneGeometry, CanvasTexture, ConeGeometry, CubicBezierCurve3, TubeGeometry, DoubleSide, BufferGeometry, Float32BufferAttribute,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { dot,ln } from './art.js'
@@ -87,7 +87,29 @@ function renderer(canvas,camera) {
   const rim=new DirectionalLight(0x99cfff,1.7)
   rim.position.set(210,150,-275)
   scene.add(sun,rim,new HemisphereLight(0xffffff,0x7292c4,1.65))
+  // 仅在需要接触阴影时生成一次灰度贴图。各个物体共用，不依赖网络资源。
+  let fade
+  function softSpot() {
+    if(fade) return fade
+    const el=document.createElement('canvas')
+    el.width=el.height=96
+    const ctx=el.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48)
+    g.addColorStop(0,'#fff')
+    g.addColorStop(.42,'#ffffff9a')
+    g.addColorStop(1,'#ffffff00')
+    ctx.fillStyle=g
+    ctx.fillRect(0,0,96,96)
+    fade=new CanvasTexture(el)
+    return fade
+  }
   const shapes={
+    halo:new PlaneGeometry(1,1),
+    light:new RoundedBoxGeometry(1,1,1,3,.44),
+    case:new RoundedBoxGeometry(1,1,1,5,.31),
+    disk:new CylinderGeometry(.5,.5,1,48),
+    shade:new CylinderGeometry(.275,.5,1,48),
+    beam:new CylinderGeometry(.24,.5,1,32),
+
     tile:new RoundedBoxGeometry(1,1,1,2,.09),
     bead:new SphereGeometry(.5,24,16),
     line:new CylinderGeometry(1,1,1,12), tip:new ConeGeometry(1,1,24),
@@ -105,7 +127,8 @@ function renderer(canvas,camera) {
       let m=meshes.get(id)
       if (m && m.userData.kind!==kind) { dispose(m); m=null }
       if (!m) {
-        const material=kind==='line' || kind==='face' ? new MeshBasicMaterial({side:DoubleSide}) :
+        const material=kind==='halo'? new MeshBasicMaterial({map:softSpot(),side:DoubleSide}) :
+          kind==='line' || kind==='face' || kind==='beam' || kind==='light' ? new MeshBasicMaterial({side:DoubleSide}) :
           new MeshStandardMaterial({roughness:.36,metalness:.08})
         if(kind==='surface') {material.vertexColors=true;material.side=DoubleSide}
         m=new Mesh(shapes[kind]??new BufferGeometry(),material)
@@ -128,6 +151,9 @@ function renderer(canvas,camera) {
       if(pos) m.position.copy(pos)
       if(size) m.scale.fromArray(size)
       if(axis) m.quaternion.setFromUnitVectors(up,axis)
+      else if (kind==='halo') m.rotation.x=-Math.PI/2
+      else if (n.rotate) m.rotation.set(...n.rotate)
+      else m.rotation.set(0,0,0)
     }
     for(const n of nodes) {
       const {kind,id,size}=n
@@ -182,8 +208,38 @@ function flat(nodes,project) {
       n.grid.forEach((pt,j)=>{
         if(j%edge&&j>=edge)polygon([grid[j-edge-1],grid[j-edge],grid[j],grid[j-1]],{color:pt[1]>55?'#678cdb':'#64cfcc'},.22*pt[1]/105)
       })
-    } else if(kind==='tile') {
-      const corners2=corners(n).map(project)
+    } else if(kind==='halo') {
+      const [w,,d]=n.size
+      const [xx]=project([p[0]+w*.4,p[1],p[2]])
+      row(z,'<ellipse cx="'+x+'" cy="'+y+'" rx="'+Math.abs(xx-x)+'" ry="'+d*.07+'" fill="'+color+'"/>',{...n,opacity:n.opacity*.5})
+    } else if (kind==='light' || (kind==='case' && n.size[1]>=18)) {
+      // 弧形外壳取圆角截面。把屏幕与指示灯按各自中心深度排序。
+      const [w,h]=n.size
+      const k=Math.hypot(...project([p[0],p[1]+h,p[2]]).slice(0,2).map((v,i)=>v-[x,y][i]))/h
+      row(z,'<rect x="'+(x-w*k/2)+'" y="'+(y-h*k/2)+'" width="'+w*k+'" height="'+h*k+'" rx="'+Math.min(w,h)*.32*k+'" fill="'+color+'"/>',n)
+    } else if(['disk','shade','beam'].includes(kind)) {
+      const [w,h,d]=n.size
+      const ring=sign=>Array.from({length:20},(_,j)=>{
+        const a=j*Math.PI/10,k=sign===1&&kind!=='disk' ? .27 : .5
+        return project([p[0]+w*Math.cos(a)*k,p[1]+sign*h/2,p[2]+d*Math.sin(a)*k])
+      })
+      const top=ring(1),base=ring(-1)
+      for(let i=0;i<20;i++) {
+        const j=(i+1)%20
+        polygon([top[i],base[i],base[j],top[j]],n,.12)
+      }
+      polygon(top,n)
+      polygon(base,n,.21)
+    } else if(kind==='tile'||kind==='case') {
+      const turn=n.rotate&&new Euler(...n.rotate),center=vector(n.p)
+      // 同时投影厚度与纵深。桌板固定画在桌上物体之后，避免俯视时遮住书。
+      const deck=['desk-base','desk-top','desk-trim'].includes(n.id)
+      const corners2=corners(n).map(pt=>{
+        if(turn) pt=vector(pt).sub(center).applyEuler(turn).add(center).toArray()
+        const xyz=project(pt)
+        if(deck)xyz[2]+=.005
+        return xyz
+      })
       for(const [i,ids] of [[0,1,3,2],[4,5,7,6],[0,2,6,4],[1,3,7,5],[0,1,5,4],[2,3,7,6]].entries()) {
         polygon(ids.map(j=>corners2[j]),n,[.08,.12,.24,.22,.35,0][i])
       }
@@ -218,8 +274,9 @@ function interpolate(before,after,t) {
         via:n.via?.map(v=>blend(a,v,phase)),opacity:(n.opacity??1)*Math.min(1,4*phase)}
       return {...n,p:blend(a,n.p,phase),size:n.size.map(d=>Math.max(.001,d*phase))}
     }
-    const mix=k=>n[k]&&blend(old[k],n[k],phase)
-    return {...n,p:mix('p'),end:mix('end'),size:mix('size'),third:mix('third'),
+    const mix=k=>n[k]&&blend(old[k]??n[k],n[k],phase)
+    return {...n,p:mix('p'),end:mix('end'),size:mix('size'),third:mix('third'),rotate:mix('rotate'),
+      color:old.color===n.color?n.color:'#'+new Color(old.color).lerp(new Color(n.color),phase).getHexString(),
       grid:n.grid?.map((v,i)=>blend(old.grid[i],v,phase)),via:n.via?.map((v,i)=>blend(old.via[i],v,phase)),opacity:lerp(old.opacity??1,n.opacity??1,phase)}
   })
   if (t<.46) for (const old of prev.values()) nodes.push({...old,opacity:(old.opacity??1)*(1-t/.46)})
@@ -263,20 +320,27 @@ export function createSpace(svg) {
   hint.textContent='拖动画面环看 · 双击复位'
   svg.parentElement.after(hint)
   const {camera,look,project}=lens()
-  let engine,active,nodes=[],tags=[],animation,drag,lost=false
+  let engine,active,nodes=[],tags=[],animation,drag,grip,lost=false
   let yaw=0,pitch=0,frame,points=[],fallback
   function paint(previous,t) {
     if(!active) return
     look(points,yaw,pitch,frame,previous,t)
     if(engine&&!lost) engine.draw(nodes)
     else fallback.innerHTML=flat(nodes,project)
-    place(tags,new Map(nodes.map(n=>[n.id,n])),project,active)
+    const targets=new Map(nodes.map(n=>[n.id,n]))
+    place(tags,targets,project,active)
+    if(grip) {
+      const [x,y]=project(targets.get(active.handle.ids[0]).p)
+      grip.setAttribute('cx',x)
+      grip.setAttribute('cy',y)
+    }
   }
   function show(view,motion) {
     cancelAnimationFrame(animation)
     const before=nodes, old=active, same=old?.name===view.name
     const animate=active && motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
     active=view
+    svg.parentElement.classList.toggle('workshop',!!view.workshop)
     if (engine===undefined) {
       try { engine=renderer(canvas,camera)??null }
       catch { engine=null }
@@ -288,6 +352,8 @@ export function createSpace(svg) {
     svg.innerHTML=(canvas.hidden?'<g></g>':'')+view.words
     fallback=svg.firstElementChild
     tags=svg.querySelectorAll('[data-follow]')
+    grip=svg.querySelector('[data-grip]')
+    hint.textContent=grip?'拖绿书换位置 · 拖空白环看':'拖动画面环看 · 双击复位'
     if(!canvas.hidden) engine.resize()
     drag=null
     const from=[yaw,pitch]
@@ -295,7 +361,7 @@ export function createSpace(svg) {
     const oldFrame=frame
     const oldPoints=animation?bounds(before):points
     points=bounds(view.reference??view.nodes)
-    const begin=performance.now(), duration=same?650:1450
+    const begin=performance.now(), duration=view.duration??(same?760:1150)
     const labels=Array.from(svg.children).filter(el=>!canvas.hidden||el!==fallback)
     function tick(now) {
       const progress=animate?limit((now-begin)/duration,0,1):1
@@ -318,6 +384,7 @@ export function createSpace(svg) {
     active=drag=null
     canvas.hidden=hint.hidden=true
     svg.classList.remove('orbit')
+    svg.parentElement.classList.remove('workshop')
     svg.removeAttribute('tabindex')
     nodes=tags=[]
   }
@@ -333,19 +400,48 @@ export function createSpace(svg) {
   canvas.onwebglcontextlost=e=>{e.preventDefault();lost=true;if(active)show(active,false)}
   canvas.onwebglcontextrestored=()=>{lost=false;if(active)show(active,false)}
   svg.addEventListener('pointerdown',e=>{
-    if (!active || e.button!==0 || !e.isPrimary) return
+    if (!active || e.button!==0 || !e.isPrimary || e.target.closest('[data-tap]')) return
+    const movable=active.handle && e.target===grip
     settle()
     drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId}
+    if(movable) {
+      // 把桌面横轴投到屏幕，旋转视角后依然沿桌面移动。
+      const {start,end,ids}=active.handle
+      const screen=p=>{
+        const [x,y]=project(p)
+        return new DOMPoint(x,y).matrixTransform(svg.getScreenCTM())
+      }
+      const a=screen(start),b=screen(end)
+      drag.slide={dx:b.x-a.x,dy:b.y-a.y,axis:end[0]-start[0],ids:new Set(ids),t:0}
+    }
     svg.setPointerCapture(e.pointerId)
   })
   svg.addEventListener('pointermove',e=>{
     if (!drag || drag.id!==e.pointerId) return
+    if(drag.slide) {
+      const slide=drag.slide,{dx,dy,ids,axis}=slide
+      const d=(e.clientX-drag.x)*dx+(e.clientY-drag.y)*dy
+      slide.t=limit(d/Math.max(16,dx*dx+dy*dy),0,1)
+      nodes=active.nodes.map(n=>ids.has(n.id)?{...n,p:[n.p[0]+axis*slide.t,n.p[1],n.p[2]]}:n)
+      paint()
+      return
+    }
     const k=2*Math.PI/Math.max(300,svg.clientWidth*.87)
     yaw=drag.yaw-(e.clientX-drag.x)*k
     pitch=limit(drag.pitch+(e.clientY-drag.y)*k,-1.47,1.47)
     paint()
   })
-  svg.addEventListener('lostpointercapture',()=>{drag=null})
+  svg.addEventListener('pointerup',e=>{
+    if(!drag?.slide||drag.id!==e.pointerId) return
+    const select=drag.slide.t>=.5 || Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5
+    drag=null
+    if(select) svg.dispatchEvent(new CustomEvent('spatial-select',{detail:active.handle.choice}))
+    else { nodes=active.nodes;paint() }
+  })
+  svg.addEventListener('lostpointercapture',()=>{
+    if(drag?.slide) { nodes=active.nodes;paint() }
+    drag=null
+  })
   svg.addEventListener('dblclick',()=>{if(active) reset()})
   svg.addEventListener('keydown',e=>{
     if(!active||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(e.key)) return

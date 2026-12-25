@@ -51,7 +51,7 @@ export function packedMask() {
   s.tag('7-7','只读本篇',sea,21,23,100)
   s.describe('第 2 篇有两行，都不能偷看前六格','挡住 2 × 6 = '+blocked+' 对跨篇连接',amber)
   s.panel('能读到哪些格',[['原来',visible+blocked,blue],['跨篇',blocked,amber],['保留',visible,sea]],'21 + 3 = '+visible,sea)
-  return closeup('拆开跨篇连线','挨在一起的两篇游记，怎么互不提示？',
+  return closeup('拆开跨篇连线','挨在一起的两篇文档，怎么互不提示？',
     '每一行在读前文，每一列代表可读的位置。浅灰是未来，橙色是同一行里另一篇文章。',s.view(),
     '第二篇开头只能读自己。训练时还要忽略跨篇预测目标，避免让前一篇的末字去猜后一篇的首字。',
     note('一行存放两篇文章','只看 6 格和 2 格拼成的这一行。按普通因果规则，第 7 格本来能看见前 7 格。加上文章边界后，只能读自己的第 1 格。','数一数可见的格子',
@@ -102,4 +102,54 @@ export function costView(periods,selected) {
     note('固定故障时刻再比较','一格时间够写一份完整存档，也够完成一步训练。缩短间隔可以少补算，但写入的次数更多。','每 '+interval+' 步存一次',
       [['写入成本',saved/interval],['补算成本',lost],['合计',cost+' 格']],'这里只比较额外耗时。读回存档及重启的时间假定相同。'),
     '存档次数向下取整为 floor(11 ÷ '+interval+')。最近存到第 '+saved+' 步，还要重算 '+lost+' 步。')
+}
+
+// 一次交换发送“和、计数”这一对，不发送已经除过的均值。
+// 下标异或 1、2 对应两轮不同的通信伙伴。
+export function reduceRounds(counts,means,byCard) {
+  const local=counts.map((n,i)=>{
+    const weight=byCard?1:n
+    return [means[i]*weight,weight]
+  })
+  const add=(prev,bit)=>prev.map((row,i)=>row.map((v,j)=>v+prev[i^bit][j]))
+  const pairs=add(local,1)
+  return [local,pairs,add(pairs,2)]
+}
+
+export function exchange(counts,means,byCard,round) {
+  const s=stage('gradient-exchange',round===1?.075:-.075,.68,[50,41,560,155],660)
+  const rounds=reduceRounds(counts,means,byCard)
+  const from=rounds[round-1],to=rounds[round],axis=round===1?0:2
+  const ports=i=>[(i%2-.5)*430,0,(Math.floor(i/2)-.5)*164]
+  const unit=byCard?'卡':'格'
+  const tuple=([a,b])=>a+' / '+b
+  const rows=to.map((pair,i)=>{
+    const p=ports(i),peer=i^round,q=ports(peer)
+    const c=round===2?sea:i<2?blue:violet
+    s.tile('board'+i,p,[120,9,66],c)
+    range(4,j=>s.tile('chip'+i+j,[p[0]+(j-1.5)*24,9,p[2]],[21,9,34],ink))
+    s.tag('board'+i,'卡'+(i+1)+' · '+tuple(pair),c,0,i<2?-42:37,131,true)
+    // 双向线错开，包从伙伴板边出发，终点停在本卡入口前。
+    const edge=(v,d)=>{
+      const out=v.slice(),sign=p[axis]>0?1:-1
+      out[axis]-=Math.sign(v[axis])*d
+      out[2-axis]+=sign*16
+      out[1]=16
+      return out
+    }
+    const a=edge(q,axis?34:62),b=edge(p,axis?34:62)
+    s.rod('receive'+round+i,a,b,c,2.1,true)
+    s.ball('packet'+round+i,b.map((x,j)=>x*.7+a[j]*.3),8,amber)
+    s.grow(a,.08,.85)
+    return ['卡 '+(i+1),tuple(from[i]),tuple(from[peer]),tuple(pair)]
+  })
+  const [num,den]=to[0],mean=num/den
+  s.flow(['卡 1 收卡 '+(round+1),'两项分别相加',round===1?'每卡有一半数据':num+' ÷ '+den+' = '+mean],round===1?blue:sea)
+  return closeup(round===1?'相邻两卡交换':'上下两组交换',round===1?'四张卡没读过彼此的数据，怎样求和？':'同组的值已经相同，下一包该发给谁？',
+    '卡上两数分别是梯度和、'+(byCard?'卡数':'有效位置数')+'。'+(round===1?'先左右交换。橙色小球带着两项，收到后各自相加。':'再上下交换。每张卡现在都能算出相同的平均值。'),s.view(),
+    round===1?'卡 1 把 '+from[0][0]+' + '+from[1][0]+' 合为 '+num+'，计数相加得 '+den+'。另两张卡的数据还没合进来。':
+      '两轮后每张卡都得到 '+mean+'。'+(byCard?'通信成功了，按卡平均却偏了。':'和单卡处理整批的结果相同。'),
+    note('第 '+round+' 轮 · 每张卡都保留结果','从卡 1 看，收到卡 '+(round+1)+' 的两个数。沿同一列相加，分母也要跟着走。','卡号 · 原有 · 收到 · 合并（和 / '+unit+'）',rows,
+      '用递归倍增演示 All-Reduce。第一轮覆盖两卡，下一轮翻倍到四卡。这里追踪一个参数，实际可以成组交换。'),
+    '把各卡编号从 0 起算，伙伴编号等于本卡编号异或 '+round+'。本轮发送交换前的部分和，各输入恰好计一次。若按卡等权，通信再准确也不能消除样本数不等带来的偏差。')
 }

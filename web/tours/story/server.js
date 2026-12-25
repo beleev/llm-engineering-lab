@@ -1,8 +1,8 @@
 import { shared } from '../calculations.js'
 
-export const ming = [...'帮我查杭州明天的','天气']
-export const xia = [...'帮我查杭州明天的','风力']
-const lengths = [ming.length,5,7,xia.length]
+export const promptA = [...'帮我把书旁的灯调','暗']
+export const promptD = [...'帮我把书旁的灯调','亮']
+const lengths = [promptA.length,5,7,promptD.length]
 
 // 页表存物理页号。释放一条序列后仍有其他读者的页不能分给新请求。
 export function pool(size) {
@@ -27,7 +27,7 @@ export function admission(size, release=false, arrive=false, match=0) {
   if (release) tables.delete(1)
   const before = free().length*size
   const ok = arrive && add(3,match)
-  const need = Math.ceil((xia.length-match)/size)*size
+  const need = Math.ceil((promptD.length-match)/size)*size
   const slots = Array.from({length:32},()=>({owners:[]}))
   for (const [id,pages] of tables) {
     pages.forEach((page,i)=>{
@@ -43,12 +43,12 @@ export function admission(size, release=false, arrive=false, match=0) {
 
 export function reusable(size,scenario) {
   if (scenario===2) return 0 // 不同授权范围
-  const tokens=scenario===1 ? ['请',...xia.slice(1)] : xia
-  return shared(ming,tokens,size)
+  const tokens=scenario===1 ? ['请',...promptD.slice(1)] : promptD
+  return shared(promptA,tokens,size)
 }
 
 // 两段固定到达记录。第一段只测入场时机，首轮计算可容纳当轮的所有输入。
-// 每人的输出都能放进已分的尾页，收齐后再释放，首字在获准的这一轮末尾返回。
+// 每条请求的输出都能放进已分的尾页，收齐后再释放，首字在获准的这一轮末尾返回。
 export function replay(size,match=0) {
   const {tables,add}=pool(size)
   const requests=[4,1,2,4].map((duration,id)=>({id,duration,start:id===3?1:0}))
